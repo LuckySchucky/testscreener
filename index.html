@@ -1039,4 +1039,413 @@
         sma50: s.sma50 ?? '—',
         sma200: s.sma200 ?? '—',
         high52w: s.high52w ?? '—',
-        distHighPct: s.distHighPct
+        distHighPct: s.distHighPct != null && Number.isFinite(distNum) ? distNum : null,
+        rsi: s.rsi != null && Number.isFinite(rsiNum) ? rsiNum : null,
+        mom3m: s.mom3m != null && Number.isFinite(momNum) ? momNum : null,
+        rs3m: s.rs3m != null && Number.isFinite(rsNum) ? rsNum : null,
+        avgVolume: Number.isFinite(volNum) ? volNum : 0,
+        forwardPE: s.forwardPE ?? '—',
+        revGrowth: s.revGrowth ?? null,
+        profitMargin: s.profitMargin ?? null,
+        roe: s.roe ?? null,
+        targetMean: s.targetMean ?? null,
+        targetHigh: s.targetHigh ?? null,
+        targetLow: s.targetLow ?? null,
+        upsidePct: s.upsidePct ?? null,
+        analystRec: s.analystRec ?? '—',
+        buyZone1: s.buyZone1 ?? '—',
+        buyZone1Low: s.buyZone1Low ?? null,
+        buyZone1High: s.buyZone1High ?? null,
+        buyZone2: s.buyZone2 ?? '—',
+        sellZone: s.sellZone ?? '—',
+        history: Array.isArray(s.history) ? s.history.map(Number).filter(Number.isFinite) : [],
+        sma50Series: Array.isArray(s.sma50Series) ? s.sma50Series : [],
+        rsiSeries: Array.isArray(s.rsiSeries) ? s.rsiSeries : []
+      };
+    }
+
+    async function loadData() {
+      const statusEl = document.getElementById('lastUpdated');
+      try {
+        const res = await fetch('./data.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error('data.json nicht erreichbar (HTTP ' + res.status + ')');
+        }
+        const text = await res.text();
+        const json = JSON.parse(text);
+        const rawList = Array.isArray(json.stocks) ? json.stocks : (Array.isArray(json) ? json : []);
+        allStocks = rawList.map(normalizeStock).filter(Boolean);
+        const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
+        statusEl.textContent = 'Stand: ' + (json.updated_at || 'Aktuell') + ` · ${allStocks.length} Werte` + benchText;
+        if (!allStocks.length) {
+          showError('Die data.json wurde geladen, enthält aber aktuell keine Einträge.');
+        }
+      } catch (e) {
+        statusEl.textContent = 'Ladefehler';
+        showError('Konnte data.json nicht verarbeiten: ' + (e.message || e));
+        allStocks = [];
+      }
+
+      buildFilterPills();
+      render();
+    }
+
+    function bindPillClicks(selector, targetSet) {
+      document.querySelectorAll(selector).forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.val;
+          if (targetSet.has(val)) {
+            targetSet.delete(val);
+            btn.classList.remove('active');
+          } else {
+            targetSet.add(val);
+            btn.classList.add('active');
+          }
+          render();
+        });
+      });
+    }
+
+    function buildFilterPills() {
+      document.getElementById('ratingFilters').innerHTML = RATINGS.map(r => {
+        const count = allStocks.filter(s => s.rating === r).length;
+        return `<button class="pill r-pill" data-val="${r}">${r} <span class="count">${count}</span></button>`;
+      }).join('');
+
+      document.getElementById('strategyFilters').innerHTML = STRATEGIES.map(st => {
+        const count = allStocks.filter(s => s.strategy === st).length;
+        return `<button class="pill stg-pill" data-val="${st}">${st} <span class="count">${count}</span></button>`;
+      }).join('');
+
+      document.getElementById('statusFilters').innerHTML = STATUSES.map(st => {
+        const count = allStocks.filter(s => s.status === st).length;
+        return `<button class="pill st-pill" data-val="${st}">${st} <span class="count">${count}</span></button>`;
+      }).join('');
+
+      const tags = [...new Set(allStocks.map(s => s.tag).filter(Boolean))];
+      document.getElementById('tagFilters').innerHTML = tags.map(t => {
+        const count = allStocks.filter(s => s.tag === t).length;
+        return `<button class="pill tg-pill" data-val="${t}">${t} <span class="count">${count}</span></button>`;
+      }).join('');
+
+      bindPillClicks('.r-pill', selectedRatings);
+      bindPillClicks('.stg-pill', selectedStrategies);
+      bindPillClicks('.st-pill', selectedStatuses);
+      bindPillClicks('.tg-pill', selectedTags);
+    }
+
+    function render() {
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      const tMin = Math.min(+document.getElementById('techMin').value, +document.getElementById('techMax').value);
+      const tMax = Math.max(+document.getElementById('techMin').value, +document.getElementById('techMax').value);
+      const fMin = Math.min(+document.getElementById('fundaMin').value, +document.getElementById('fundaMax').value);
+      const fMax = Math.max(+document.getElementById('fundaMin').value, +document.getElementById('fundaMax').value);
+      const cMin = +document.getElementById('chanceMin').value;
+      const rMax = +document.getElementById('riskMax').value;
+      const vMin = +document.getElementById('volMin').value;
+
+      document.getElementById('techRangeLabel').textContent = `${tMin} – ${tMax}`;
+      document.getElementById('fundaRangeLabel').textContent = `${fMin} – ${fMax}`;
+      document.getElementById('chanceRiskLabel').textContent = `Chance ≥ ${cMin} · Risiko ≤ ${rMax}`;
+      document.getElementById('volLabel').textContent = vMin > 0 ? `ab ${formatVol(vMin)}` : 'alle';
+
+      let filtered = allStocks.filter(s => {
+        const tech = getTechScore(s);
+        const funda = getFundaScore(s);
+        if (selectedRatings.size && !selectedRatings.has(s.rating)) return false;
+        if (selectedStrategies.size && !selectedStrategies.has(s.strategy)) return false;
+        if (selectedStatuses.size && !selectedStatuses.has(s.status)) return false;
+        if (selectedTags.size && !selectedTags.has(s.tag)) return false;
+        if (onlyOutperformers && (s.rs3m == null || s.rs3m <= 0)) return false;
+        if (tech < tMin || tech > tMax) return false;
+        if (funda < fMin || funda > fMax) return false;
+        if (s.chance < cMin) return false;
+        if (s.risk > rMax) return false;
+        if (vMin > 0 && s.avgVolume < vMin) return false;
+        if (q) {
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.strategy} ${s.tag} ${s.setup_label}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const v1 = sortKey === 'tech_score' ? getTechScore(a) : (sortKey === 'funda_score' ? getFundaScore(a) : (a[sortKey] ?? -999999));
+        const v2 = sortKey === 'tech_score' ? getTechScore(b) : (sortKey === 'funda_score' ? getFundaScore(b) : (b[sortKey] ?? -999999));
+        if (typeof v1 === 'number' && typeof v2 === 'number') {
+          return sortAsc ? v1 - v2 : v2 - v1;
+        }
+        return sortAsc ? String(v1).localeCompare(String(v2)) : String(v2).localeCompare(String(v1));
+      });
+
+      document.getElementById('kpiTotal').textContent = filtered.length;
+      document.getElementById('kpiBuy').textContent = filtered.filter(s => s.rating === 'kaufen').length;
+      const avgTech = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getTechScore(item), 0) / filtered.length) : 0;
+      const avgFunda = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getFundaScore(item), 0) / filtered.length) : 0;
+      document.getElementById('kpiTech').textContent = avgTech;
+      document.getElementById('kpiFunda').textContent = avgFunda;
+
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = filtered.map((s, idx) => {
+        const tech = getTechScore(s);
+        const funda = getFundaScore(s);
+        const badgeCls = s.rating === 'kaufen' ? 'badge-buy' : (s.rating === 'verkaufen' ? 'badge-sell' : 'badge-hold');
+        const dots = [1, 2, 3, 4, 5].map(i => `<span class="dot ${i <= s.chance ? 'filled' : ''}"></span>`).join('');
+        const momCls = s.mom3m != null ? (s.mom3m >= 0 ? 'pos-val' : 'neg-val') : '';
+        const momText = s.mom3m != null ? `${s.mom3m > 0 ? '+' : ''}${s.mom3m}%` : '—';
+        const rsCls = s.rs3m != null ? (s.rs3m >= 0 ? 'pos-val' : 'neg-val') : '';
+        const rsText = s.rs3m != null ? `${s.rs3m > 0 ? '+' : ''}${s.rs3m}%` : '—';
+        const distText = s.distHighPct != null ? `${s.distHighPct}%` : '—';
+        return `
+          <tr data-idx="${idx}">
+            <td>
+              <div class="stock-name">${s.name}</div>
+              <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}</div>
+            </td>
+            <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
+            <td><span class="badge ${badgeCls}">${s.rating}</span></td>
+            <td><span class="status-chip">${s.status}</span></td>
+            <td><div class="chance-dots">${dots}</div></td>
+            <td>
+              <div class="score-bar-wrap">
+                <div class="score-bar"><div class="score-fill" style="width:${tech}%"></div></div>
+                <strong>${tech}</strong>
+              </div>
+            </td>
+            <td>
+              <div class="score-bar-wrap">
+                <div class="score-bar"><div class="score-fill" style="width:${funda}%"></div></div>
+                <strong>${funda}</strong>
+              </div>
+            </td>
+            <td><span class="${momCls}">${momText}</span></td>
+            <td><span class="${rsCls}">${rsText}</span></td>
+            <td>${distText}</td>
+            <td>${s.rsi != null ? s.rsi : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', () => openModal(filtered[+tr.dataset.idx]));
+      });
+    }
+
+    function openModal(s) {
+      if (!s) return;
+      const tech = getTechScore(s);
+      const funda = getFundaScore(s);
+      const verdict = getScoreVerdict(tech, funda, s.status, s.setup_label);
+      const verdictEl = document.getElementById('mVerdict');
+      verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
+      verdictEl.textContent = verdict.text;
+
+      const upsideStr = s.upsidePct != null ? ` (${s.upsidePct > 0 ? '+' : ''}${s.upsidePct}% Potenzial)` : '';
+      const targetStr = s.targetMean != null ? `Analystenziel Ø ${s.targetMean} ${s.currency}${upsideStr}` : 'Orientiert an 52W-Hoch';
+
+      document.getElementById('mZones').innerHTML = `
+        <div class="zone-card buy1">
+          <span>Kaufzone 1 · Pullback</span>
+          <strong>${s.buyZone1} ${s.currency}</strong>
+          <small>Bereich SMA 20 / SMA 50</small>
+        </div>
+        <div class="zone-card buy2">
+          <span>Kaufzone 2 · Support</span>
+          <strong>${s.buyZone2} ${s.currency}</strong>
+          <small>Tiefe Unterstützung / SMA 200</small>
+        </div>
+        <div class="zone-card sell1">
+          <span>Ziel- / Gewinnzone</span>
+          <strong>${s.sellZone} ${s.currency}</strong>
+          <small>${targetStr}</small>
+        </div>
+      `;
+
+      document.getElementById('mTitle').textContent = `${s.name} (${s.ticker})`;
+      document.getElementById('mSub').textContent = `${s.strategy} · ${s.sector} · ${s.country} · Analysten-Votum: ${s.analystRec}`;
+      document.getElementById('mMetrics').innerHTML = `
+        <div class="metric-item"><span>Aktueller Kurs</span><strong>${s.price ?? '—'} ${s.currency}</strong></div>
+        <div class="metric-item"><span>Tech (Timing) / Funda (Qualität)</span><strong>${tech} / ${funda}</strong></div>
+        <div class="metric-item"><span>Analystenziel Ø (Spanne)</span><strong>${s.targetMean != null ? s.targetMean + ' (' + (s.targetLow ?? '—') + '–' + (s.targetHigh ?? '—') + ')' : '—'}</strong></div>
+        <div class="metric-item"><span>3M-Mom. / RS vs. S&amp;P</span><strong>${s.mom3m != null ? s.mom3m + '%' : '—'} / ${s.rs3m != null ? (s.rs3m > 0 ? '+' : '') + s.rs3m + '%' : '—'}</strong></div>
+        <div class="metric-item"><span>52W Hoch / Abstand</span><strong>${s.high52w} (${s.distHighPct != null ? s.distHighPct + '%' : '—'})</strong></div>
+        <div class="metric-item"><span>SMA 50 / SMA 200</span><strong>${s.sma50} / ${s.sma200}</strong></div>
+        <div class="metric-item"><span>RSI (14) / Ø Volumen</span><strong>${s.rsi ?? '—'} / ${formatVol(s.avgVolume)}</strong></div>
+        <div class="metric-item"><span>Forward KGV / Umsatz %</span><strong>${s.forwardPE} / ${s.revGrowth != null ? s.revGrowth + '%' : '—'}</strong></div>
+        <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+      drawEnhancedChart(s);
+    }
+
+    function drawEnhancedChart(s) {
+      const canvas = document.getElementById('priceChart');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const pts = s.history || [];
+      if (pts.length < 2) return;
+
+      const sma50Pts = s.sma50Series || [];
+      const rsiPts = s.rsiSeries || [];
+      const sma200Val = Number(s.sma200);
+
+      const padL = 14;
+      const padR = 14;
+      const topY = 12;
+      const priceH = 142;
+      const rsiTop = 166;
+      const rsiH = 56;
+      const w = canvas.width - padL - padR;
+
+      const allVals = [...pts, ...sma50Pts.filter(v => v != null)];
+      if (Number.isFinite(sma200Val)) allVals.push(sma200Val);
+      if (Number.isFinite(s.buyZone1Low)) allVals.push(s.buyZone1Low);
+      if (Number.isFinite(s.buyZone1High)) allVals.push(s.buyZone1High);
+
+      const min = Math.min(...allVals);
+      const max = Math.max(...allVals);
+      const span = Math.max(0.001, max - min);
+      const yForPrice = v => topY + priceH - ((v - min) / span) * priceH;
+
+      // Kaufzone 1 als sanftes Band hinterlegen
+      if (Number.isFinite(s.buyZone1Low) && Number.isFinite(s.buyZone1High)) {
+        const y1 = yForPrice(s.buyZone1High);
+        const y2 = yForPrice(s.buyZone1Low);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+        ctx.fillRect(padL, Math.min(y1, y2), w, Math.max(4, Math.abs(y2 - y1)));
+      }
+
+      // SMA 200 Referenzlinie
+      if (Number.isFinite(sma200Val)) {
+        const y200 = yForPrice(sma200Val);
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(padL, y200);
+        ctx.lineTo(padL + w, y200);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // SMA 50 Linie
+      if (sma50Pts.length === pts.length) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        let started = false;
+        sma50Pts.forEach((v, i) => {
+          if (v == null) return;
+          const x = padL + (i / (pts.length - 1)) * w;
+          const y = yForPrice(v);
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      // Kurslinie
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      pts.forEach((v, i) => {
+        const x = padL + (i / (pts.length - 1)) * w;
+        const y = yForPrice(v);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Trennlinie & RSI Sub-Chart
+      ctx.strokeStyle = '#26334d';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, rsiTop - 6);
+      ctx.lineTo(padL + w, rsiTop - 6);
+      ctx.stroke();
+
+      const yForRsi = r => rsiTop + rsiH - (Math.max(0, Math.min(100, r)) / 100) * rsiH;
+
+      // 70 / 30 RSI Linien
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      [30, 70].forEach(lvl => {
+        const yr = yForRsi(lvl);
+        ctx.beginPath();
+        ctx.moveTo(padL, yr);
+        ctx.lineTo(padL + w, yr);
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      if (rsiPts.length >= 2) {
+        ctx.strokeStyle = '#a78bfa';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        rsiPts.forEach((r, i) => {
+          const x = padL + (i / (rsiPts.length - 1)) * w;
+          const y = yForRsi(r);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    }
+
+    document.getElementById('modalClose').onclick = () => document.getElementById('modalBackdrop').classList.remove('open');
+    document.getElementById('modalBackdrop').onclick = (e) => {
+      if (e.target.id === 'modalBackdrop') document.getElementById('modalBackdrop').classList.remove('open');
+    };
+
+    document.getElementById('openGuideBtn').onclick = () => document.getElementById('guideBackdrop').classList.add('open');
+    document.getElementById('guideClose').onclick = () => document.getElementById('guideBackdrop').classList.remove('open');
+    document.getElementById('guideBackdrop').onclick = (e) => {
+      if (e.target.id === 'guideBackdrop') document.getElementById('guideBackdrop').classList.remove('open');
+    };
+
+    const outBtn = document.getElementById('outperformToggle');
+    outBtn.addEventListener('click', () => {
+      onlyOutperformers = !onlyOutperformers;
+      outBtn.classList.toggle('active', onlyOutperformers);
+      render();
+    });
+
+    ['searchInput', 'techMin', 'techMax', 'fundaMin', 'fundaMax', 'chanceMin', 'riskMax', 'volMin'].forEach(id => {
+      document.getElementById(id).addEventListener('input', render);
+    });
+
+    document.querySelectorAll('th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (sortKey === key) sortAsc = !sortAsc;
+        else { sortKey = key; sortAsc = false; }
+        render();
+      });
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      selectedRatings.clear();
+      selectedStrategies.clear();
+      selectedStatuses.clear();
+      selectedTags.clear();
+      onlyOutperformers = false;
+      outBtn.classList.remove('active');
+      document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      document.getElementById('searchInput').value = '';
+      document.getElementById('techMin').value = 0;
+      document.getElementById('techMax').value = 100;
+      document.getElementById('fundaMin').value = 0;
+      document.getElementById('fundaMax').value = 100;
+      document.getElementById('chanceMin').value = 1;
+      document.getElementById('riskMax').value = 5;
+      document.getElementById('volMin').value = 0;
+      render();
+    });
+
+    loadData();
+  </script>
+</body>
+</html>

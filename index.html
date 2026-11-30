@@ -1949,6 +1949,19 @@
       sel.value = selectedSector;
     }
 
+    function formatUpdatedAt(raw) {
+      if (!raw) return 'Aktuell';
+      const m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+      if (!m) return raw;
+      const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+      if (isNaN(d)) return raw;
+      return d.toLocaleString('de-DE', {
+        timeZone: 'Europe/Berlin',
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      }) + ' Uhr';
+    }
+
     async function loadData() {
       const statusEl = document.getElementById('lastUpdated');
       try {
@@ -1967,7 +1980,7 @@
         renderSectorRadar();
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
         const regText = json.market_regime ? ` · Markt: ${json.market_regime}` : '';
-        statusEl.textContent = 'Stand: ' + (json.updated_at || 'Aktuell') + ` · ${allStocks.length} Werte` + regText + benchText;
+        statusEl.textContent = 'Stand: ' + formatUpdatedAt(json.updated_at) + ` · ${allStocks.length} Werte` + regText + benchText;
         if (!allStocks.length) {
           showError('Die data.json wurde geladen, enthält aber aktuell keine Einträge.');
         }

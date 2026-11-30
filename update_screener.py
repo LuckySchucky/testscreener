@@ -267,6 +267,13 @@ LEGAL_SUFFIX_RE = re.compile(
     re.IGNORECASE,
 )
 
+IWM_CSV_URL = "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund"
+IWM_FALLBACK_URL = "https://stockanalysis.com/list/russell-2000-stocks/"
+SMALLCAP_CACHE_FILE = "smallcap_cache.json"
+SMALLCAP_LIST_REFRESH_DAYS = 7
+SMALLCAP_SCAN_REFRESH_HOURS = 6
+MAX_SMALLCAP_KEEP = 150
+
 
 def _clean_company_name(name: str) -> str:
     name = re.sub(r"\[.*?\]|\^.*?\^", "", str(name)).strip()
@@ -276,24 +283,24 @@ def _clean_company_name(name: str) -> str:
     return core or name
 
 
-def _load_resolve_cache() -> dict:
+def _load_json_file(path: str) -> dict:
     try:
-        if os.path.exists(RESOLVE_CACHE_FILE):
-            with open(RESOLVE_CACHE_FILE, "r", encoding="utf-8") as f:
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict):
                     return data
     except Exception as e:
-        print(f"Resolve-Cache nicht lesbar: {e}")
+        print(f"{path} nicht lesbar: {e}")
     return {}
 
 
-def _save_resolve_cache(cache: dict) -> None:
+def _save_json_file(path: str, data: dict) -> None:
     try:
-        with open(RESOLVE_CACHE_FILE, "w", encoding="utf-8") as f:
-            json.dump(cache, f, ensure_ascii=False, indent=1, sort_keys=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
     except Exception as e:
-        print(f"Resolve-Cache nicht speicherbar: {e}")
+        print(f"{path} nicht speicherbar: {e}")
 
 
 def _resolve_name_to_ticker(name: str, suffix: str = ".DE") -> str:
@@ -309,7 +316,6 @@ def _resolve_name_to_ticker(name: str, suffix: str = ".DE") -> str:
         print(f"Ticker-Suche '{query}' fehlgeschlagen: {e}")
         return ""
 
-    best = ""
     for q in quotes:
         if not isinstance(q, dict):
             continue
@@ -321,9 +327,8 @@ def _resolve_name_to_ticker(name: str, suffix: str = ".DE") -> str:
         label = re.sub(r"[^a-z0-9& ]", "", label)
         if first_word and first_word not in label:
             continue
-        best = sym
-        break
-    return best
+        return sym
+    return ""
 
 
 def resolve_index_by_names(url: str, label: str, suffix: str = ".DE") -> list[str]:
@@ -349,13 +354,12 @@ def resolve_index_by_names(url: str, label: str, suffix: str = ".DE") -> list[st
         warn(f"{label}: nur {len(names)} Namen gefunden")
         return []
 
-    cache = _load_resolve_cache()
-    key_prefix = f"{label}|"
+    cache = _load_json_file(RESOLVE_CACHE_FILE)
     symbols: list[str] = []
     new_hits = 0
     misses = []
     for name in names:
-        key = key_prefix + name
+        key = f"{label}|{name}"
         sym = cache.get(key)
         if not sym:
             sym = _resolve_name_to_ticker(name, suffix)
@@ -369,13 +373,95 @@ def resolve_index_by_names(url: str, label: str, suffix: str = ".DE") -> list[st
             misses.append(name)
 
     if new_hits:
-        _save_resolve_cache(cache)
+        _save_json_file(RESOLVE_CACHE_FILE, cache)
     print(f"{label}: {len(symbols)}/{len(names)} Namen zu Tickern aufgelöst (neu: {new_hits})")
     if misses:
         print(f"{label}: nicht aufgelöst: {', '.join(misses[:15])}{' ...' if len(misses) > 15 else ''}")
     if len(symbols) < 0.6 * len(names):
         warn(f"{label}: nur {len(symbols)} von {len(names)} Werten als Ticker gefunden")
     return symbols
+
+
+def fetch_russell2000_list() -> list[str]:
+    cache = _load_json_file(SMALLCAP_CACHE_FILE)
+    try:
+        age_days = (datetime.now(timezone.utc) - datetime.fromisoformat(cache.get("list_updated", ""))).total_seconds() / 86400.0
+    except Exception:
+        age_days = 999.0
+    if cache.get("list") and age_days < SMALLCAP_LIST_REFRESH_DAYS:
+        return list(cache["list"])
+
+    symbols: list[str] = []
+    try:
+        resp = requests.get(IWM_CSV_URL, headers=HEADERS, timeout=40)
+        resp.raise_for_status()
+        lines = resp.text.splitlines()
+        start = next(i for i, ln in enumerate(lines) if ln.lstrip("\ufeff").startswith("Ticker,"))
+        df = pd.read_csv(StringIO("\n".join(lines[start:])))
+        if "Asset Class" in df.columns:
+            df = df[df["Asset Class"].astype(str).str.lower() == "equity"]
+        for raw in df["Ticker"].dropna().astype(str).tolist():
+            sym = normalize_ticker(raw)
+            if sym and sym != "-" and sym not in NON_EQUITY_SYMBOLS:
+                symbols.append(sym)
+    except Exception as e:
+        print(f"IWM-Holdings (iShares) nicht ladbar: {e}")
+
+    if len(symbols) < 1000:
+        fb = extract_symbols_from_tables(IWM_FALLBACK_URL)
+        if len(fb) > len(symbols):
+            symbols = fb
+
+    symbols = list(dict.fromkeys(symbols))
+    if len(symbols) < 1000:
+        warn(f"Russell-2000-Liste unvollständig ({len(symbols)} Ticker)")
+        return list(cache.get("list") or symbols)
+
+    cache["list"] = symbols
+    cache["list_updated"] = datetime.now(timezone.utc).isoformat()
+    _save_json_file(SMALLCAP_CACHE_FILE, cache)
+    print(f"Russell 2000: {len(symbols)} Ticker geladen")
+    return symbols
+
+
+def smallcap_cache_is_fresh() -> list[str] | None:
+    cache = _load_json_file(SMALLCAP_CACHE_FILE)
+    try:
+        age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(cache.get("scan_updated", ""))).total_seconds() / 3600.0
+    except Exception:
+        return None
+    if cache.get("chosen") and 0 <= age_h < SMALLCAP_SCAN_REFRESH_HOURS:
+        return list(cache["chosen"])
+    return None
+
+
+def select_active_smallcaps(candidates: list[str], history_map: dict, signal_meta: dict) -> list[str]:
+    scored = []
+    for sym in candidates:
+        h = history_map.get(sym)
+        if h is None or len(h) < 65:
+            continue
+        close = h["Close"].dropna()
+        vol = h["Volume"].reindex(close.index).fillna(0.0)
+        if len(close) < 65:
+            continue
+        price = float(close.iloc[-1])
+        avg_vol = float(vol.tail(20).mean())
+        if price < 1.5 or avg_vol < 300_000 or price * avg_vol < 2_000_000:
+            continue
+        vol_ratio = float(vol.tail(3).mean() / avg_vol) if avg_vol > 0 else 1.0
+        ret5 = price / float(close.iloc[-6]) - 1.0
+        ret20 = price / float(close.iloc[-21]) - 1.0
+        meta = signal_meta.get(sym) or {}
+        news = bool(meta.get("stocktwits") or meta.get("yahooMover") or meta.get("newsHit"))
+        trigger = news or vol_ratio >= 1.8 or abs(ret5) >= 0.08 or abs(ret20) >= 0.25
+        if not trigger:
+            continue
+        activity = (3.0 if news else 0.0) + min(vol_ratio, 4.0) + abs(ret5) * 10.0 + abs(ret20) * 3.0
+        scored.append((activity, sym))
+
+    scored.sort(reverse=True)
+    return [s for _, s in scored[:MAX_SMALLCAP_KEEP]]
 
 
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
@@ -1478,7 +1564,25 @@ def main():
     prev_stocks = prev_data.get("stocks", []) if isinstance(prev_data, dict) else []
     prev_map = {s.get("ticker"): s for s in prev_stocks if isinstance(s, dict) and s.get("ticker")}
 
-    history_map = download_history_batches(tickers)
+    sc_cached = smallcap_cache_is_fresh()
+    sc_candidates = [s for s in fetch_russell2000_list() if s not in set(tickers)] if sc_cached is None else [s for s in sc_cached if s not in set(tickers)]
+    history_map = download_history_batches(tickers + sc_candidates)
+
+    if sc_cached is None:
+        sc_chosen = select_active_smallcaps(sc_candidates, history_map, signal_meta)
+        cache = _load_json_file(SMALLCAP_CACHE_FILE)
+        cache["chosen"] = sc_chosen
+        cache["scan_updated"] = datetime.now(timezone.utc).isoformat()
+        _save_json_file(SMALLCAP_CACHE_FILE, cache)
+        print(f"Russell 2000: {len(sc_chosen)} aktive Small-Caps aus {len(sc_candidates)} Kandidaten gewählt")
+    else:
+        sc_chosen = [s for s in sc_candidates if s in history_map]
+        print(f"Russell 2000: {len(sc_chosen)} Small-Caps aus Cache (Scan < {SMALLCAP_SCAN_REFRESH_HOURS}h alt)")
+    for s in sc_candidates:
+        if s not in sc_chosen:
+            history_map.pop(s, None)
+    smallcap_set = set(sc_chosen)
+    tickers = tickers + sc_chosen
     print(f"Gültige Kursreihen geladen: {len(history_map)} / {len(tickers)}")
     if len(history_map) < 100:
         raise SystemExit("Zu wenige Kursreihen geladen – data.json wird NICHT überschrieben.")
@@ -1553,6 +1657,8 @@ def main():
     apply_previous_scan_diff(results, prev_stocks)
     enrich_top_candidates(results, prev_data, prev_fresh)
     fill_isins(results, prev_map)
+    for r in results:
+        r["smallcap"] = r["ticker"] in smallcap_set
     sector_radar = build_sector_radar(results, top_n=8)
     results.sort(
         key=lambda x: (x["is_core"], x.get("stocktwitsTrending", False), x.get("newsCatalyst", False), x["total_score"]),

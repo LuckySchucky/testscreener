@@ -64,6 +64,7 @@ jobs:
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add data.json score_history.json backtest_report.json
+          if [ -f ticker_resolve_cache.json ]; then git add ticker_resolve_cache.json; fi
           if ! git diff --staged --quiet; then
             git commit -m "Update screener data"
             git pull --rebase

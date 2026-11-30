@@ -384,7 +384,7 @@
     }
 
     .search-input {
-      width: 230px;
+      width: 225px;
       max-width: 100%;
     }
 
@@ -507,6 +507,18 @@
       background: rgba(6, 182, 212, 0.16);
       color: #67e8f9;
       border: 1px solid rgba(6, 182, 212, 0.35);
+    }
+
+    .catalyst-badge {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(244, 63, 94, 0.16);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.38);
     }
 
     .new-badge {
@@ -1121,6 +1133,7 @@
         <button class="preset-btn" data-preset="pullback">Pullback-Chance (SMA-Support)</button>
         <button class="preset-btn" data-preset="breakout">Ausbruch &amp; Rebound</button>
         <button class="preset-btn" data-preset="hebel_liquid">Hebel-Liquid (≥ 1 Mio. Vol.)</button>
+        <button class="preset-btn" data-preset="catalyst_only">News-Katalysatoren</button>
         <button class="preset-btn" data-preset="core_only">Fokus-Liste</button>
       </div>
     </section>
@@ -1195,11 +1208,12 @@
 
     <div class="toolbar">
       <div class="toolbar-left">
-        <input type="text" id="searchInput" class="search-input" placeholder="Suche nach Name, Ticker, Notiz, Land..." />
+        <input type="text" id="searchInput" class="search-input" placeholder="Suche nach Name, Ticker, Thema..." />
         <select id="sectorSelect" class="select-input">
           <option value="">Alle Sektoren</option>
         </select>
         <button class="toggle-chip" id="watchlistToggle">Watchlist (★)</button>
+        <button class="toggle-chip" id="catalystToggle">Katalysator</button>
         <button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button>
         <button class="toggle-chip" id="newsToggle">News / Upgrade</button>
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
@@ -1333,9 +1347,9 @@
           </div>
         </div>
         <div class="guide-step">
-          <h3>2. Sauberer Einkauf, Markt-Ampel &amp; Risiko-Rechner</h3>
-          <p><strong>Sauberer Einkauf:</strong> Filtert auf steigenden SMA 50, grüne/starke Tageskerze, RS 3M &gt; 0, CRV ≥ 1,6, kein Cash-Burn und mindestens 6 Tage bis Earnings.<br/>
-          <strong>Markt-Ampel:</strong> Zeigt den Zustand von ^GSPC (Risk-On, Selektiv, Risk-Off) und passt Kaufschwellen automatisch an.</p>
+          <h3>2. News-Katalysatoren, Sauberer Einkauf &amp; Markt-Ampel</h3>
+          <p><strong>News-Katalysatoren:</strong> Zieht automatisch bewegte Werte aus aktuellen Themen-Feeds (z. B. Quanten, AI/Datacenter, Halbleiter, Biotech/FDA, Uran/Energie, Upgrades) in den Scanner.<br/>
+          <strong>Sauberer Einkauf:</strong> Filtert auf steigenden SMA 50, grüne/starke Tageskerze, RS 3M &gt; 0, CRV ≥ 1,6, kein Cash-Burn und mindestens 6 Tage bis Earnings.</p>
         </div>
         <div class="guide-step">
           <h3>3. Watchlist (★), Export/Import &amp; Tranchenplaner</h3>
@@ -1361,6 +1375,7 @@
     let selectedTags = new Set();
     let selectedSector = '';
     let onlyWatchlist = false;
+    let onlyCatalyst = false;
     let onlySafeEntry = false;
     let onlyWithNewsOrUpgrade = false;
     let onlyOutperformers = false;
@@ -1434,8 +1449,9 @@
       return chk.every(c => c.ok) && (s.rsi == null || s.rsi <= 65);
     }
 
-    function getScoreVerdict(tech, funda, status, setupLabel, daysToEarn, cashBurn) {
+    function getScoreVerdict(tech, funda, status, setupLabel, daysToEarn, cashBurn, catalystTopic) {
       const prefix = setupLabel ? `[${setupLabel}] ` : '';
+      const catNote = catalystTopic ? ` · Katalysator-Thema: ${catalystTopic}.` : '';
       const earnWarn = (daysToEarn != null && daysToEarn <= 7)
         ? ` Achtung: Earnings in ${daysToEarn} Tag(en) – Gap- & IV-Risiko beachten!`
         : '';
@@ -1443,36 +1459,36 @@
       if (tech >= 70 && funda >= 70) {
         return {
           cls: (daysToEarn != null && daysToEarn <= 7) || cashBurn ? 'warn' : '',
-          text: `${prefix}Trend + Qualität (${tech}/${funda}): Starkes Unternehmen mit Rückenwind im Chart (${status}) – sauberer Kandidat für Swing-Fortsetzung.${earnWarn}${burnWarn}`
+          text: `${prefix}Trend + Qualität (${tech}/${funda}): Starkes Unternehmen mit Rückenwind im Chart (${status}) – sauberer Kandidat für Swing-Fortsetzung.${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech < 50 && funda >= 75) {
         return {
           cls: 'warn',
-          text: `${prefix}Qualität in der Korrektur (${tech}/${funda}): Geschäftlich stark, charttechnisch noch im Rückwärtsgang (${status}) – für einen Swing erst Rückeroberung des SMA 50 abwarten.${earnWarn}${burnWarn}`
+          text: `${prefix}Qualität in der Korrektur (${tech}/${funda}): Geschäftlich stark, charttechnisch noch im Rückwärtsgang (${status}) – für einen Swing erst Rückeroberung des SMA 50 abwarten.${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech >= 70 && funda < 55) {
         return {
           cls: 'warn',
-          text: `${prefix}Reines Momentum (${tech}/${funda}): Starker Chart-Schub ohne hohe Fundamental-Deckung (${status}) – nur taktisch und mit engem Stopp handeln.${earnWarn}${burnWarn}`
+          text: `${prefix}Reines Momentum (${tech}/${funda}): Starker Chart-Schub ohne hohe Fundamental-Deckung (${status}) – nur taktisch und mit engem Stopp handeln.${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech >= 55 && funda >= 65) {
         return {
           cls: (daysToEarn != null && daysToEarn <= 7) || cashBurn ? 'warn' : '',
-          text: `${prefix}Solides Zwischenbild (${tech}/${funda}): Ordentliche Substanz bei anlaufendem oder stabilem Trend (${status}) – Kaufzone 1 beobachten.${earnWarn}${burnWarn}`
+          text: `${prefix}Solides Zwischenbild (${tech}/${funda}): Ordentliche Substanz bei anlaufendem oder stabilem Trend (${status}) – Kaufzone 1 beobachten.${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech < 50 && funda < 55) {
         return {
           cls: 'danger',
-          text: `${prefix}Kein Setup (${tech}/${funda}): Weder Chart-Trend (${status}) noch Fundamentaldaten liefern aktuell einen klaren Vorteil.${earnWarn}${burnWarn}`
+          text: `${prefix}Kein Setup (${tech}/${funda}): Weder Chart-Trend (${status}) noch Fundamentaldaten liefern aktuell einen klaren Vorteil.${catNote}${earnWarn}${burnWarn}`
         };
       }
       return {
         cls: 'warn',
-        text: `${prefix}Beobachtungsliste (${tech}/${funda}): Gemischtes Bild in Phase „${status}“ – vor einem Einstieg klare Bestätigung im Chart abwarten.${earnWarn}${burnWarn}`
+        text: `${prefix}Beobachtungsliste (${tech}/${funda}): Gemischtes Bild in Phase „${status}“ – vor einem Einstieg klare Bestätigung im Chart abwarten.${catNote}${earnWarn}${burnWarn}`
       };
     }
 
@@ -1609,6 +1625,8 @@
         is_core: isCore,
         newInFocus: Boolean(s.newInFocus),
         scoreDelta: Number.isFinite(deltaNum) ? deltaNum : 0,
+        newsCatalyst: Boolean(s.newsCatalyst),
+        catalystTopic: s.catalystTopic ? String(s.catalystTopic) : null,
         strategy: String(s.strategy || 'Wachstum'),
         tag: String(s.setup_label || (s.tag && s.tag !== 'Fokus-Liste' ? s.tag : '') || ''),
         setup_label: String(s.setup_label || (s.tag && s.tag !== 'Fokus-Liste' ? s.tag : '') || ''),
@@ -1759,6 +1777,8 @@
         document.getElementById('volMin').value = 1000000;
         document.getElementById('riskMax').value = 4;
         onlyOutperformers = true;
+      } else if (name === 'catalyst_only') {
+        onlyCatalyst = true;
       } else if (name === 'core_only') {
         onlyCore = true;
       }
@@ -1777,6 +1797,7 @@
 
     function syncToggleClasses() {
       document.getElementById('watchlistToggle').classList.toggle('active', onlyWatchlist);
+      document.getElementById('catalystToggle').classList.toggle('active', onlyCatalyst);
       document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
       document.getElementById('newsToggle').classList.toggle('active', onlyWithNewsOrUpgrade);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
@@ -1836,6 +1857,7 @@
     function renderActiveFilterChips() {
       const chips = [];
       if (onlyCore) chips.push({ label: 'Fokus-Liste', clear: () => { onlyCore = false; } });
+      if (onlyCatalyst) chips.push({ label: 'News-Katalysator', clear: () => { onlyCatalyst = false; } });
       if (onlyWatchlist) chips.push({ label: 'Watchlist ★', clear: () => { onlyWatchlist = false; } });
       if (onlySafeEntry) chips.push({ label: 'Sauberer Einkauf', clear: () => { onlySafeEntry = false; } });
       if (onlyWithNewsOrUpgrade) chips.push({ label: 'News / Upgrade', clear: () => { onlyWithNewsOrUpgrade = false; } });
@@ -1881,6 +1903,7 @@
         const funda = getFundaScore(s);
         const safe = isSafeEntryStock(s, computeFallbackZones(s));
         if (onlyWatchlist && !watchlistSet.has(s.ticker)) return false;
+        if (onlyCatalyst && !s.newsCatalyst) return false;
         if (onlySafeEntry && !safe) return false;
         if (onlyWithNewsOrUpgrade && !hasNewsOrUpgrade(s)) return false;
         if (onlyCore && !s.is_core) return false;
@@ -1900,7 +1923,7 @@
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.strategy} ${s.tag} ${s.setup_label} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''}`.toLowerCase();
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.strategy} ${s.tag} ${s.setup_label} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1937,7 +1960,7 @@
         const dots = [1, 2, 3, 4, 5].map(i => `<span class="dot ${i <= s.chance ? 'filled' : ''}"></span>`).join('');
         const rsCls = s.rs3m != null ? (s.rs3m >= 0 ? 'pos-val' : 'neg-val') : '';
         const rsText = s.rs3m != null ? `${s.rs3m > 0 ? '+' : ''}${s.rs3m}%` : '—';
-        const bz1Cls = s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 0.5 ? 'zone-hit' : (s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 3.0 ? 'zone-hit' : '');
+        const bz1Cls = s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 3.0 ? 'zone-hit' : '';
         const bz1Text = s.distBuyZone1Pct != null ? `${s.distBuyZone1Pct > 0 ? '+' : ''}${s.distBuyZone1Pct}%` : '—';
         const rrText = s.rrRatio > 0 ? `1:${s.rrRatio}` : '—';
         const rrCls = s.rrRatio >= 1.8 ? 'pos-val' : '';
@@ -1945,6 +1968,7 @@
           ? (s.daysToEarnings <= 7 ? `<span class="earn-badge">${s.daysToEarnings}T</span>` : `${s.daysToEarnings}T`)
           : '—';
         const coreChip = s.is_core ? '<span class="core-badge">Fokus</span>' : '';
+        const catChip = s.newsCatalyst ? `<span class="catalyst-badge">${s.catalystTopic || 'Catalyst'}</span>` : '';
         const newChip = s.newInFocus ? '<span class="new-badge">Neu</span>' : '';
         const newsBadge = hasNewsOrUpgrade(s) ? '<span class="news-chip">News</span>' : '';
         const noteMark = hasNote ? ' · 📝' : '';
@@ -1954,7 +1978,7 @@
           <tr data-idx="${idx}">
             <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button></td>
             <td>
-              <div class="stock-name">${s.name}${coreChip}${newChip}${newsBadge}</div>
+              <div class="stock-name">${s.name}${coreChip}${catChip}${newChip}${newsBadge}</div>
               <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}${deltaMark}${noteMark}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
@@ -2059,7 +2083,7 @@
 
     function exportFilteredCsv() {
       const headers = [
-        'Watchlist', 'Ticker', 'Name', 'Sektor', 'Kurs', 'Waehrung',
+        'Watchlist', 'Ticker', 'Name', 'Katalysator_Thema', 'Sektor', 'Kurs', 'Waehrung',
         'Abstand_KZ1_Pct', 'Kaufzone_1', 'Kaufzone_2', 'Zielzone',
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
@@ -2070,6 +2094,7 @@
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
         s.ticker,
         s.name,
+        s.catalystTopic || '',
         s.sector,
         s.price ?? '',
         s.currency,
@@ -2116,7 +2141,7 @@
       const listEl = document.getElementById('mNewsList');
       const items = Array.isArray(s.news) ? s.news : [];
       if (!items.length) {
-        listEl.innerHTML = '<div class="news-item"><span style="color:var(--text-muted);">Keine aktuellen Schlagzeilen hinterlegt (wird primär für Fokus- und Kaufen-Werte geladen).</span></div>';
+        listEl.innerHTML = '<div class="news-item"><span style="color:var(--text-muted);">Keine aktuellen Schlagzeilen hinterlegt (wird primär für Fokus-, Katalysator- und Kaufen-Werte geladen).</span></div>';
         return;
       }
 
@@ -2184,7 +2209,7 @@
       const tech = getTechScore(s);
       const funda = getFundaScore(s);
       const zones = computeFallbackZones(s);
-      const verdict = getScoreVerdict(tech, funda, s.status, s.setup_label, s.daysToEarnings, s.cashBurn);
+      const verdict = getScoreVerdict(tech, funda, s.status, s.setup_label, s.daysToEarnings, s.cashBurn, s.catalystTopic);
       const verdictEl = document.getElementById('mVerdict');
       verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
       verdictEl.textContent = verdict.text;
@@ -2420,6 +2445,7 @@
       selectedTags.clear();
       selectedSector = '';
       onlyWatchlist = false;
+      onlyCatalyst = false;
       onlySafeEntry = false;
       onlyWithNewsOrUpgrade = false;
       onlyOutperformers = false;
@@ -2474,6 +2500,14 @@
     watchBtn.addEventListener('click', () => {
       onlyWatchlist = !onlyWatchlist;
       watchBtn.classList.toggle('active', onlyWatchlist);
+      render();
+    });
+
+    const catBtn = document.getElementById('catalystToggle');
+    catBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyCatalyst = !onlyCatalyst;
+      catBtn.classList.toggle('active', onlyCatalyst);
       render();
     });
 

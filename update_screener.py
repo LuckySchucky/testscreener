@@ -398,7 +398,36 @@ def compute_atr14(close: pd.Series, high: pd.Series, low: pd.Series, period: int
     return float(val) if pd.notna(val) and val > 0 else float(close.iloc[-1] * 0.025)
 
 
-def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -> dict | None:
+def evaluate_market_regime(sp500_hist: pd.DataFrame | None) -> dict:
+    if sp500_hist is None or len(sp500_hist["Close"]) < 50:
+        return {"regime": "Neutral", "mom3m": 0.0, "aboveSma50": True, "aboveSma200": True}
+
+    c = sp500_hist["Close"].dropna()
+    price = float(c.iloc[-1])
+    sma50_s = c.rolling(50).mean()
+    sma50 = float(sma50_s.iloc[-1]) if pd.notna(sma50_s.iloc[-1]) else price
+    sma200 = float(c.rolling(200).mean().iloc[-1]) if len(c) >= 200 and pd.notna(c.rolling(200).mean().iloc[-1]) else sma50
+    mom3m = ((price - float(c.iloc[-63])) / float(c.iloc[-63])) * 100.0 if len(c) >= 63 else 0.0
+
+    above50 = price > sma50
+    above200 = price > sma200
+
+    if above50 and above200 and mom3m >= 0:
+        regime = "Risk-On"
+    elif (not above50) and (not above200):
+        regime = "Risk-Off"
+    else:
+        regime = "Selektiv"
+
+    return {
+        "regime": regime,
+        "mom3m": round(mom3m, 1),
+        "aboveSma50": above50,
+        "aboveSma200": above200,
+    }
+
+
+def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, market_regime: str) -> dict | None:
     close = hist["Close"].dropna()
     high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
     low = hist["Low"].reindex(close.index).fillna(close) if "Low" in hist else close
@@ -408,6 +437,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
         return None
 
     price = float(close.iloc[-1])
+    prev_price = float(close.iloc[-2]) if len(close) >= 2 else price
     high_52w = float(close.max())
     low_60d = float(close.tail(60).min())
     dist_52w = ((price - high_52w) / high_52w) * 100.0 if high_52w > 0 else 0.0
@@ -424,6 +454,21 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
     sma50 = float(sma50_s.iloc[-1]) if pd.notna(sma50_s.iloc[-1]) else price
     sma200 = float(sma200_s.iloc[-1]) if (len(close) >= 200 and pd.notna(sma200_s.iloc[-1])) else sma50
 
+    sma50_10d_ago = float(sma50_s.iloc[-11]) if (len(sma50_s) >= 11 and pd.notna(sma50_s.iloc[-11])) else sma50
+    sma50_rising = sma50 >= sma50_10d_ago
+
+    last_h = float(high.iloc[-1])
+    last_l = float(low.iloc[-1])
+    candle_rng = last_h - last_l
+    strong_close = (price >= prev_price) or (candle_rng > 0 and ((price - last_l) / candle_rng) >= 0.6)
+
+    tail20_c = close.tail(20)
+    tail20_v = volume.tail(20)
+    rets20 = tail20_c.pct_change().fillna(0.0)
+    up_vol = float(tail20_v[rets20 >= 0].mean()) if (rets20 >= 0).any() else 0.0
+    dn_vol = float(tail20_v[rets20 < 0].mean()) if (rets20 < 0).any() else 0.0
+    up_down_vol_ratio = round(up_vol / dn_vol, 2) if dn_vol > 0 else (1.5 if up_vol > 0 else 1.0)
+
     rsi_s = compute_rsi_series(close, 14)
     rsi = round(float(rsi_s.iloc[-1]), 1) if pd.notna(rsi_s.iloc[-1]) else 50.0
 
@@ -436,11 +481,13 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
 
     tech_score = 0
     if price > sma50:
-        tech_score += 25
+        tech_score += 22
     if price > sma200:
-        tech_score += 25
+        tech_score += 22
     if sma50 > sma200:
-        tech_score += 10
+        tech_score += 8
+    if sma50_rising:
+        tech_score += 6
     if rs_3m > 0:
         tech_score += min(20, int(rs_3m * 1.2))
     if 45 <= rsi <= 68:
@@ -448,7 +495,9 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
     elif 30 <= rsi < 45:
         tech_score += 5
     if dist_52w >= -15:
-        tech_score += 10
+        tech_score += 6
+    if up_down_vol_ratio >= 1.1:
+        tech_score += 6
     tech_score = max(0, min(100, tech_score))
 
     rev_growth = info.get("revenueGrowth") if info else None
@@ -457,6 +506,8 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
     fwd_pe = info.get("forwardPE") if info else None
     debt_eq = info.get("debtToEquity") if info else None
     div_yield = info.get("dividendYield") if info else None
+    fcf = info.get("freeCashflow") if info else None
+    total_cash = info.get("totalCash") if info else None
     target_mean = info.get("targetMeanPrice") if info else None
     target_high = info.get("targetHighPrice") if info else None
     target_low = info.get("targetLowPrice") if info else None
@@ -464,15 +515,22 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
     earnings_date = info.get("_earningsDate") if info else None
     days_to_earnings = info.get("_daysToEarnings") if info else None
 
+    cash_burn = False
+    if isinstance(fcf, (int, float)) and fcf < 0:
+        if isinstance(total_cash, (int, float)) and total_cash > 0 and abs(fcf) > total_cash * 0.5:
+            cash_burn = True
+        elif total_cash is None:
+            cash_burn = True
+
     if not info:
         funda_score = 50
     else:
         funda_score = 45
         if isinstance(rev_growth, (int, float)):
             if rev_growth > 0.20:
-                funda_score += 20
+                funda_score += 18
             elif rev_growth > 0.08:
-                funda_score += 12
+                funda_score += 11
             elif rev_growth > 0:
                 funda_score += 5
             else:
@@ -480,7 +538,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
 
         if isinstance(roe, (int, float)):
             if roe > 0.18:
-                funda_score += 15
+                funda_score += 14
             elif roe > 0.08:
                 funda_score += 8
             elif roe < 0:
@@ -488,14 +546,19 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
 
         if isinstance(profit_margin, (int, float)):
             if profit_margin > 0.15:
-                funda_score += 15
+                funda_score += 14
             elif profit_margin > 0.05:
                 funda_score += 8
             elif profit_margin < 0:
                 funda_score -= 8
 
         if isinstance(fwd_pe, (int, float)) and 0 < fwd_pe < 25:
-            funda_score += 10
+            funda_score += 9
+
+        if isinstance(fcf, (int, float)) and fcf > 0:
+            funda_score += 5
+        if cash_burn:
+            funda_score -= 12
 
         if isinstance(debt_eq, (int, float)) and debt_eq > 200:
             funda_score -= 10
@@ -530,10 +593,40 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
     else:
         strategy = "Wachstum"
 
-    is_trend_buy = (total_score >= 56 and price > sma50 and status == "Starker Aufwärtstrend")
-    is_breakout_buy = (total_score >= 55 and price > sma50 and status == "Erster Ausbruch" and (rs_3m > -3 or vol_spike))
-    is_pullback_buy = (status == "Gesunder Rücksetzer" and price > sma200 and funda_score >= 60 and rsi >= 32)
-    is_bottom_buy = (status == "Boden-Check" and total_score >= 52 and (rs_3m > -5 or vol_spike))
+    is_risk_off = (market_regime == "Risk-Off")
+    min_score_trend = 64 if is_risk_off else 56
+    min_score_breakout = 63 if is_risk_off else 55
+    min_funda_pullback = 66 if is_risk_off else 60
+    min_score_bottom = 60 if is_risk_off else 52
+
+    is_trend_buy = (
+        total_score >= min_score_trend
+        and price > sma50
+        and sma50_rising
+        and strong_close
+        and status == "Starker Aufwärtstrend"
+        and (not is_risk_off or rs_3m > 4)
+    )
+    is_breakout_buy = (
+        total_score >= min_score_breakout
+        and price > sma50
+        and strong_close
+        and status == "Erster Ausbruch"
+        and (rs_3m > (2 if is_risk_off else -3) or vol_spike)
+    )
+    is_pullback_buy = (
+        status == "Gesunder Rücksetzer"
+        and price > sma200
+        and strong_close
+        and funda_score >= min_funda_pullback
+        and rsi >= 32
+    )
+    is_bottom_buy = (
+        status == "Boden-Check"
+        and total_score >= min_score_bottom
+        and strong_close
+        and (rs_3m > (1 if is_risk_off else -5) or vol_spike)
+    )
 
     if is_trend_buy or is_breakout_buy or is_pullback_buy or is_bottom_buy:
         rating = "kaufen"
@@ -636,6 +729,10 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
         "price": round(price, 2),
         "sma50": round(sma50, 2),
         "sma200": round(sma200, 2),
+        "sma50Rising": sma50_rising,
+        "strongClose": strong_close,
+        "upDownVolRatio": up_down_vol_ratio,
+        "cashBurn": cash_burn,
         "high52w": round(high_52w, 2),
         "distHighPct": round(dist_52w, 1),
         "distBuyZone1Pct": dist_bz1_pct,
@@ -682,24 +779,31 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
 
 def mark_dynamic_focus_list(
     results: list[dict],
+    market_regime: str,
     max_focus: int = 20,
     max_trend_continuation: int = 8,
 ) -> None:
+    is_risk_off = (market_regime == "Risk-Off")
+    min_score = 72 if is_risk_off else 68
+    min_rs = 3.0 if is_risk_off else 0.0
+
     candidates = []
     for item in results:
         if item["rating"] != "kaufen":
             continue
-        if item["total_score"] < 68 or item["rs3m"] <= 0:
+        if item["total_score"] < min_score or item["rs3m"] <= min_rs:
             continue
         if item["avgVolume"] < 750_000:
             continue
         if item["rsi"] > 65:
             continue
+        if item.get("cashBurn") and is_risk_off:
+            continue
         if item.get("daysToEarnings") is not None and item["daysToEarnings"] <= 5:
             continue
 
-        near_entry = (item["distBuyZone1Pct"] <= 3.5 and item["rsi"] >= 35)
-        strong_leader = (item["tech_score"] >= 80 and item["funda_score"] >= 65)
+        near_entry = (item["distBuyZone1Pct"] <= 3.5 and item["rsi"] >= 35 and item.get("strongClose", True))
+        strong_leader = (item["tech_score"] >= 80 and item["funda_score"] >= 65 and item.get("sma50Rising", True))
 
         if near_entry or strong_leader:
             candidates.append(item)
@@ -728,7 +832,7 @@ def mark_dynamic_focus_list(
     focus_tickers = {c["ticker"] for c in selected}
     for item in results:
         item["is_core"] = item["ticker"] in focus_tickers
-    print(f"Dynamische Fokus-Liste abgeleitet: {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
+    print(f"Dynamische Fokus-Liste abgeleitet ({market_regime}): {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
 
 
 def enrich_top_candidates(results: list[dict]) -> None:
@@ -762,11 +866,9 @@ def main():
     print(f"Gültige Kursreihen geladen: {len(history_map)} / {len(tickers)}")
 
     sp500_hist = history_map.get("^GSPC")
-    if sp500_hist is not None and len(sp500_hist["Close"]) >= 63:
-        sp_c = sp500_hist["Close"].dropna()
-        sp500_3m_ret = ((float(sp_c.iloc[-1]) - float(sp_c.iloc[-63])) / float(sp_c.iloc[-63])) * 100.0
-    else:
-        sp500_3m_ret = 0.0
+    mkt = evaluate_market_regime(sp500_hist)
+    sp500_3m_ret = mkt["mom3m"]
+    print(f"Markt-Ampel (^GSPC): {mkt['regime']} · 3M: {sp500_3m_ret}%")
 
     valid_symbols = [s for s in tickers if s in history_map]
 
@@ -781,17 +883,18 @@ def main():
 
     results = []
     for sym in valid_symbols:
-        item = score_stock(sym, history_map[sym], info_map.get(sym, {}), sp500_3m_ret)
+        item = score_stock(sym, history_map[sym], info_map.get(sym, {}), sp500_3m_ret, mkt["regime"])
         if item is not None:
             results.append(item)
 
-    mark_dynamic_focus_list(results, max_focus=20, max_trend_continuation=8)
+    mark_dynamic_focus_list(results, mkt["regime"], max_focus=20, max_trend_continuation=8)
     enrich_top_candidates(results)
     results.sort(key=lambda x: (x["is_core"], x["total_score"]), reverse=True)
 
     payload = {
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "benchmark_mom3m": round(sp500_3m_ret, 1),
+        "benchmark_mom3m": sp500_3m_ret,
+        "market_regime": mkt["regime"],
         "count": len(results),
         "stocks": results,
     }

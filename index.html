@@ -2377,7 +2377,7 @@
         s.distHighPct ?? '',
         s.rsi ?? '',
         notesMap[s.ticker] || ''
-      ].map(csvCell).join(';'));\n');
+      ].map(csvCell).join(';'));
 
       const csvContent = '\ufeff' + [headers.map(csvCell).join(';'), ...rows].join('\n');
       triggerDownload('alphapulse-scanner.csv', csvContent, 'text/csv;charset=utf-8;');

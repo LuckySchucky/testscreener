@@ -16,8 +16,19 @@ MAX_TICKERS = 1000
 BATCH_SIZE = 125
 INFO_WORKERS = 6
 ENRICH_WORKERS = 5
-MAX_ENRICH_STOCKS = 80
+MAX_ENRICH_STOCKS = 95
 FUNDAMENTAL_REFRESH_HOURS = 24
+MAX_NEWS_DISCOVERED = 75
+
+NEWS_DISCOVERY_QUERIES = [
+    ("Quanten", "quantum computing stock rally contract"),
+    ("AI / Datacenter", "AI data center hyperscaler deal stock"),
+    ("Halbleiter", "semiconductor chip guidance surge stock"),
+    ("Analysten-Upgrade", "stock upgrade price target raised"),
+    ("Biotech / FDA", "biotech FDA approval phase trial stock"),
+    ("Energie / Uran", "nuclear uranium power data center stock"),
+    ("Defense / Space", "defense drone space contract stock"),
+]
 
 SEED_UNIVERSE = [
     "ORCL", "IREN", "ZENA", "VLN", "RUN", "EOSE", "DFLI", "BTU", "NVVE",
@@ -32,6 +43,7 @@ SEED_UNIVERSE = [
     "NVO", "SNDK", "TE", "CISS", "FTK", "METC", "KSS", "TMDX", "OKLO",
     "SMR", "CCJ", "UEC", "UUUU", "LEU", "VST", "CEG", "NRG", "TLN",
     "EQNR", "SHEL", "TTE", "BP", "XOM", "CVX", "OXY", "SLB", "HAL",
+    "IONQ", "RGTI", "QBTS", "QUBT", "ARQQ", "LAES", "AAOI", "ALAB", "CRDO",
     "SIE.DE", "SAP.DE", "ALV.DE", "MUV2.DE", "DTE.DE", "IFX.DE", "MBG.DE",
     "BMW.DE", "VOW3.DE", "BAS.DE", "BAYN.DE", "AIR.PA", "MC.PA", "OR.PA",
     "SAN.PA", "RMS.PA", "KER.PA", "AI.PA", "DG.PA", "BNP.PA", "CS.PA",
@@ -108,7 +120,50 @@ def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
     return best_symbols
 
 
-def build_ticker_universe() -> list[str]:
+def _extract_ticker_from_quote(entry: dict) -> str:
+    if not isinstance(entry, dict):
+        return ""
+    quote_type = str(entry.get("quoteType") or entry.get("typeDisp") or "").upper()
+    if quote_type and quote_type not in ("EQUITY", "STOCK", "ETF"):
+        return ""
+    raw_sym = str(entry.get("symbol") or "").strip().upper()
+    if not raw_sym or raw_sym.startswith("^") or "=" in raw_sym:
+        return ""
+    return normalize_ticker(raw_sym)
+
+
+def discover_news_tickers(existing_tickers: list[str], max_new: int = MAX_NEWS_DISCOVERED) -> dict[str, str]:
+    existing_set = set(existing_tickers)
+    catalyst_topics: dict[str, str] = {}
+    new_count = 0
+
+    search_cls = getattr(yf, "Search", None)
+    if search_cls is None:
+        return catalyst_topics
+
+    for topic, query in NEWS_DISCOVERY_QUERIES:
+        try:
+            res = search_cls(query, max_results=12, news_count=8)
+            quotes = getattr(res, "quotes", None) or []
+            for q in quotes:
+                sym = _extract_ticker_from_quote(q)
+                if not sym:
+                    continue
+                if sym not in catalyst_topics:
+                    if sym not in existing_set:
+                        if new_count >= max_new:
+                            continue
+                        new_count += 1
+                    catalyst_topics[sym] = topic
+        except Exception as e:
+            print(f"News-Ticker-Suche für '{topic}' übersprungen: {e}")
+        time.sleep(0.35)
+
+    print(f"News-Discovery: {len(catalyst_topics)} Katalysator-Werte ({new_count} neu außerhalb Basis-Pool)")
+    return catalyst_topics
+
+
+def build_ticker_universe() -> tuple[list[str], dict[str, str]]:
     sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
     nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/Nasdaq-100")
     russell1000 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/Russell_1000_Index")
@@ -117,16 +172,27 @@ def build_ticker_universe() -> list[str]:
     sdax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/SDAX", suffix=".DE")
     cac40 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/CAC_40", suffix=".PA")
 
-    combined = []
+    base_combined = []
     seen = set()
 
-    for sym in sp500 + nasdaq100 + russell1000 + dax + mdax + sdax + cac40 + SEED_UNIVERSE:
+    for sym in SEED_UNIVERSE + sp500 + nasdaq100 + dax + mdax + sdax + cac40 + russell1000:
         if sym and sym not in seen:
             seen.add(sym)
-            combined.append(sym)
+            base_combined.append(sym)
 
-    print(f"Gesamtpool vor Limit: {len(combined)} eindeutige Ticker")
-    return combined[:MAX_TICKERS]
+    base_limit = max(100, MAX_TICKERS - MAX_NEWS_DISCOVERED)
+    base_pool = base_combined[:base_limit]
+    catalyst_topics = discover_news_tickers(base_pool, max_new=MAX_NEWS_DISCOVERED)
+
+    final_pool = list(base_pool)
+    final_seen = set(final_pool)
+    for sym in catalyst_topics:
+        if sym not in final_seen and len(final_pool) < MAX_TICKERS:
+            final_seen.add(sym)
+            final_pool.append(sym)
+
+    print(f"Gesamtpool aktiv: {len(final_pool)} eindeutige Ticker")
+    return final_pool, catalyst_topics
 
 
 def compute_rsi_series(series: pd.Series, period: int = 14) -> pd.Series:
@@ -488,7 +554,14 @@ def evaluate_market_regime(sp500_hist: pd.DataFrame | None) -> dict:
     }
 
 
-def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, market_regime: str) -> dict | None:
+def score_stock(
+    sym: str,
+    hist: pd.DataFrame,
+    info: dict,
+    sp500_3m_ret: float,
+    market_regime: str,
+    catalyst_topic: str | None = None,
+) -> dict | None:
     close = hist["Close"].dropna()
     high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
     low = hist["Low"].reindex(close.index).fillna(close) if "Low" in hist else close
@@ -774,6 +847,8 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, m
     sma50_pts = [round(float(x), 2) if pd.notna(x) else None for x in tail_sma50.tolist()]
     rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in tail_rsi.tolist()]
 
+    has_valid_catalyst = bool(catalyst_topic and avg_vol_20 >= 350_000)
+
     return {
         "ticker": sym,
         "name": name,
@@ -781,6 +856,8 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, m
         "is_core": False,
         "newInFocus": False,
         "scoreDelta": 0.0,
+        "newsCatalyst": has_valid_catalyst,
+        "catalystTopic": catalyst_topic if has_valid_catalyst else None,
         "tag": setup_label,
         "setup_label": setup_label,
         "strategy": strategy,
@@ -874,6 +951,7 @@ def mark_dynamic_focus_list(
     candidates.sort(
         key=lambda x: (
             x["setup_label"] in ("Pullback-Chance", "Ausbruch-Setup"),
+            x.get("newsCatalyst", False),
             x["total_score"],
             x["rs3m"],
         ),
@@ -918,24 +996,30 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
     if prev_data and isinstance(prev_data.get("stocks"), list):
         prev_map = {s.get("ticker"): s for s in prev_data["stocks"] if isinstance(s, dict) and s.get("ticker")}
 
-    prioritized = [
-        r["ticker"] for r in results
-        if r.get("is_core") or r.get("rating") == "kaufen"
-    ][:MAX_ENRICH_STOCKS]
+    prioritized = []
+    seen = set()
+    for r in results:
+        if r.get("is_core") or r.get("newsCatalyst") or r.get("rating") == "kaufen":
+            if r["ticker"] not in seen:
+                seen.add(r["ticker"])
+                prioritized.append(r)
+        if len(prioritized) >= MAX_ENRICH_STOCKS:
+            break
 
     if not prioritized:
         return
 
     to_fetch = []
-    for sym in prioritized:
+    for item in prioritized:
+        sym = item["ticker"]
         old = prev_map.get(sym)
-        if prev_fresh and old and (old.get("news") or old.get("latestUpgrade")):
+        if prev_fresh and (not item.get("newsCatalyst")) and old and (old.get("news") or old.get("latestUpgrade")):
             continue
         to_fetch.append(sym)
 
     enriched_map = {}
     if to_fetch:
-        print(f"Lade frische News & Analysten-Updates für {len(to_fetch)} Werte...")
+        print(f"Lade frische News & Analysten-Updates für {len(to_fetch)} Fokus-/Katalysator-/Kaufen-Werte...")
         with ThreadPoolExecutor(max_workers=ENRICH_WORKERS) as executor:
             futures = {executor.submit(_extract_recent_news_and_upgrade, sym): sym for sym in to_fetch}
             for fut in as_completed(futures):
@@ -954,7 +1038,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
 
 
 def main():
-    tickers = build_ticker_universe()
+    tickers, catalyst_topics = build_ticker_universe()
     prev_data = load_previous_data("data.json")
     prev_fresh = is_previous_data_fresh(prev_data, max_age_hours=FUNDAMENTAL_REFRESH_HOURS)
     prev_stocks = prev_data.get("stocks", []) if isinstance(prev_data, dict) else []
@@ -969,61 +1053,3 @@ def main():
         fx_val = float(fx_hist["Close"].dropna().iloc[-1])
         if fx_val > 0.5:
             eurusd_rate = round(fx_val, 4)
-    print(f"EUR/USD Referenzkurs: {eurusd_rate}")
-
-    sp500_hist = history_map.get("^GSPC")
-    mkt = evaluate_market_regime(sp500_hist)
-    sp500_3m_ret = mkt["mom3m"]
-    print(f"Markt-Ampel (^GSPC): {mkt['regime']} · 3M: {sp500_3m_ret}%")
-
-    valid_symbols = [s for s in tickers if s in history_map]
-
-    info_map = {}
-    need_live_info = []
-    for sym in valid_symbols:
-        old = prev_map.get(sym)
-        if prev_fresh and old and old.get("sector"):
-            info_map[sym] = _cached_stock_to_info_like(old)
-        else:
-            need_live_info.append(sym)
-
-    if need_live_info:
-        print(f"Lade Fundamentaldaten für {len(need_live_info)} Ticker (Cache aktiv für {len(info_map)})...")
-        with ThreadPoolExecutor(max_workers=INFO_WORKERS) as executor:
-            futures = {executor.submit(fetch_info_single, sym): sym for sym in need_live_info}
-            for idx, future in enumerate(as_completed(futures), 1):
-                sym, info = future.result()
-                info_map[sym] = info
-                if idx % 100 == 0:
-                    print(f"Fundamentaldaten geladen: {idx}/{len(need_live_info)}")
-    else:
-        print(f"Alle {len(info_map)} Fundamentaldaten aus Cache (< {FUNDAMENTAL_REFRESH_HOURS}h) übernommen.")
-
-    results = []
-    for sym in valid_symbols:
-        item = score_stock(sym, history_map[sym], info_map.get(sym, {}), sp500_3m_ret, mkt["regime"])
-        if item is not None:
-            results.append(item)
-
-    mark_dynamic_focus_list(results, mkt["regime"], max_focus=20, max_trend_continuation=8)
-    apply_previous_scan_diff(results, prev_stocks)
-    enrich_top_candidates(results, prev_data, prev_fresh)
-    results.sort(key=lambda x: (x["is_core"], x["total_score"]), reverse=True)
-
-    payload = {
-        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "benchmark_mom3m": sp500_3m_ret,
-        "market_regime": mkt["regime"],
-        "eur_usd": eurusd_rate,
-        "count": len(results),
-        "stocks": results,
-    }
-
-    with open("data.json", "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
-
-    print(f"Fertig! {len(results)} Aktien in data.json gespeichert.")
-
-
-if __name__ == "__main__":
-    main()

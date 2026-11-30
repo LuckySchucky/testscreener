@@ -3,6 +3,7 @@ import math
 import os
 import random
 import re
+import unicodedata
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -267,12 +268,21 @@ LEGAL_SUFFIX_RE = re.compile(
     re.IGNORECASE,
 )
 
-IWM_CSV_URL = "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund"
+IWM_CSV_URLS = [
+    "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
+    "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1521942788811.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
+]
 IWM_FALLBACK_URL = "https://stockanalysis.com/list/russell-2000-stocks/"
 SMALLCAP_CACHE_FILE = "smallcap_cache.json"
 SMALLCAP_LIST_REFRESH_DAYS = 7
 SMALLCAP_SCAN_REFRESH_HOURS = 6
 MAX_SMALLCAP_KEEP = 150
+MIN_SMALLCAP_LIST = 1000
+
+
+def _ascii_lower(s: str) -> str:
+    s = unicodedata.normalize("NFKD", str(s))
+    return "".join(ch for ch in s if not unicodedata.combining(ch)).lower()
 
 
 def _clean_company_name(name: str) -> str:
@@ -307,27 +317,39 @@ def _resolve_name_to_ticker(name: str, suffix: str = ".DE") -> str:
     search_cls = getattr(yf, "Search", None)
     if search_cls is None:
         return ""
-    query = _clean_company_name(name)
-    first_word = re.sub(r"[^a-z0-9&]", "", query.lower().split(" ")[0]) if query else ""
-    try:
-        res = search_cls(query, max_results=10, news_count=0)
-        quotes = getattr(res, "quotes", None) or []
-    except Exception as e:
-        print(f"Ticker-Suche '{query}' fehlgeschlagen: {e}")
-        return ""
+    cleaned = _clean_company_name(name)
+    words = cleaned.split(" ")
+    queries = list(dict.fromkeys([
+        cleaned,
+        _ascii_lower(cleaned),
+        " ".join(words[:2]),
+        cleaned + " AG",
+        str(name),
+    ]))
+    first_word = re.sub(r"[^a-z0-9&]", "", _ascii_lower(words[0])) if words and words[0] else ""
 
-    for q in quotes:
-        if not isinstance(q, dict):
+    for query in queries:
+        if not query.strip():
             continue
-        qt = str(q.get("quoteType") or "").upper()
-        sym = str(q.get("symbol") or "").upper()
-        if qt != "EQUITY" or not sym.endswith(suffix):
+        try:
+            res = search_cls(query, max_results=15, news_count=0)
+            quotes = getattr(res, "quotes", None) or []
+        except Exception as e:
+            print(f"Ticker-Suche '{query}' fehlgeschlagen: {e}")
             continue
-        label = (str(q.get("shortname") or "") + " " + str(q.get("longname") or "")).lower()
-        label = re.sub(r"[^a-z0-9& ]", "", label)
-        if first_word and first_word not in label:
-            continue
-        return sym
+        for q in quotes:
+            if not isinstance(q, dict):
+                continue
+            qt = str(q.get("quoteType") or "").upper()
+            sym = str(q.get("symbol") or "").upper()
+            if qt != "EQUITY" or not sym.endswith(suffix):
+                continue
+            label = _ascii_lower(str(q.get("shortname") or "") + " " + str(q.get("longname") or ""))
+            label = re.sub(r"[^a-z0-9& ]", "", label)
+            if first_word and first_word not in label:
+                continue
+            return sym
+        time.sleep(0.2)
     return ""
 
 
@@ -376,10 +398,64 @@ def resolve_index_by_names(url: str, label: str, suffix: str = ".DE") -> list[st
         _save_json_file(RESOLVE_CACHE_FILE, cache)
     print(f"{label}: {len(symbols)}/{len(names)} Namen zu Tickern aufgelöst (neu: {new_hits})")
     if misses:
-        print(f"{label}: nicht aufgelöst: {', '.join(misses[:15])}{' ...' if len(misses) > 15 else ''}")
+        print(f"{label}: nicht aufgelöst: {'; '.join(misses[:15])}{' ...' if len(misses) > 15 else ''}")
     if len(symbols) < 0.6 * len(names):
         warn(f"{label}: nur {len(symbols)} von {len(names)} Werten als Ticker gefunden")
     return symbols
+
+
+def _parse_ishares_csv(text: str) -> list[str]:
+    lines = text.splitlines()
+    start = None
+    for i, ln in enumerate(lines):
+        norm = ln.lstrip("\ufeff").replace('"', "").strip().lower()
+        if norm.startswith("ticker,"):
+            start = i
+            break
+    if start is None:
+        raise ValueError("Kopfzeile 'Ticker' nicht gefunden (vermutlich HTML statt CSV): " + text[:120].replace("\n", " "))
+    df = pd.read_csv(StringIO("\n".join(lines[start:])), on_bad_lines="skip")
+    df.columns = [str(c).strip() for c in df.columns]
+    if "Asset Class" in df.columns:
+        df = df[df["Asset Class"].astype(str).str.lower() == "equity"]
+    out = []
+    for raw in df["Ticker"].dropna().astype(str).tolist():
+        sym = normalize_ticker(raw)
+        if sym and sym != "-" and sym not in NON_EQUITY_SYMBOLS:
+            out.append(sym)
+    return out
+
+
+def _yahoo_smallcap_screen(max_pages: int = 8) -> list[str]:
+    screen_fn = getattr(yf, "screen", None)
+    eq_cls = getattr(yf, "EquityQuery", None)
+    if screen_fn is None or eq_cls is None:
+        print("Yahoo-Screener (EquityQuery) nicht verfügbar – yfinance zu alt?")
+        return []
+    out: list[str] = []
+    try:
+        query = eq_cls("and", [
+            eq_cls("eq", ["region", "us"]),
+            eq_cls("is-in", ["exchange", "NMS", "NYQ", "NGM", "NCM", "ASE"]),
+            eq_cls("btwn", ["intradaymarketcap", 200_000_000, 8_000_000_000]),
+            eq_cls("gt", ["intradayprice", 1.5]),
+            eq_cls("gt", ["avgdailyvol3m", 300_000]),
+        ])
+        for page in range(max_pages):
+            res = screen_fn(query, offset=page * 250, size=250, sortField="avgdailyvol3m", sortAsc=False)
+            quotes = res.get("quotes") if isinstance(res, dict) else []
+            if not quotes:
+                break
+            for q in quotes:
+                sym = _extract_ticker_from_quote(q)
+                if sym:
+                    out.append(sym)
+            time.sleep(0.5)
+    except Exception as e:
+        print(f"Yahoo-Small-Cap-Screener fehlgeschlagen: {e!r}")
+    out = list(dict.fromkeys(out))
+    print(f"Yahoo-Small-Cap-Screener: {len(out)} Ticker")
+    return out
 
 
 def fetch_russell2000_list() -> list[str]:
@@ -388,39 +464,38 @@ def fetch_russell2000_list() -> list[str]:
         age_days = (datetime.now(timezone.utc) - datetime.fromisoformat(cache.get("list_updated", ""))).total_seconds() / 86400.0
     except Exception:
         age_days = 999.0
-    if cache.get("list") and age_days < SMALLCAP_LIST_REFRESH_DAYS:
+    if cache.get("list") and age_days < SMALLCAP_LIST_REFRESH_DAYS and len(cache["list"]) >= MIN_SMALLCAP_LIST:
         return list(cache["list"])
 
     symbols: list[str] = []
-    try:
-        resp = requests.get(IWM_CSV_URL, headers=HEADERS, timeout=40)
-        resp.raise_for_status()
-        lines = resp.text.splitlines()
-        start = next(i for i, ln in enumerate(lines) if ln.lstrip("\ufeff").startswith("Ticker,"))
-        df = pd.read_csv(StringIO("\n".join(lines[start:])))
-        if "Asset Class" in df.columns:
-            df = df[df["Asset Class"].astype(str).str.lower() == "equity"]
-        for raw in df["Ticker"].dropna().astype(str).tolist():
-            sym = normalize_ticker(raw)
-            if sym and sym != "-" and sym not in NON_EQUITY_SYMBOLS:
-                symbols.append(sym)
-    except Exception as e:
-        print(f"IWM-Holdings (iShares) nicht ladbar: {e}")
+    for url in IWM_CSV_URLS:
+        try:
+            resp = requests.get(url, headers={**HEADERS, "Accept": "text/csv,*/*", "Referer": "https://www.ishares.com/"}, timeout=40)
+            print(f"IWM-Holdings: HTTP {resp.status_code}, {len(resp.text)} Zeichen")
+            resp.raise_for_status()
+            symbols = _parse_ishares_csv(resp.text)
+            if len(symbols) >= MIN_SMALLCAP_LIST:
+                break
+        except Exception as e:
+            print(f"IWM-Holdings (iShares) nicht ladbar: {e!r}")
 
-    if len(symbols) < 1000:
-        fb = extract_symbols_from_tables(IWM_FALLBACK_URL)
-        if len(fb) > len(symbols):
-            symbols = fb
+    if len(symbols) < MIN_SMALLCAP_LIST:
+        merged = list(symbols)
+        merged += extract_symbols_from_tables(IWM_FALLBACK_URL)
+        merged += _yahoo_smallcap_screen()
+        symbols = list(dict.fromkeys(merged))
 
     symbols = list(dict.fromkeys(symbols))
-    if len(symbols) < 1000:
+    if len(symbols) < MIN_SMALLCAP_LIST:
         warn(f"Russell-2000-Liste unvollständig ({len(symbols)} Ticker)")
-        return list(cache.get("list") or symbols)
+        if len(symbols) < len(cache.get("list") or []):
+            return list(cache["list"])
+        return symbols
 
     cache["list"] = symbols
     cache["list_updated"] = datetime.now(timezone.utc).isoformat()
     _save_json_file(SMALLCAP_CACHE_FILE, cache)
-    print(f"Russell 2000: {len(symbols)} Ticker geladen")
+    print(f"Russell 2000 / Small-Cap-Universum: {len(symbols)} Ticker geladen")
     return symbols
 
 
@@ -1564,8 +1639,12 @@ def main():
     prev_stocks = prev_data.get("stocks", []) if isinstance(prev_data, dict) else []
     prev_map = {s.get("ticker"): s for s in prev_stocks if isinstance(s, dict) and s.get("ticker")}
 
+    tickers_set = set(tickers)
     sc_cached = smallcap_cache_is_fresh()
-    sc_candidates = [s for s in fetch_russell2000_list() if s not in set(tickers)] if sc_cached is None else [s for s in sc_cached if s not in set(tickers)]
+    if sc_cached is None:
+        sc_candidates = [s for s in fetch_russell2000_list() if s not in tickers_set]
+    else:
+        sc_candidates = [s for s in sc_cached if s not in tickers_set]
     history_map = download_history_batches(tickers + sc_candidates)
 
     if sc_cached is None:

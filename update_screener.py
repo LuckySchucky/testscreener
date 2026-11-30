@@ -34,9 +34,11 @@ EXTRA_UNIVERSE = [
     "SIE.DE", "SAP.DE", "ALV.DE", "MUV2.DE", "DTE.DE", "IFX.DE", "MBG.DE",
     "BMW.DE", "VOW3.DE", "BAS.DE", "BAYN.DE", "AIR.PA", "MC.PA", "OR.PA",
     "SAN.PA", "RMS.PA", "KER.PA", "AI.PA", "DG.PA", "BNP.PA", "CS.PA",
-    "HAG.DE", "NDA.DE", "AFX.DE", "EVD.DE", "KRN.DE", "LEG.DE", "P911.DE",
+    "HAG.DE", "NDA.DE", "AFX.DE", "KRN.DE", "LEG.DE", "P911.DE",
     "DHER.DE", "HFG.DE", "TMV.DE", "SGL.DE", "WAF.DE", "SZG.DE", "G1A.DE"
 ]
+
+KNOWN_SUFFIXES = (".DE", ".PA", ".AS", ".KS", ".L", ".SW", ".TO", ".HK", ".MI", ".MC")
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
@@ -47,6 +49,26 @@ def fetch_wiki_tables(url: str):
     resp = requests.get(url, headers=HEADERS, timeout=25)
     resp.raise_for_status()
     return pd.read_html(StringIO(resp.text))
+
+
+def normalize_ticker(raw_sym: str, default_suffix: str = "") -> str:
+    sym = raw_sym.split("[")[0].strip().upper()
+    if not sym or sym in ("NAN", "NONE", "-"):
+        return ""
+
+    if ":" in sym:
+        sym = sym.split(":")[-1].strip()
+
+    if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
+        return sym
+
+    if default_suffix:
+        return sym + default_suffix
+
+    if "." in sym:
+        sym = sym.replace(".", "-")
+
+    return sym
 
 
 def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
@@ -73,18 +95,10 @@ def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
         if matched_col is not None and len(df) >= 15:
             raw_vals = df[matched_col].dropna().astype(str).tolist()
             cleaned = []
-            for sym in raw_vals:
-                sym = sym.split("[")[0].strip().upper()
-                if not sym or sym in ("NAN", "NONE", "-"):
-                    continue
-                if suffix == ".DE":
-                    sym = sym.split(":")[-1].strip().replace(".DE", "") + ".DE"
-                elif suffix == ".PA":
-                    sym = sym.split(":")[-1].strip().replace(".PA", "") + ".PA"
-                else:
-                    if "." in sym and not sym.endswith((".DE", ".PA", ".KS", ".L", ".SW")):
-                        sym = sym.replace(".", "-")
-                cleaned.append(sym)
+            for raw in raw_vals:
+                sym = normalize_ticker(raw, suffix)
+                if sym:
+                    cleaned.append(sym)
 
             if len(cleaned) > len(best_symbols):
                 best_symbols = cleaned
@@ -204,9 +218,33 @@ def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
 
 
 def fetch_info_single(sym: str) -> tuple[str, dict]:
-    time.sleep(random.uniform(0.08, 0.25))
+    time.sleep(random.uniform(0.10, 0.30))
     try:
-        info = yf.Ticker(sym).info or {}
+        t = yf.Ticker(sym)
+        info = dict(t.info or {})
+
+        if not info.get("targetMeanPrice"):
+            try:
+                pt = getattr(t, "analyst_price_targets", None)
+                if isinstance(pt, dict):
+                    if pt.get("mean") is not None:
+                        info["targetMeanPrice"] = pt.get("mean")
+                    if pt.get("high") is not None:
+                        info["targetHighPrice"] = pt.get("high")
+                    if pt.get("low") is not None:
+                        info["targetLowPrice"] = pt.get("low")
+                elif pt is not None and not getattr(pt, "empty", True):
+                    row = pt.iloc[-1] if hasattr(pt, "iloc") else pt
+                    for src_k, dst_k in (
+                        ("mean", "targetMeanPrice"),
+                        ("high", "targetHighPrice"),
+                        ("low", "targetLowPrice"),
+                    ):
+                        if src_k in row and row[src_k] is not None:
+                            info[dst_k] = float(row[src_k])
+            except Exception:
+                pass
+
         return sym, info
     except Exception:
         return sym, {}
@@ -269,7 +307,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
     target_mean = info.get("targetMeanPrice") if info else None
     target_high = info.get("targetHighPrice") if info else None
     target_low = info.get("targetLowPrice") if info else None
-    rec_key = info.get("recommendationKey") if info else None
+    rec_key = (info.get("recommendationKey") or info.get("recommendationMean")) if info else None
 
     if not info:
         funda_score = 50
@@ -396,7 +434,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
         risk = 5
 
     name = info.get("shortName") or info.get("longName") or sym
-    currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA")) else "USD")
+    currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA", ".AS", ".MI", ".MC")) else "USD")
     sector = info.get("sector") or "Sonstige"
     country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else "USA"))
     isin = info.get("isin") or "—"
@@ -444,7 +482,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
         "targetHigh": round(float(target_high), 2) if isinstance(target_high, (int, float)) and target_high > 0 else None,
         "targetLow": round(float(target_low), 2) if isinstance(target_low, (int, float)) and target_low > 0 else None,
         "upsidePct": upside_pct,
-        "analystRec": str(rec_key).upper() if rec_key else "—",
+        "analystRec": str(rec_key).upper() if rec_key is not None else "—",
         "buyZone1": f"{buy_zone_1_low} – {buy_zone_1_high}",
         "buyZone1Low": buy_zone_1_low,
         "buyZone1High": buy_zone_1_high,

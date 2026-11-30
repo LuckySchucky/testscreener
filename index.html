@@ -366,7 +366,7 @@
     }
 
     .search-input {
-      width: 260px;
+      width: 240px;
       max-width: 100%;
     }
 
@@ -489,6 +489,18 @@
       background: rgba(6, 182, 212, 0.16);
       color: #67e8f9;
       border: 1px solid rgba(6, 182, 212, 0.35);
+    }
+
+    .news-chip {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
     }
 
     .earn-badge {
@@ -768,7 +780,7 @@
       color: var(--text-primary);
     }
 
-    .planner-box {
+    .planner-box, .news-box {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -776,7 +788,7 @@
       margin-top: 14px;
     }
 
-    .planner-head {
+    .planner-head, .news-head {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -785,9 +797,49 @@
       margin-bottom: 10px;
     }
 
-    .planner-head h3 {
+    .planner-head h3, .news-head h3 {
       font-size: 13.5px;
       color: var(--text-primary);
+    }
+
+    .upgrade-tag {
+      font-size: 11.5px;
+      color: #67e8f9;
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    .news-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .news-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+
+    .news-item a {
+      color: var(--text-primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .news-item a:hover {
+      color: #67e8f9;
+      text-decoration: underline;
+    }
+
+    .news-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
     }
 
     .budget-input {
@@ -1061,6 +1113,7 @@
           <option value="">Alle Sektoren</option>
         </select>
         <button class="toggle-chip" id="watchlistToggle">Watchlist (★)</button>
+        <button class="toggle-chip" id="newsToggle">News / Upgrade</button>
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
         <button class="toggle-chip" id="nonOverboughtToggle">RSI ≤ 65</button>
@@ -1120,6 +1173,14 @@
       <canvas id="priceChart" width="760" height="235"></canvas>
       <div class="metrics-grid" id="mMetrics"></div>
 
+      <div class="news-box">
+        <div class="news-head">
+          <h3>Aktuelle News &amp; Analysten-Update</h3>
+          <span class="upgrade-tag" id="mUpgradeTag">Kein aktuelles Upgrade/Downgrade</span>
+        </div>
+        <div class="news-list" id="mNewsList"></div>
+      </div>
+
       <div class="planner-box">
         <div class="planner-head">
           <h3>Drei-Drittel-Tranchenplaner</h3>
@@ -1145,13 +1206,13 @@
       <div class="modal-head">
         <div>
           <h2>Kurzanleitung &amp; Score-Matrix</h2>
-          <p style="color: var(--text-secondary); font-size: 13px;">So liest du Tech-Score, Funda-Score, CRV, Earnings und Tranchen</p>
+          <p style="color: var(--text-secondary); font-size: 13px;">So liest du Tech-Score, Funda-Score, CRV, Earnings, News und Tranchen</p>
         </div>
         <button class="modal-close" id="guideClose">✕</button>
       </div>
       <div class="guide-list">
         <div class="disclaimer-box">
-          <strong>Hinweis:</strong> Alle Scores, Zonen, Stopps, CRV-Werte und Tranchenberechnungen werden automatisiert und regelbasiert aus öffentlichen Marktdaten erzeugt. Sie dienen ausschließlich zur eigenen Recherche und stellen keine Anlage-, Steuer- oder Rechtsberatung dar (insbesondere bei Hebelprodukten besteht erhöhtes Verlustrisiko).
+          <strong>Hinweis:</strong> Alle Scores, Zonen, Stopps, CRV-Werte, News-Auszüge und Tranchenberechnungen werden automatisiert und regelbasiert aus öffentlichen Marktdaten erzeugt. Sie dienen ausschließlich zur eigenen Recherche und stellen keine Anlage-, Steuer- oder Rechtsberatung dar (insbesondere bei Hebelprodukten besteht erhöhtes Verlustrisiko).
         </div>
         <div class="guide-step">
           <h3>1. Zusammenspiel von Tech-Score (Wann?) &amp; Funda-Score (Was?)</h3>
@@ -1175,9 +1236,9 @@
           </div>
         </div>
         <div class="guide-step">
-          <h3>2. CRV, ATR-Stopp &amp; Earnings-Warnung</h3>
-          <p><strong>CRV:</strong> Verhältnis von Zielzone-Mitte minus Einstieg zu Einstieg minus Stopp (1,5× ATR unter Kaufzone 1). Werte ab 1,5–2,0 bieten ein sauberes Chance-Risiko-Verhältnis.<br/>
-          <strong>Earnings:</strong> Zeigt an, in wie vielen Tagen die nächsten Quartalszahlen anstehen (≤ 7 Tage gelb hervorgehoben; ≤ 5 Tage aus der Fokus-Liste ausgeschlossen).</p>
+          <h3>2. CRV, ATR-Stopp, Earnings &amp; News</h3>
+          <p><strong>CRV:</strong> Verhältnis von Zielzone-Mitte minus Einstieg zu Einstieg minus Stopp (1,5× ATR unter Kaufzone 1).<br/>
+          <strong>Earnings &amp; News:</strong> Warnt bei anstehenden Quartalszahlen (≤ 7 Tage gelb) und zeigt für Top-/Kaufen-Werte aktuelle Schlagzeilen sowie Analysten-Updates.</p>
         </div>
         <div class="guide-step">
           <h3>3. Watchlist (★), Export/Import &amp; Tranchenplaner</h3>
@@ -1200,6 +1261,7 @@
     let selectedTags = new Set();
     let selectedSector = '';
     let onlyWatchlist = false;
+    let onlyWithNewsOrUpgrade = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
     let onlyNonOverbought = false;
@@ -1444,6 +1506,8 @@
         maxSuggestedLeverage: s.maxSuggestedLeverage != null ? Number(s.maxSuggestedLeverage) : null,
         earningsDate: s.earningsDate || null,
         daysToEarnings: daysEarnNum != null && Number.isFinite(daysEarnNum) ? daysEarnNum : null,
+        latestUpgrade: s.latestUpgrade || null,
+        news: Array.isArray(s.news) ? s.news : [],
         rsi: s.rsi != null && Number.isFinite(rsiNum) ? rsiNum : null,
         mom3m: s.mom3m != null && Number.isFinite(momNum) ? momNum : null,
         rs3m: s.rs3m != null && Number.isFinite(rsNum) ? rsNum : null,
@@ -1565,6 +1629,7 @@
 
     function syncToggleClasses() {
       document.getElementById('watchlistToggle').classList.toggle('active', onlyWatchlist);
+      document.getElementById('newsToggle').classList.toggle('active', onlyWithNewsOrUpgrade);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
       document.getElementById('nonOverboughtToggle').classList.toggle('active', onlyNonOverbought);
@@ -1615,6 +1680,10 @@
       bindPillClicks('.tg-pill', selectedTags);
     }
 
+    function hasNewsOrUpgrade(s) {
+      return Boolean(s.latestUpgrade) || (Array.isArray(s.news) && s.news.length > 0);
+    }
+
     function render() {
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
       const tMin = Math.min(+document.getElementById('techMin').value, +document.getElementById('techMax').value);
@@ -1634,6 +1703,7 @@
         const tech = getTechScore(s);
         const funda = getFundaScore(s);
         if (onlyWatchlist && !watchlistSet.has(s.ticker)) return false;
+        if (onlyWithNewsOrUpgrade && !hasNewsOrUpgrade(s)) return false;
         if (onlyCore && !s.is_core) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
         if (selectedRatings.size && !selectedRatings.has(s.rating)) return false;
@@ -1650,7 +1720,8 @@
         if (vMin > 0 && s.avgVolume < vMin) return false;
         if (q) {
           const noteText = notesMap[s.ticker] || '';
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.strategy} ${s.tag} ${s.setup_label} ${noteText} ${s.is_core ? 'fokus-liste' : ''}`.toLowerCase();
+          const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.strategy} ${s.tag} ${s.setup_label} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1692,12 +1763,13 @@
           ? (s.daysToEarnings <= 7 ? `<span class="earn-badge">${s.daysToEarnings}T</span>` : `${s.daysToEarnings}T`)
           : '—';
         const coreChip = s.is_core ? '<span class="core-badge">Fokus</span>' : '';
+        const newsBadge = hasNewsOrUpgrade(s) ? '<span class="news-chip">News</span>' : '';
         const noteMark = hasNote ? ' · 📝' : '';
         return `
           <tr data-idx="${idx}">
             <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button></td>
             <td>
-              <div class="stock-name">${s.name}${coreChip}</div>
+              <div class="stock-name">${s.name}${coreChip}${newsBadge}</div>
               <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}${noteMark}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
@@ -1800,7 +1872,7 @@
         'Watchlist', 'Ticker', 'Name', 'Sektor', 'Kurs', 'Waehrung',
         'Abstand_KZ1_Pct', 'Kaufzone_1', 'Kaufzone_2', 'Zielzone',
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'Tage_bis_Earnings',
-        'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
+        'Letztes_Upgrade', 'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
         'Mom_3M_Pct', 'RS_3M_Pct', '52W_Abstand_Pct', 'RSI', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
@@ -1818,6 +1890,7 @@
         s.rrRatio || '',
         s.maxSuggestedLeverage || '',
         s.daysToEarnings ?? '',
+        s.latestUpgrade || '',
         s.rating,
         s.status,
         s.setup_label,
@@ -1832,6 +1905,27 @@
 
       const csvContent = '\uFEFF' + [headers.map(csvCell).join(';'), ...rows].join('\n');
       triggerDownload('alphapulse-scanner.csv', csvContent, 'text/csv;charset=utf-8;');
+    }
+
+    function renderNewsSection(s) {
+      const upgEl = document.getElementById('mUpgradeTag');
+      upgEl.textContent = s.latestUpgrade ? `Analysten-Update: ${s.latestUpgrade}` : 'Kein aktuelles Upgrade/Downgrade';
+
+      const listEl = document.getElementById('mNewsList');
+      const items = Array.isArray(s.news) ? s.news : [];
+      if (!items.length) {
+        listEl.innerHTML = '<div class="news-item"><span style="color:var(--text-muted);">Keine aktuellen Schlagzeilen hinterlegt (wird primär für Fokus- und Kaufen-Werte geladen).</span></div>';
+        return;
+      }
+
+      listEl.innerHTML = items.map(n => {
+        const safeTitle = String(n.title || '').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        const meta = [n.publisher, n.date].filter(Boolean).join(' · ');
+        const linkPart = n.url
+          ? `<a href="${n.url}" target="_blank" rel="noopener noreferrer">${safeTitle}</a>`
+          : `<strong>${safeTitle}</strong>`;
+        return `<div class="news-item">${linkPart}${meta ? `<div class="news-meta">${meta}</div>` : ''}</div>`;
+      }).join('');
     }
 
     function renderTranchePlan(s, zones) {
@@ -1929,6 +2023,7 @@
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
       `;
 
+      renderNewsSection(s);
       renderTranchePlan(s, zones);
       document.getElementById('tickerNoteInput').value = notesMap[s.ticker] || '';
       document.getElementById('modalBackdrop').classList.add('open');
@@ -2096,6 +2191,7 @@
       selectedTags.clear();
       selectedSector = '';
       onlyWatchlist = false;
+      onlyWithNewsOrUpgrade = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;
       onlyNonOverbought = false;
@@ -2148,6 +2244,13 @@
     watchBtn.addEventListener('click', () => {
       onlyWatchlist = !onlyWatchlist;
       watchBtn.classList.toggle('active', onlyWatchlist);
+      render();
+    });
+
+    const newsBtn = document.getElementById('newsToggle');
+    newsBtn.addEventListener('click', () => {
+      onlyWithNewsOrUpgrade = !onlyWithNewsOrUpgrade;
+      newsBtn.classList.toggle('active', onlyWithNewsOrUpgrade);
       render();
     });
 

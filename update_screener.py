@@ -82,7 +82,7 @@ def warn(msg: str) -> None:
 
 BENCHMARKS = {".DE": ("^GDAXI", "DAX"), ".PA": ("^FCHI", "CAC 40"), ".KS": ("^KS11", "KOSPI")}
 DEFAULT_BENCH = ("^GSPC", "S&P 500")
-MAX_ISIN_LOOKUPS = 40
+MAX_ISIN_LOOKUPS = 80
 SNAPSHOT_FILE = "score_history.json"
 SNAPSHOT_KEEP_DAYS = 400
 
@@ -278,10 +278,15 @@ SMALLCAP_LIST_REFRESH_DAYS = 7
 SMALLCAP_SCAN_REFRESH_HOURS = 6
 MAX_SMALLCAP_KEEP = 150
 MIN_SMALLCAP_LIST = 1000
+ALERTS_FILE = "alerts.json"
+WATCHLIST_FILES = ("watchlist.json", "alphapulse-watchlist-backup.json")
 
 
 def _ascii_lower(s: str) -> str:
-    s = unicodedata.normalize("NFKD", str(s))
+    s = str(s)
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue"), ("ß", "ss")):
+        s = s.replace(a, b)
+    s = unicodedata.normalize("NFKD", s)
     return "".join(ch for ch in s if not unicodedata.combining(ch)).lower()
 
 
@@ -505,6 +510,8 @@ def smallcap_cache_is_fresh() -> list[str] | None:
         age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(cache.get("scan_updated", ""))).total_seconds() / 3600.0
     except Exception:
         return None
+    if len(cache.get("list") or []) < MIN_SMALLCAP_LIST:
+        return None
     if cache.get("chosen") and 0 <= age_h < SMALLCAP_SCAN_REFRESH_HOURS:
         return list(cache["chosen"])
     return None
@@ -537,6 +544,74 @@ def select_active_smallcaps(candidates: list[str], history_map: dict, signal_met
 
     scored.sort(reverse=True)
     return [s for _, s in scored[:MAX_SMALLCAP_KEEP]]
+
+
+def compute_breadth(results: list[dict]) -> dict:
+    n = len(results)
+    if not n:
+        return {"n": 0, "above50": None, "above200": None}
+    a50 = sum(1 for r in results if r.get("price") and r.get("sma50") and r["price"] > r["sma50"])
+    a200 = sum(1 for r in results if r.get("price") and r.get("sma200") and r["price"] > r["sma200"])
+    return {"n": n, "above50": round(100.0 * a50 / n, 1), "above200": round(100.0 * a200 / n, 1)}
+
+
+def _load_watchlist() -> set[str]:
+    for fname in WATCHLIST_FILES:
+        try:
+            if os.path.exists(fname):
+                with open(fname, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                lst = data.get("watchlist") if isinstance(data, dict) else data
+                if isinstance(lst, list):
+                    return {str(x) for x in lst if x}
+        except Exception as e:
+            print(f"Watchlist-Datei {fname} nicht lesbar: {e}")
+    return set()
+
+
+def build_alerts(results: list[dict], prev_data: dict | None, regime: str, breadth: dict) -> list[dict]:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    alerts: list[dict] = []
+
+    prev_regime = prev_data.get("market_regime") if isinstance(prev_data, dict) else None
+    if prev_regime and prev_regime != regime:
+        extra = ""
+        if breadth.get("above50") is not None:
+            extra = f" (Breite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200)"
+        alerts.append({"key": f"regime|{regime}|{today}", "prio": 5, "text": f"Marktregime: {prev_regime} -> {regime}{extra}"})
+
+    for r in results:
+        if r.get("newInFocus"):
+            alerts.append({
+                "key": f"focus|{r['ticker']}|{today}", "prio": 3,
+                "text": f"Neu in Fokus: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Score {r['total_score']} · Zone {r['buyZone1']} · CRV {r['rrRatio']}",
+            })
+
+    watch = _load_watchlist()
+    if watch:
+        for r in results:
+            if r["ticker"] not in watch:
+                continue
+            dist = r.get("distBuyZone1Pct")
+            if r.get("rating") == "kaufen" and isinstance(dist, (int, float)) and -8.0 <= dist <= 1.0:
+                alerts.append({
+                    "key": f"zone|{r['ticker']}|{today}", "prio": 4,
+                    "text": f"Watchlist in Kaufzone: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {r['buyZone1']} · Stopp {r['stopLoss']}",
+                })
+            d = r.get("daysToEarnings")
+            if isinstance(d, int) and 0 <= d <= 3:
+                alerts.append({
+                    "key": f"earn|{r['ticker']}|{r.get('earningsDate')}", "prio": 4,
+                    "text": f"Earnings in {d} Tag(en): {r['name']} ({r['ticker']})",
+                })
+            if r.get("isShortCandidate"):
+                alerts.append({
+                    "key": f"short|{r['ticker']}|{today}", "prio": 2,
+                    "text": f"Short-Kandidat (Watchlist): {r['name']} ({r['ticker']}) {r.get('shortSetup') or ''} · Zone {r['shortZone1']} · Stopp {r['shortStop']}",
+                })
+
+    alerts.sort(key=lambda a: -a["prio"])
+    return alerts[:30]
 
 
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
@@ -837,6 +912,8 @@ def _cached_stock_to_info_like(old: dict) -> dict:
         info["targetLowPrice"] = old["targetLow"]
     if old.get("analystRec") and old.get("analystRec") != "—":
         info["recommendationKey"] = old["analystRec"]
+    if isinstance(old.get("shortFloatPct"), (int, float)):
+        info["shortPercentOfFloat"] = old["shortFloatPct"] / 100.0
     info["_earningsDate"] = old.get("earningsDate")
     info["_daysToEarnings"] = old.get("daysToEarnings")
     info["_cachedCashBurn"] = bool(old.get("cashBurn"))
@@ -1052,6 +1129,7 @@ def score_stock(
     tech_score = max(0, min(100, tech_score))
 
     rev_growth = info.get("revenueGrowth") if info else None
+    short_float = info.get("shortPercentOfFloat") if info else None
     roe = info.get("returnOnEquity") if info else None
     profit_margin = info.get("profitMargins") if info else None
     fwd_pe = info.get("forwardPE") if info else None
@@ -1378,6 +1456,7 @@ def score_stock(
         "earningsDate": earnings_date,
         "daysToEarnings": days_to_earnings,
         "earningsKnown": days_to_earnings is not None,
+        "shortFloatPct": round(float(short_float) * 100.0, 1) if isinstance(short_float, (int, float)) and 0 < short_float < 1.5 else None,
         "gapRiskPct": gap_risk_pct,
         "stopInsideGap": stop_inside_gap,
         "benchmark": bench_name,
@@ -1738,6 +1817,8 @@ def main():
     fill_isins(results, prev_map)
     for r in results:
         r["smallcap"] = r["ticker"] in smallcap_set
+    breadth = compute_breadth(results)
+    print(f"Marktbreite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200")
     sector_radar = build_sector_radar(results, top_n=8)
     results.sort(
         key=lambda x: (x["is_core"], x.get("stocktwitsTrending", False), x.get("newsCatalyst", False), x["total_score"]),
@@ -1752,6 +1833,7 @@ def main():
         "sector_radar": sector_radar,
         "count": len(results),
         "benchmarks": {"^GSPC": sp500_3m_ret, **bench_rets},
+        "breadth": breadth,
         "warnings": list(WARNINGS),
         "stocks": results,
     }
@@ -1761,6 +1843,13 @@ def main():
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp_path, "data.json")
     save_score_snapshot(results, mkt["regime"])
+    try:
+        alerts = build_alerts(results, prev_data, mkt["regime"], breadth)
+        with open(ALERTS_FILE, "w", encoding="utf-8") as f:
+            json.dump({"generated": datetime.now(timezone.utc).isoformat(), "alerts": alerts}, f, ensure_ascii=False, indent=1)
+        print(f"Alerts erzeugt: {len(alerts)}")
+    except Exception as e:
+        print(f"Alerts nicht erzeugt: {e!r}")
 
     short_cnt = sum(1 for r in results if r.get("isShortCandidate"))
     print(f"Fertig! {len(results)} Aktien ({short_cnt} Short-Kandidaten) in data.json gespeichert.")

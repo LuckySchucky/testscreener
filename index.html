@@ -166,25 +166,28 @@
       letter-spacing: 0.05em;
     }
 
-    .kpi-click {
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      transition: border-color 0.15s ease, opacity 0.15s ease;
-    }
+    .kpi-click { cursor: pointer; border-bottom: 2px solid transparent; transition: border-color 0.15s ease, opacity 0.15s ease; }
+    .kpi-click:hover { opacity: 0.8; border-bottom-color: currentColor; }
+    .kpi-click.on { border-bottom-color: currentColor; }
+    .kpi-click-sub { cursor: pointer; text-decoration: underline dotted; }
 
-    .kpi-click:hover {
-      opacity: 0.8;
-      border-bottom-color: currentColor;
-    }
-
-    .kpi-click.on {
-      border-bottom-color: currentColor;
-    }
-
-    .kpi-click-sub {
-      cursor: pointer;
-      text-decoration: underline dotted;
-    }
+    .ov-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); z-index: 1000; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 30px 14px; }
+    .ov-box { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 980px; padding: 20px; }
+    .ov-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .ov-head h2 { font-size: 18px; }
+    .ov-note { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5; }
+    .ov-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 18px; }
+    .ov-table th, .ov-table td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; cursor: default; white-space: nowrap; }
+    .ov-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .ov-form input, .ov-form select { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); padding: 8px 10px; border-radius: 10px; font-size: 13px; width: 100%; }
+    .ov-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .ov-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 12px; color: var(--text-secondary); }
+    .ov-stat strong { display: block; font-size: 16px; color: var(--text-primary); }
+    .pos { color: var(--buy); }
+    .neg { color: var(--sell); }
+    .modal-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .modal-links a, .modal-links button { background: var(--bg-card); border: 1px solid var(--border); color: #67e8f9; padding: 5px 11px; border-radius: 999px; font-size: 12px; text-decoration: none; cursor: pointer; }
+    .modal-links a:hover, .modal-links button:hover { border-color: var(--accent-secondary); }
 
     .kpi-sub {
       font-size: 11.5px;
@@ -1242,6 +1245,8 @@
       </div>
       <div class="header-actions">
         <button class="btn-guide" id="installAppBtn" style="display:none;border-color:var(--accent);color:#6ee7b7;">+ App installieren</button>
+        <button class="btn-guide" id="openJournalBtn">📓 Journal</button>
+        <button class="btn-guide" id="openBacktestBtn">📈 Backtest</button>
         <button class="btn-guide" id="openGuideBtn">? Anleitung &amp; Score-Matrix</button>
         <div class="sync-badge">
           <span class="sync-dot"></span>
@@ -1277,6 +1282,7 @@
         <div class="kpi-label">Markt-Regime (^GSPC)</div>
         <div class="kpi-value" id="kpiRegime">—</div>
         <div class="kpi-sub" id="kpiSafeSub">Saubere Longs: 0</div>
+        <div class="kpi-sub" id="kpiBreadth"></div>
       </div>
     </section>
 
@@ -1384,6 +1390,8 @@
         <button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button>
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
+        <button class="toggle-chip" id="regimeToggle" title="Blendet Longs aus, die zum aktuellen Marktregime nicht passen">Regime-Filter</button>
+        <button class="toggle-chip" id="smallcapToggle" title="Nur Werte aus dem Russell 2000 (Small-Cap-Scan)">Small-Caps</button>
       </div>
       <div class="toolbar-right">
         <button class="btn-action" id="exportWatchlistJsonBtn">Watchlist JSON Export</button>
@@ -1440,6 +1448,7 @@
         </div>
       </div>
       <div class="verdict-banner" id="mVerdict"></div>
+      <div class="modal-links" id="mLinks"></div>
       <div class="zones-grid" id="mZones"></div>
       <div class="chart-legend" id="mChartLegend"></div>
       <canvas id="priceChart" width="760" height="235"></canvas>
@@ -1546,6 +1555,9 @@
     let onlySafeEntry = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
+    let onlyRegimeOk = false;
+    let onlySmallcap = false;
+    let marketBreadth = null;
     let onlyCore = false;
     let activePreset = null;
     let sortKey = 'tech_score';
@@ -1602,7 +1614,7 @@
 
     function evaluateChecklist(s, zones, dir = 'long') {
       if (dir === 'short') {
-        const noSqueeze = !(s.stocktwitsTrending && s.stocktwitsRank != null && s.stocktwitsRank <= 10);
+        const noSqueeze = !(s.stocktwitsTrending && s.stocktwitsRank != null && s.stocktwitsRank <= 10) && !(s.shortFloatPct != null && s.shortFloatPct >= 15);
         return [
           { ok: (s.rs3m ?? 1) < 0, label: 'RS 3M < 0' },
           { ok: s.sma50Rising === false, label: 'SMA 50 fallend' },
@@ -1617,7 +1629,11 @@
         { ok: s.strongClose !== false, label: 'Kerze stark' },
         { ok: (zones.rrRatio ?? 0) >= 1.6, label: 'CRV ≥ 1,6' },
         { ok: !(s.daysToEarnings != null && s.daysToEarnings <= 5) && !s.cashBurn, label: 'Kein Event/Cash-Burn' },
-        { ok: !s.stopInsideGap, label: s.gapRiskPct ? `Stopp weiter als Gap-Risiko (${s.gapRiskPct}%)` : 'Stopp vs. Gap-Risiko' }
+        { ok: !s.stopInsideGap, label: s.gapRiskPct ? `Stopp weiter als Gap-Risiko (${s.gapRiskPct}%)` : 'Stopp vs. Gap-Risiko' },
+        ...(marketRegimeLabel === 'Risk-Off' || marketRegimeLabel === 'Selektiv'
+          ? [{ ok: regimeOk(s), label: `Regime-Check (${marketRegimeLabel})` }] : []),
+        ...(s.smallcap
+          ? [{ ok: (s.avgVolume || 0) * (s.price || 0) * currencyToEurFactor(s.currency) >= 5e6, label: 'Umsatz ≥ 5 Mio. €/Tag' }] : [])
       ];
     }
 
@@ -1635,7 +1651,7 @@
         const shortLabel = s.shortSetup || 'Short-Analyse';
         const squeezeWarn = (s.stocktwitsTrending && s.stocktwitsRank != null && s.stocktwitsRank <= 10)
           ? ` Warnung: Stocktwits Top-${s.stocktwitsRank} – erhöhtes Short-Squeeze-Risiko!`
-          : '';
+          : ((s.shortFloatPct != null && s.shortFloatPct >= 15) ? ` Warnung: Short-Float ${s.shortFloatPct}% – erhöhtes Short-Squeeze-Risiko!` : '');
         if (s.isShortCandidate) {
           return {
             cls: 'danger',
@@ -1902,6 +1918,8 @@
         gapRiskPct: s.gapRiskPct != null ? Number(s.gapRiskPct) : null,
         stopInsideGap: s.stopInsideGap === true,
         benchmark: s.benchmark || 'S&P 500',
+        shortFloatPct: s.shortFloatPct != null && Number.isFinite(Number(s.shortFloatPct)) ? Number(s.shortFloatPct) : null,
+        smallcap: s.smallcap === true,
         daysToEarnings: daysEarnNum != null && Number.isFinite(daysEarnNum) ? daysEarnNum : null,
         latestUpgrade: s.latestUpgrade || null,
         news: Array.isArray(s.news) ? s.news : [],
@@ -1946,6 +1964,8 @@
     function updateRegimeCard() {
       const regEl = document.getElementById('kpiRegime');
       regEl.textContent = marketRegimeLabel || '—';
+      const brEl = document.getElementById('kpiBreadth');
+      if (brEl) brEl.textContent = (marketBreadth && marketBreadth.above50 != null) ? `Breite: ${marketBreadth.above50}% > SMA50 · ${marketBreadth.above200}% > SMA200` : '';
       if (marketRegimeLabel === 'Risk-On') {
         regEl.style.color = 'var(--buy)';
       } else if (marketRegimeLabel === 'Risk-Off') {
@@ -2009,6 +2029,182 @@
       el.appendChild(badge);
     }
 
+    function regimeOk(s) {
+      if (marketRegimeLabel === 'Risk-On' || (marketRegimeLabel !== 'Risk-Off' && marketRegimeLabel !== 'Selektiv')) return true;
+      const sma200 = Number(s.sma200);
+      const above200 = sma200 > 0 && s.price != null ? s.price > sma200 : true;
+      const minRs = marketRegimeLabel === 'Risk-Off' ? 3 : 0;
+      return s.rs3m != null && s.rs3m > minRs && above200;
+    }
+
+    function tvSymbol(t) {
+      if (t.endsWith('.DE')) return 'XETR:' + t.slice(0, -3);
+      if (t.endsWith('.PA')) return 'EURONEXT:' + t.slice(0, -3);
+      if (t.endsWith('.KS')) return 'KRX:' + t.slice(0, -3);
+      return t.includes('.') ? t.split('.')[0] : t;
+    }
+
+    function renderModalLinks(s, zones) {
+      const el = document.getElementById('mLinks');
+      if (!el) return;
+      const t = String(s.ticker || '');
+      const plainUs = !t.includes('.');
+      el.innerHTML =
+        `<a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbol(t))}" target="_blank" rel="noopener">TradingView ↗</a>` +
+        `<a href="https://finance.yahoo.com/quote/${encodeURIComponent(t)}" target="_blank" rel="noopener">Yahoo ↗</a>` +
+        (plainUs ? `<a href="https://finviz.com/quote.ashx?t=${encodeURIComponent(t)}" target="_blank" rel="noopener">Finviz ↗</a>` : '') +
+        `<button type="button" id="mJournalBtn">📓 Ins Journal</button>`;
+      document.getElementById('mJournalBtn').addEventListener('click', () => {
+        const isShort = modalDirection === 'short';
+        openJournal({
+          ticker: t,
+          dir: isShort ? 'short' : 'long',
+          entry: s.price,
+          stop: isShort ? zones.shortStop : zones.stopLoss
+        });
+      });
+    }
+
+    function openOverlay(title, html) {
+      closeOverlay();
+      const bd = document.createElement('div');
+      bd.className = 'ov-backdrop';
+      bd.id = 'ovBackdrop';
+      bd.innerHTML = `<div class="ov-box"><div class="ov-head"><h2>${title}</h2><button class="modal-close" id="ovClose">✕</button></div><div id="ovBody">${html}</div></div>`;
+      document.body.appendChild(bd);
+      bd.addEventListener('click', (e) => { if (e.target === bd) closeOverlay(); });
+      document.getElementById('ovClose').addEventListener('click', closeOverlay);
+      return document.getElementById('ovBody');
+    }
+
+    function closeOverlay() {
+      const el = document.getElementById('ovBackdrop');
+      if (el) el.remove();
+    }
+
+    async function openBacktest() {
+      const body = openOverlay('Backtest · Score-Historie', '<p class="ov-note">Lade Auswertung …</p>');
+      try {
+        const res = await fetch('./backtest_report.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = await res.json();
+        const days = j.tage_historie || 0;
+        let html = `<p class="ov-note">Historie: <strong>${days}</strong> Tage. ${j.hinweis || ''}</p>`;
+        const results = j.ergebnisse || {};
+        const keys = Object.keys(results);
+        if (!keys.length) {
+          html += '<p class="ov-note">Noch zu wenig Daten – die Auswertung startet ab ca. 6 Tagen Historie und wird mit jedem Lauf aussagekräftiger.</p>';
+        }
+        keys.forEach(k => {
+          const label = k.replace('_snapshots', ' Handelstage nach Signal');
+          html += `<h3 style="font-size:14px;margin:6px 0;">${label}</h3><table class="ov-table"><thead><tr><th>Gruppe</th><th>n</th><th>Ø %</th><th>Median %</th><th>Trefferquote</th></tr></thead><tbody>`;
+          Object.entries(results[k]).forEach(([g, v]) => {
+            if (v.avg_pct == null) {
+              html += `<tr><td>${g}</td><td>${v.n}</td><td colspan="3" style="color:var(--text-muted);">${v.hinweis || '—'}</td></tr>`;
+            } else {
+              const cls = v.avg_pct >= 0 ? 'pos' : 'neg';
+              html += `<tr><td>${g}</td><td>${v.n}</td><td class="${cls}">${v.avg_pct}</td><td>${v.median_pct}</td><td>${v.trefferquote_pct} %</td></tr>`;
+            }
+          });
+          html += '</tbody></table>';
+        });
+        body.innerHTML = html;
+      } catch (e) {
+        body.innerHTML = `<p class="ov-note">Auswertung nicht verfügbar (${e.message || e}). Sie entsteht nach dem ersten Workflow-Lauf mit backtest.py.</p>`;
+      }
+    }
+
+    const STORAGE_JOURNAL = 'alphapulse_journal_v1';
+
+    function journalCalc(t, curPrice) {
+      const px = t.exit != null ? t.exit : curPrice;
+      if (px == null || !Number.isFinite(px)) return { pnl: null, r: null };
+      const sign = t.dir === 'short' ? -1 : 1;
+      const pnl = (px - t.entry) * t.qty * sign;
+      const risk = Math.abs(t.entry - t.stop) * t.qty;
+      return { pnl, r: risk > 0 ? pnl / risk : null };
+    }
+
+    function openJournal(prefill) {
+      const body = openOverlay('Trade-Journal', '');
+      renderJournal(body, prefill || {});
+    }
+
+    function renderJournal(body, prefill) {
+      const list = loadJsonStorage(STORAGE_JOURNAL, []);
+      const priceOf = (tk) => { const x = allStocks.find(s => s.ticker === tk); return x ? x.price : null; };
+      const closed = list.filter(t => t.exit != null);
+      const rs = closed.map(t => journalCalc(t).r).filter(v => v != null);
+      const wins = closed.filter(t => (journalCalc(t).pnl || 0) > 0).length;
+      const sumR = rs.reduce((a, b) => a + b, 0);
+      const f = (v, d = 2) => v == null || !Number.isFinite(v) ? '—' : v.toFixed(d);
+      const p = prefill || {};
+      let html = `
+        <p class="ov-note">Deine Trades bleiben nur in diesem Browser gespeichert (localStorage). Mit „Export“ sicherst du sie als Datei. R = Gewinn/Verlust geteilt durch das Risiko bis zum Stopp.</p>
+        <div class="ov-stats">
+          <div class="ov-stat">Abgeschlossen<strong>${closed.length}</strong></div>
+          <div class="ov-stat">Trefferquote<strong>${closed.length ? Math.round(wins / closed.length * 100) + ' %' : '—'}</strong></div>
+          <div class="ov-stat">Ø R<strong>${rs.length ? f(sumR / rs.length) : '—'}</strong></div>
+          <div class="ov-stat">Σ R<strong>${rs.length ? f(sumR) : '—'}</strong></div>
+          <div class="ov-stat">Offen<strong>${list.length - closed.length}</strong></div>
+        </div>
+        <div class="ov-form">
+          <input id="jTicker" placeholder="Ticker" value="${p.ticker || ''}" />
+          <select id="jDir"><option value="long"${p.dir !== 'short' ? ' selected' : ''}>Long</option><option value="short"${p.dir === 'short' ? ' selected' : ''}>Short</option></select>
+          <input id="jEntry" type="number" step="any" placeholder="Einstieg" value="${p.entry ?? ''}" />
+          <input id="jStop" type="number" step="any" placeholder="Stopp" value="${p.stop ?? ''}" />
+          <input id="jQty" type="number" step="any" placeholder="Stück" />
+          <input id="jNote" placeholder="Notiz" />
+          <button class="btn-action" id="jAdd">Trade speichern</button>
+        </div>
+        <table class="ov-table"><thead><tr><th>Datum</th><th>Ticker</th><th>Richtung</th><th>Einstieg</th><th>Stopp</th><th>Stück</th><th>Kurs/Exit</th><th>G/V</th><th>R</th><th></th></tr></thead><tbody>`;
+      list.slice().reverse().forEach(t => {
+        const cur = t.exit != null ? t.exit : priceOf(t.ticker);
+        const c = journalCalc(t, priceOf(t.ticker));
+        const cls = c.pnl == null ? '' : (c.pnl >= 0 ? 'pos' : 'neg');
+        html += `<tr><td>${t.date}</td><td>${t.ticker}</td><td>${t.dir === 'short' ? 'Short' : 'Long'}</td><td>${t.entry}</td><td>${t.stop}</td><td>${t.qty}</td>` +
+          `<td>${cur ?? '—'}${t.exit != null ? ' (Exit)' : ''}</td><td class="${cls}">${f(c.pnl)}</td><td class="${cls}">${f(c.r)}</td>` +
+          `<td>${t.exit == null ? `<button class="btn-action" data-jclose="${t.id}">Schließen</button> ` : ''}<button class="btn-action" data-jdel="${t.id}">✕</button></td></tr>`;
+      });
+      html += `</tbody></table><button class="btn-action" id="jExport">Export CSV</button>`;
+      body.innerHTML = html;
+
+      const save = (l) => { try { localStorage.setItem(STORAGE_JOURNAL, JSON.stringify(l)); } catch {} };
+      document.getElementById('jAdd').addEventListener('click', () => {
+        const t = {
+          id: String(Date.now()),
+          date: new Date().toISOString().slice(0, 10),
+          ticker: document.getElementById('jTicker').value.trim().toUpperCase(),
+          dir: document.getElementById('jDir').value,
+          entry: Number(document.getElementById('jEntry').value),
+          stop: Number(document.getElementById('jStop').value),
+          qty: Number(document.getElementById('jQty').value),
+          note: document.getElementById('jNote').value.trim(),
+          exit: null
+        };
+        if (!t.ticker || !(t.entry > 0) || !(t.stop > 0) || !(t.qty > 0)) { alert('Bitte Ticker, Einstieg, Stopp und Stück ausfüllen.'); return; }
+        list.push(t);
+        save(list);
+        renderJournal(body, {});
+      });
+      body.querySelectorAll('[data-jclose]').forEach(b => b.addEventListener('click', () => {
+        const v = Number(String(prompt('Ausstiegskurs?') || '').replace(',', '.'));
+        if (!(v > 0)) return;
+        const t = list.find(x => x.id === b.dataset.jclose);
+        if (t) { t.exit = v; t.exitDate = new Date().toISOString().slice(0, 10); save(list); renderJournal(body, {}); }
+      }));
+      body.querySelectorAll('[data-jdel]').forEach(b => b.addEventListener('click', () => {
+        if (!confirm('Trade löschen?')) return;
+        save(list.filter(x => x.id !== b.dataset.jdel));
+        renderJournal(body, {});
+      }));
+      document.getElementById('jExport').addEventListener('click', () => {
+        const head = ['Datum', 'Ticker', 'Richtung', 'Einstieg', 'Stopp', 'Stueck', 'Exit', 'Exit_Datum', 'GV', 'R', 'Notiz'];
+        const rows = list.map(t => { const c = journalCalc(t); return [t.date, t.ticker, t.dir, t.entry, t.stop, t.qty, t.exit ?? '', t.exitDate || '', c.pnl == null ? '' : c.pnl.toFixed(2), c.r == null ? '' : c.r.toFixed(2), t.note || ''].map(csvCell).join(';'); });
+        triggerDownload('alphapulse-journal.csv', '\ufeff' + [head.map(csvCell).join(';'), ...rows].join('\n'), 'text/csv;charset=utf-8;');
+      });
+    }
+
     async function loadData() {
       const statusEl = document.getElementById('lastUpdated');
       try {
@@ -2022,11 +2218,13 @@
         allStocks = rawList.map(normalizeStock).filter(Boolean);
         sectorRadarList = Array.isArray(json.sector_radar) ? json.sector_radar : [];
         marketRegimeLabel = json.market_regime || '—';
+        marketBreadth = json.breadth || null;
         if (Number(json.eur_usd) > 0.5) eurUsdRate = Number(json.eur_usd);
         updateRegimeCard();
         renderSectorRadar();
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
-        const regText = json.market_regime ? ` · Markt: ${json.market_regime}` : '';
+        const brText = (json.breadth && json.breadth.above50 != null) ? ` (Breite ${json.breadth.above50}% > SMA50)` : '';
+        const regText = json.market_regime ? ` · Markt: ${json.market_regime}${brText}` : '';
         statusEl.textContent = 'Stand: ' + formatUpdatedAt(json.updated_at) + ` · ${allStocks.length} Werte` + regText + benchText;
         showDataWarnings(json.warnings);
         if (!allStocks.length) {
@@ -2102,6 +2300,8 @@
       document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
+      document.getElementById('regimeToggle').classList.toggle('active', onlyRegimeOk);
+      document.getElementById('smallcapToggle').classList.toggle('active', onlySmallcap);
     }
 
     function bindPillClicks(selector, targetSet) {
@@ -2163,6 +2363,8 @@
       if (onlySafeEntry) chips.push({ label: 'Sauberer Einkauf', clear: () => { onlySafeEntry = false; } });
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
       if (onlyNearZone1) chips.push({ label: 'Nahe KZ1 (≤ +3%)', clear: () => { onlyNearZone1 = false; } });
+      if (onlyRegimeOk) chips.push({ label: 'Regime-Filter', clear: () => { onlyRegimeOk = false; } });
+      if (onlySmallcap) chips.push({ label: 'Small-Caps (R2000)', clear: () => { onlySmallcap = false; } });
       if (selectedIndustry) chips.push({ label: `Branche: ${selectedIndustry}`, clear: () => { selectedIndustry = ''; renderSectorRadar(); } });
       if (selectedSector) chips.push({ label: `Sektor: ${selectedSector}`, clear: () => { selectedSector = ''; document.getElementById('sectorSelect').value = ''; } });
       selectedRatings.forEach(v => chips.push({ label: `Signal: ${v}`, clear: () => { selectedRatings.delete(v); } }));
@@ -2241,6 +2443,8 @@
         if (selectedTags.size && !selectedTags.has(s.tag)) return false;
         if (onlyOutperformers && (s.rs3m == null || s.rs3m <= 0)) return false;
         if (onlyNearZone1 && (s.distBuyZone1Pct == null || s.distBuyZone1Pct > 3.0)) return false;
+        if (onlyRegimeOk && !s.isShortCandidate && !regimeOk(s)) return false;
+        if (onlySmallcap && !s.smallcap) return false;
         if (tech < tMin || tech > tMax) return false;
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
@@ -2278,13 +2482,13 @@
       document.getElementById('kpiBuyShort').innerHTML =
         `<span class="kpi-click ${longActive ? 'on' : ''}" data-kpi="long" title="Nur Kaufen-Signale anzeigen" style="color:var(--buy);">${buyCount}</span> / ` +
         `<span class="kpi-click ${onlyShortCandidates ? 'on' : ''}" data-kpi="short" title="Nur Short-Kandidaten anzeigen" style="color:var(--sell);">${shortCount}</span>`;
-      const safeEl = document.getElementById('kpiSafeSub');
-      if (safeEl) safeEl.classList.toggle('kpi-click-sub', true);
       const avgTech = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getTechScore(item), 0) / filtered.length) : 0;
       const avgFunda = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getFundaScore(item), 0) / filtered.length) : 0;
       document.getElementById('kpiTech').textContent = avgTech;
       document.getElementById('kpiFunda').textContent = avgFunda;
-      document.getElementById('kpiSafeSub').textContent = `Saubere Longs: ${safeCount}${onlySafeEntry ? ' ✓' : ''}`;
+      const safeSubEl = document.getElementById('kpiSafeSub');
+      safeSubEl.textContent = `Saubere Longs: ${safeCount}${onlySafeEntry ? ' ✓' : ''}`;
+      safeSubEl.classList.add('kpi-click-sub');
 
       const tbody = document.getElementById('tableBody');
       tbody.innerHTML = filtered.slice(0, visibleRows).map((s, idx) => {
@@ -2322,7 +2526,7 @@
           <tr data-idx="${idx}">
             <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button></td>
             <td>
-              <div class="stock-name">${s.name}${coreChip}${shortChip}${stChip}${catChip}${newChip}${newsBadge}</div>
+              <div class="stock-name">${s.name}${coreChip}${shortChip}${s.smallcap ? '<span class="news-chip" title="Russell-2000-Small-Cap">SC</span>' : ''}${stChip}${catChip}${newChip}${newsBadge}</div>
               <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}${deltaMark}${noteMark}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
@@ -2623,6 +2827,7 @@
       const verdictEl = document.getElementById('mVerdict');
       verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
       verdictEl.textContent = verdict.text;
+      renderModalLinks(s, zones);
 
       if (modalDirection === 'short') {
         document.getElementById('mZones').innerHTML = `
@@ -2704,6 +2909,7 @@
         <div class="metric-item"><span>SMA 50 / SMA 200</span><strong>${s.sma50} / ${s.sma200}</strong></div>
         <div class="metric-item"><span>RSI (14) / Ø Volumen</span><strong>${s.rsi ?? '—'} / ${formatVol(s.avgVolume)}</strong></div>
         <div class="metric-item"><span>Forward KGV / Umsatz %</span><strong>${s.forwardPE} / ${s.revGrowth != null ? s.revGrowth + '%' : '—'}</strong></div>
+        <div class="metric-item"><span>Short-Float</span><strong>${s.shortFloatPct != null ? s.shortFloatPct + '%' : '—'}</strong></div>
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
       `;
 
@@ -2930,6 +3136,8 @@
       onlySafeEntry = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;
+      onlyRegimeOk = false;
+      onlySmallcap = false;
       onlyCore = false;
       activePreset = null;
       sortKey = 'tech_score';
@@ -2986,31 +3194,6 @@
       render();
     });
 
-    document.getElementById('kpiBuyShort').addEventListener('click', (e) => {
-      const t = e.target.closest('[data-kpi]');
-      if (!t) return;
-      clearActivePreset();
-      if (t.dataset.kpi === 'short') {
-        onlyShortCandidates = !onlyShortCandidates;
-        if (onlyShortCandidates) selectedRatings.clear();
-      } else {
-        const alreadyLong = selectedRatings.size === 1 && selectedRatings.has('kaufen') && !onlyShortCandidates;
-        onlyShortCandidates = false;
-        selectedRatings.clear();
-        if (!alreadyLong) selectedRatings.add('kaufen');
-      }
-      syncPillClasses();
-      syncToggleClasses();
-      render();
-    });
-
-    document.getElementById('kpiSafeSub').addEventListener('click', () => {
-      clearActivePreset();
-      onlySafeEntry = !onlySafeEntry;
-      syncToggleClasses();
-      render();
-    });
-
     const shortBtn = document.getElementById('shortToggle');
     shortBtn.addEventListener('click', () => {
       clearActivePreset();
@@ -3050,6 +3233,51 @@
       outBtn.classList.toggle('active', onlyOutperformers);
       render();
     });
+
+    const regimeBtn = document.getElementById('regimeToggle');
+    regimeBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyRegimeOk = !onlyRegimeOk;
+      regimeBtn.classList.toggle('active', onlyRegimeOk);
+      render();
+    });
+
+    const smallBtn = document.getElementById('smallcapToggle');
+    smallBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlySmallcap = !onlySmallcap;
+      smallBtn.classList.toggle('active', onlySmallcap);
+      render();
+    });
+
+    document.getElementById('kpiBuyShort').addEventListener('click', (e) => {
+      const t = e.target.closest('[data-kpi]');
+      if (!t) return;
+      clearActivePreset();
+      if (t.dataset.kpi === 'short') {
+        onlyShortCandidates = !onlyShortCandidates;
+        if (onlyShortCandidates) selectedRatings.clear();
+      } else {
+        const alreadyLong = selectedRatings.size === 1 && selectedRatings.has('kaufen') && !onlyShortCandidates;
+        onlyShortCandidates = false;
+        selectedRatings.clear();
+        if (!alreadyLong) selectedRatings.add('kaufen');
+      }
+      syncPillClasses();
+      syncToggleClasses();
+      render();
+    });
+
+    document.getElementById('kpiSafeSub').addEventListener('click', () => {
+      clearActivePreset();
+      onlySafeEntry = !onlySafeEntry;
+      syncToggleClasses();
+      render();
+    });
+
+    document.getElementById('openBacktestBtn').addEventListener('click', openBacktest);
+    document.getElementById('openJournalBtn').addEventListener('click', () => openJournal({}));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlay(); });
 
     const nearBtn = document.getElementById('nearZoneToggle');
     nearBtn.addEventListener('click', () => {

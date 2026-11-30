@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -197,7 +198,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
-    all_tickers = list(dict.fromkeys(["^GSPC"] + tickers))
+    all_tickers = list(dict.fromkeys(["^GSPC", "EURUSD=X"] + tickers))
     history_map: dict[str, pd.DataFrame] = {}
 
     for i in range(0, len(all_tickers), BATCH_SIZE):
@@ -718,6 +719,8 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, m
         "name": name,
         "isin": isin,
         "is_core": False,
+        "newInFocus": False,
+        "scoreDelta": 0.0,
         "tag": setup_label,
         "setup_label": setup_label,
         "strategy": strategy,
@@ -835,6 +838,29 @@ def mark_dynamic_focus_list(
     print(f"Dynamische Fokus-Liste abgeleitet ({market_regime}): {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
 
 
+def apply_previous_scan_diff(results: list[dict], path: str = "data.json") -> None:
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            prev = json.load(f)
+        prev_stocks = prev.get("stocks") if isinstance(prev, dict) else []
+        if not isinstance(prev_stocks, list):
+            return
+        prev_map = {s.get("ticker"): s for s in prev_stocks if isinstance(s, dict) and s.get("ticker")}
+        for item in results:
+            old = prev_map.get(item["ticker"])
+            if not old:
+                continue
+            old_total = old.get("total_score")
+            if isinstance(old_total, (int, float)):
+                item["scoreDelta"] = round(float(item["total_score"]) - float(old_total), 1)
+            was_core = bool(old.get("is_core") or old.get("tag") == "Fokus-Liste")
+            item["newInFocus"] = bool(item.get("is_core") and not was_core)
+    except Exception:
+        pass
+
+
 def enrich_top_candidates(results: list[dict]) -> None:
     prioritized = [
         r["ticker"] for r in results
@@ -865,6 +891,14 @@ def main():
     history_map = download_history_batches(tickers)
     print(f"Gültige Kursreihen geladen: {len(history_map)} / {len(tickers)}")
 
+    eurusd_rate = 1.08
+    fx_hist = history_map.get("EURUSD=X")
+    if fx_hist is not None and len(fx_hist["Close"]) > 0:
+        fx_val = float(fx_hist["Close"].dropna().iloc[-1])
+        if fx_val > 0.5:
+            eurusd_rate = round(fx_val, 4)
+    print(f"EUR/USD Referenzkurs: {eurusd_rate}")
+
     sp500_hist = history_map.get("^GSPC")
     mkt = evaluate_market_regime(sp500_hist)
     sp500_3m_ret = mkt["mom3m"]
@@ -888,6 +922,7 @@ def main():
             results.append(item)
 
     mark_dynamic_focus_list(results, mkt["regime"], max_focus=20, max_trend_continuation=8)
+    apply_previous_scan_diff(results, "data.json")
     enrich_top_candidates(results)
     results.sort(key=lambda x: (x["is_core"], x["total_score"]), reverse=True)
 
@@ -895,6 +930,7 @@ def main():
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "benchmark_mom3m": sp500_3m_ret,
         "market_regime": mkt["regime"],
+        "eur_usd": eurusd_rate,
         "count": len(results),
         "stocks": results,
     }

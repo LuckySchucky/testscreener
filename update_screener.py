@@ -1053,3 +1053,68 @@ def main():
         fx_val = float(fx_hist["Close"].dropna().iloc[-1])
         if fx_val > 0.5:
             eurusd_rate = round(fx_val, 4)
+    print(f"EUR/USD Referenzkurs: {eurusd_rate}")
+
+    sp500_hist = history_map.get("^GSPC")
+    mkt = evaluate_market_regime(sp500_hist)
+    sp500_3m_ret = mkt["mom3m"]
+    print(f"Markt-Ampel (^GSPC): {mkt['regime']} · 3M: {sp500_3m_ret}%")
+
+    valid_symbols = [s for s in tickers if s in history_map]
+
+    info_map = {}
+    need_live_info = []
+    for sym in valid_symbols:
+        old = prev_map.get(sym)
+        if prev_fresh and old and old.get("sector"):
+            info_map[sym] = _cached_stock_to_info_like(old)
+        else:
+            need_live_info.append(sym)
+
+    if need_live_info:
+        print(f"Lade Fundamentaldaten für {len(need_live_info)} Ticker (Cache aktiv für {len(info_map)})...")
+        with ThreadPoolExecutor(max_workers=INFO_WORKERS) as executor:
+            futures = {executor.submit(fetch_info_single, sym): sym for sym in need_live_info}
+            for idx, future in enumerate(as_completed(futures), 1):
+                sym, info = future.result()
+                info_map[sym] = info
+                if idx % 100 == 0:
+                    print(f"Fundamentaldaten geladen: {idx}/{len(need_live_info)}")
+    else:
+        print(f"Alle {len(info_map)} Fundamentaldaten aus Cache (< {FUNDAMENTAL_REFRESH_HOURS}h) übernommen.")
+
+    results = []
+    for sym in valid_symbols:
+        item = score_stock(
+            sym,
+            history_map[sym],
+            info_map.get(sym, {}),
+            sp500_3m_ret,
+            mkt["regime"],
+            catalyst_topics.get(sym),
+        )
+        if item is not None:
+            results.append(item)
+
+    mark_dynamic_focus_list(results, mkt["regime"], max_focus=20, max_trend_continuation=8)
+    apply_previous_scan_diff(results, prev_stocks)
+    enrich_top_candidates(results, prev_data, prev_fresh)
+    results.sort(key=lambda x: (x["is_core"], x.get("newsCatalyst", False), x["total_score"]), reverse=True)
+
+    payload = {
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "benchmark_mom3m": sp500_3m_ret,
+        "market_regime": mkt["regime"],
+        "eur_usd": eurusd_rate,
+        "count": len(results),
+        "stocks": results,
+    }
+
+    with open("data.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+    print(f"Fertig! {len(results)} Aktien in data.json gespeichert.")
+
+
+if __name__ == "__main__":
+    main()

@@ -142,7 +142,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
       gap: 14px;
-      margin-bottom: 24px;
+      margin-bottom: 18px;
     }
 
     .kpi-card {
@@ -170,6 +170,61 @@
       font-weight: 700;
       margin-top: 4px;
       color: var(--text-primary);
+    }
+
+    .radar-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 18px;
+      margin-bottom: 16px;
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .radar-bar.visible {
+      display: flex;
+    }
+
+    .radar-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #fda4af;
+      margin-right: 4px;
+    }
+
+    .radar-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 6px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .radar-chip:hover {
+      border-color: var(--accent-secondary);
+    }
+
+    .radar-chip.active {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: #fb7185;
+      color: #fecdd3;
+      font-weight: 600;
+    }
+
+    .radar-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
     }
 
     .preset-bar {
@@ -219,6 +274,12 @@
       background: var(--accent-glow);
       border-color: var(--accent);
       color: #6ee7b7;
+    }
+
+    .preset-btn.short-preset.active {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: #ef4444;
+      color: #fca5a5;
     }
 
     .filter-panel {
@@ -384,7 +445,7 @@
     }
 
     .search-input {
-      width: 225px;
+      width: 215px;
       max-width: 100%;
     }
 
@@ -396,7 +457,7 @@
       background: var(--bg-surface);
       border: 1px solid var(--border);
       color: var(--text-secondary);
-      padding: 9px 13px;
+      padding: 9px 12px;
       border-radius: 12px;
       font-size: 12.5px;
       cursor: pointer;
@@ -408,6 +469,12 @@
       border-color: var(--accent);
       color: #6ee7b7;
       font-weight: 600;
+    }
+
+    .toggle-chip.short-chip.active {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: #ef4444;
+      color: #fca5a5;
     }
 
     .btn-action, .btn-reset {
@@ -507,6 +574,30 @@
       background: rgba(6, 182, 212, 0.16);
       color: #67e8f9;
       border: 1px solid rgba(6, 182, 212, 0.35);
+    }
+
+    .short-badge {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.42);
+    }
+
+    .st-badge {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.4);
     }
 
     .catalyst-badge {
@@ -680,6 +771,41 @@
       align-items: flex-start;
       margin-bottom: 14px;
       gap: 12px;
+    }
+
+    .modal-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mode-btn.active-long {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+    }
+
+    .mode-btn.active-short {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
     }
 
     .modal-close {
@@ -1084,7 +1210,7 @@
         <div class="brand-logo">AP</div>
         <div>
           <h1>AlphaPulse Market Scanner</h1>
-          <p>Automatisierte Trend-, Relative-Stärke- &amp; Fundamental-Analyse</p>
+          <p>Automatisierte Long- &amp; Short-Trend-, Relative-Stärke- &amp; Fundamental-Analyse</p>
         </div>
       </div>
       <div class="header-actions">
@@ -1105,14 +1231,14 @@
         <div class="kpi-sub">Aktuelle Trefferliste</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Signal: Kaufen</div>
-        <div class="kpi-value" style="color: var(--buy);" id="kpiBuy">0</div>
-        <div class="kpi-sub">Trend + Score bestätigt</div>
+        <div class="kpi-label">Long / Short Setups</div>
+        <div class="kpi-value" id="kpiBuyShort"><span style="color:var(--buy);">0</span> / <span style="color:var(--sell);">0</span></div>
+        <div class="kpi-sub">Kaufen vs. Short-Chancen</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Ø Tech-Score (Timing)</div>
         <div class="kpi-value" id="kpiTech">0</div>
-        <div class="kpi-sub">Ab 70 = sauberer Trend</div>
+        <div class="kpi-sub">Ab 70 = starker Trend</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Ø Funda-Score (Qualität)</div>
@@ -1122,18 +1248,20 @@
       <div class="kpi-card">
         <div class="kpi-label">Markt-Regime (^GSPC)</div>
         <div class="kpi-value" id="kpiRegime">—</div>
-        <div class="kpi-sub" id="kpiSafeSub">Saubere Einkäufe: 0</div>
+        <div class="kpi-sub" id="kpiSafeSub">Saubere Longs: 0</div>
       </div>
     </section>
 
+    <section class="radar-bar" id="sectorRadarBar"></section>
+
     <section class="preset-bar">
-      <div class="preset-label">Setup-Presets (Swing &amp; Hebel)</div>
+      <div class="preset-label">Setup-Presets (Long &amp; Short)</div>
       <div class="preset-buttons">
-        <button class="preset-btn" data-preset="trend_swing">Trend-Swing (Tech ≥ 70 · RS &gt; 0)</button>
-        <button class="preset-btn" data-preset="pullback">Pullback-Chance (SMA-Support)</button>
+        <button class="preset-btn" data-preset="trend_swing">Trend-Swing (Long)</button>
+        <button class="preset-btn" data-preset="pullback">Pullback-Chance (Long)</button>
         <button class="preset-btn" data-preset="breakout">Ausbruch &amp; Rebound</button>
-        <button class="preset-btn" data-preset="hebel_liquid">Hebel-Liquid (≥ 1 Mio. Vol.)</button>
-        <button class="preset-btn" data-preset="catalyst_only">News-Katalysatoren</button>
+        <button class="preset-btn short-preset" data-preset="short_setups">Short-Setups (Abwärtstrend)</button>
+        <button class="preset-btn" data-preset="social_hype">Stocktwits &amp; Katalysatoren</button>
         <button class="preset-btn" data-preset="core_only">Fokus-Liste</button>
       </div>
     </section>
@@ -1164,7 +1292,7 @@
             <span>Tech-Score · Timing &amp; Trendstärke</span>
             <span class="slider-val" id="techRangeLabel">0 – 100</span>
           </div>
-          <div class="slider-desc">Wann kaufen? Misst SMA 50/200, RS 3M vs. S&amp;P 500, RSI &amp; Nähe zum 52W-Hoch (ab 70 = starker Rückenwind).</div>
+          <div class="slider-desc">Long ab 70 · Short-Kandidaten meist unter 35 (unter SMA 50/200 &amp; negative RS).</div>
           <div class="range-row">
             <input type="range" id="techMin" min="0" max="100" value="0" />
             <input type="range" id="techMax" min="0" max="100" value="100" />
@@ -1176,7 +1304,7 @@
             <span>Funda-Score · Unternehmensqualität</span>
             <span class="slider-val" id="fundaRangeLabel">0 – 100</span>
           </div>
-          <div class="slider-desc">Was kaufen? Bewertet Umsatzwachstum, Gewinnmarge, ROE, Verschuldung &amp; Forward-KGV (ab 75 = hohe Substanz).</div>
+          <div class="slider-desc">Long ideal ab 65–75 · Für Short-Setups sind schwache Fundamentaldaten (&lt; 55) vorteilhaft.</div>
           <div class="range-row">
             <input type="range" id="fundaMin" min="0" max="100" value="0" />
             <input type="range" id="fundaMax" min="0" max="100" value="100" />
@@ -1200,7 +1328,7 @@
             <span>Mindest-Volumen (20T Ø Aktien/Tag)</span>
             <span class="slider-val" id="volLabel">alle</span>
           </div>
-          <div class="slider-desc">Liquiditätsfilter gegen weite Spreads – für Hebel-/Swing-Setups idealerweise ab 500 Tsd.–1 Mio.</div>
+          <div class="slider-desc">Liquiditätsfilter gegen weite Spreads – für Hebel-/Short-Setups idealerweise ab 500 Tsd.–1 Mio.</div>
           <input type="range" id="volMin" min="0" max="5000000" step="100000" value="0" />
         </div>
       </div>
@@ -1208,17 +1336,17 @@
 
     <div class="toolbar">
       <div class="toolbar-left">
-        <input type="text" id="searchInput" class="search-input" placeholder="Suche nach Name, Ticker, Thema..." />
+        <input type="text" id="searchInput" class="search-input" placeholder="Suche nach Name, Ticker, Branche..." />
         <select id="sectorSelect" class="select-input">
           <option value="">Alle Sektoren</option>
         </select>
         <button class="toggle-chip" id="watchlistToggle">Watchlist (★)</button>
+        <button class="toggle-chip short-chip" id="shortToggle">Short-Chancen</button>
+        <button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button>
         <button class="toggle-chip" id="catalystToggle">Katalysator</button>
         <button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button>
-        <button class="toggle-chip" id="newsToggle">News / Upgrade</button>
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
-        <button class="toggle-chip" id="nonOverboughtToggle">RSI ≤ 65</button>
       </div>
       <div class="toolbar-right">
         <button class="btn-action" id="exportWatchlistJsonBtn">Watchlist JSON Export</button>
@@ -1238,7 +1366,7 @@
             <th>★</th>
             <th data-sort="name">Unternehmen ↕</th>
             <th data-sort="price">Kurs ↕</th>
-            <th data-sort="distBuyZone1Pct">Abst. KZ1 ↕</th>
+            <th data-sort="distBuyZone1Pct">Abst. Zone ↕</th>
             <th data-sort="rrRatio">CRV ↕</th>
             <th data-sort="daysToEarnings">Earnings ↕</th>
             <th data-sort="rating">Signal ↕</th>
@@ -1263,17 +1391,17 @@
           <h2 id="mTitle">Unternehmen</h2>
           <p id="mSub" style="color: var(--text-secondary); font-size: 13px;"></p>
         </div>
-        <button class="modal-close" id="modalClose">✕</button>
+        <div class="modal-head-actions">
+          <div class="mode-switch">
+            <button class="mode-btn" id="modeLongBtn">Long-Plan</button>
+            <button class="mode-btn" id="modeShortBtn">Short-Plan</button>
+          </div>
+          <button class="modal-close" id="modalClose">✕</button>
+        </div>
       </div>
       <div class="verdict-banner" id="mVerdict"></div>
       <div class="zones-grid" id="mZones"></div>
-      <div class="chart-legend">
-        <span><i class="legend-dot" style="background:#10b981;"></i>Kurs (60T)</span>
-        <span><i class="legend-dot" style="background:#38bdf8;"></i>SMA 50</span>
-        <span><i class="legend-dot" style="background:#f59e0b;"></i>SMA 200</span>
-        <span><i class="legend-dot" style="background:#ef4444;"></i>Stopp</span>
-        <span><i class="legend-dot" style="background:#a78bfa;"></i>RSI (14) unten</span>
-      </div>
+      <div class="chart-legend" id="mChartLegend"></div>
       <canvas id="priceChart" width="760" height="235"></canvas>
       <div class="metrics-grid" id="mMetrics"></div>
 
@@ -1292,7 +1420,7 @@
 
       <div class="planner-box">
         <div class="planner-head">
-          <h3>Tranchen- &amp; Risiko-Planer</h3>
+          <h3 id="mPlannerTitle">Tranchen- &amp; Risiko-Planer</h3>
           <div class="planner-inputs">
             <label for="budgetInput" style="font-size:12px;color:var(--text-secondary);">Budget (€):</label>
             <input type="number" id="budgetInput" class="budget-input" min="100" step="100" value="1500" />
@@ -1306,7 +1434,7 @@
 
       <div class="note-box">
         <label for="tickerNoteInput">Eigene Notiz zum Setup (lokal im Browser gespeichert)</label>
-        <textarea id="tickerNoteInput" class="note-textarea" placeholder="z. B. Erste Tranche erst bei Rücksetzer an SMA 50, Earnings im Blick behalten..."></textarea>
+        <textarea id="tickerNoteInput" class="note-textarea" placeholder="z. B. Short-Einstieg erst bei Abprall an SMA 50 oder Bruch unter Support..."></textarea>
       </div>
     </div>
   </div>
@@ -1317,43 +1445,38 @@
       <div class="modal-head">
         <div>
           <h2>Kurzanleitung &amp; Score-Matrix</h2>
-          <p style="color: var(--text-secondary); font-size: 13px;">So liest du Tech-Score, Funda-Score, CRV, Earnings, News und Tranchen</p>
+          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Sektor-Radar, Stocktwits-Hype und Tranchen</p>
         </div>
         <button class="modal-close" id="guideClose">✕</button>
       </div>
       <div class="guide-list">
         <div class="disclaimer-box">
-          <strong>Hinweis:</strong> Alle Scores, Zonen, Stopps, CRV-Werte, News-Auszüge und Tranchenberechnungen werden automatisiert und regelbasiert aus öffentlichen Marktdaten erzeugt. Sie dienen ausschließlich zur eigenen Recherche und stellen keine Anlage-, Steuer- oder Rechtsberatung dar (insbesondere bei Hebelprodukten besteht erhöhtes Verlustrisiko).
+          <strong>Hinweis:</strong> Alle Scores, Long-/Short-Zonen, Stopps, CRV-Werte und Tranchenberechnungen werden automatisiert aus öffentlichen Marktdaten erzeugt. Sie dienen ausschließlich zur eigenen Recherche und stellen keine Anlageberatung dar (Short-Positionen und Hebelprodukte bergen erhöhtes Verlustrisiko).
         </div>
         <div class="guide-step">
-          <h3>1. Zusammenspiel von Tech-Score (Wann?) &amp; Funda-Score (Was?)</h3>
+          <h3>1. Long- vs. Short-Setups im Scanner</h3>
           <div class="guide-matrix">
             <div class="matrix-card">
-              <strong>Tech ≥ 70 &amp; Funda ≥ 70 · Trend + Qualität</strong>
-              Starkes Unternehmen mit Rückenwind im Chart – beste Kandidaten für Swing-Fortsetzungen.
+              <strong>Long · Trend &amp; Pullback</strong>
+              Kurs über steigendem SMA 50/200, RS 3M &gt; 0, Stopp 1,5× ATR unter Kaufzone 1.
             </div>
             <div class="matrix-card">
-              <strong>Tech &lt; 50 &amp; Funda ≥ 75 · Qualität in Korrektur</strong>
-              Geschäftlich top, charttechnisch noch schwach – Sparplan/Watchlist, Swing erst über SMA 50.
+              <strong>Rebound-Short (Rally-Sell)</strong>
+              Klarer Abwärtstrend unter fallendem SMA 50/200, Erholung bis dicht an den Widerstand SMA 20/50.
             </div>
             <div class="matrix-card">
-              <strong>Tech ≥ 70 &amp; Funda &lt; 55 · Reines Momentum</strong>
-              Läuft technisch heiß ohne hohe Fundamental-Deckung – nur taktisch und mit engem Stopp handeln.
+              <strong>Breakdown-Short</strong>
+              Bruch unter SMA 50/200 mit erhöhtem Abwärtsvolumen und negativer Relativer Stärke (RS &lt; -6 %).
             </div>
             <div class="matrix-card">
-              <strong>Tech &lt; 50 &amp; Funda &lt; 55 · Kein Setup</strong>
-              Weder Trend noch Fundamentaldaten überzeugen aktuell – Kapital lieber anderswo einsetzen.
+              <strong>Short-Squeeze-Schutz</strong>
+              Aktien unter den Top-10 auf Stocktwits oder mit Earnings in ≤ 5 Tagen werden als Short blockiert.
             </div>
           </div>
         </div>
         <div class="guide-step">
-          <h3>2. News-Katalysatoren, Sauberer Einkauf &amp; Markt-Ampel</h3>
-          <p><strong>News-Katalysatoren:</strong> Zieht automatisch bewegte Werte aus aktuellen Themen-Feeds (z. B. Quanten, AI/Datacenter, Halbleiter, Biotech/FDA, Uran/Energie, Upgrades) in den Scanner.<br/>
-          <strong>Sauberer Einkauf:</strong> Filtert auf steigenden SMA 50, grüne/starke Tageskerze, RS 3M &gt; 0, CRV ≥ 1,6, kein Cash-Burn und mindestens 6 Tage bis Earnings.</p>
-        </div>
-        <div class="guide-step">
-          <h3>3. Watchlist (★), Export/Import &amp; Tranchenplaner</h3>
-          <p>Mit <strong>★</strong> markierte Aktien landen in deiner lokalen Watchlist (nur in deinem eigenen Browser gespeichert). Über <strong>Watchlist JSON Export/Import</strong> sicherst du Favoriten und Notizen, über <strong>Treffer CSV Export</strong> exportierst du die aktuelle Tabelle.</p>
+          <h3>2. Sektor-Radar &amp; Umschalter im Detail-Modal</h3>
+          <p>Oben zeigt das <strong>Sektor-Radar</strong> anlaufende Branchen. Im Detail-Modal kannst du oben rechts jederzeit zwischen <strong>Long-Plan</strong> und <strong>Short-Plan</strong> wechseln, um beide Richtungen samt Stopp und CRV im Chart zu prüfen.</p>
         </div>
       </div>
     </div>
@@ -1366,6 +1489,7 @@
     const STORAGE_RISK_EUR = 'alphapulse_risk_eur_v1';
 
     let allStocks = [];
+    let sectorRadarList = [];
     let currentFilteredStocks = [];
     let marketRegimeLabel = '—';
     let eurUsdRate = 1.08;
@@ -1374,18 +1498,20 @@
     let selectedStatuses = new Set();
     let selectedTags = new Set();
     let selectedSector = '';
+    let selectedIndustry = '';
     let onlyWatchlist = false;
+    let onlyShortCandidates = false;
+    let onlyStocktwits = false;
     let onlyCatalyst = false;
     let onlySafeEntry = false;
-    let onlyWithNewsOrUpgrade = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
-    let onlyNonOverbought = false;
     let onlyCore = false;
     let activePreset = null;
     let sortKey = 'tech_score';
     let sortAsc = false;
     let currentModalStock = null;
+    let modalDirection = 'long';
 
     let watchlistSet = new Set(loadJsonStorage(STORAGE_WATCHLIST, []));
     let notesMap = loadJsonStorage(STORAGE_NOTES, {});
@@ -1434,7 +1560,17 @@
       return 1.0;
     }
 
-    function evaluateChecklist(s, zones) {
+    function evaluateChecklist(s, zones, dir = 'long') {
+      if (dir === 'short') {
+        const noSqueeze = !(s.stocktwitsTrending && s.stocktwitsRank != null && s.stocktwitsRank <= 10);
+        return [
+          { ok: (s.rs3m ?? 1) < 0, label: 'RS 3M < 0' },
+          { ok: s.sma50Rising === false, label: 'SMA 50 fallend' },
+          { ok: (s.upDownVolRatio ?? 1) <= 0.95, label: 'Abwärts-Volumen' },
+          { ok: (zones.shortRrRatio ?? 0) >= 1.5, label: 'Short-CRV ≥ 1,5' },
+          { ok: !(s.daysToEarnings != null && s.daysToEarnings <= 5) && noSqueeze, label: 'Kein Squeeze/Event' }
+        ];
+      }
       return [
         { ok: (s.rs3m ?? -1) > 0, label: 'RS 3M > 0' },
         { ok: s.sma50Rising !== false, label: 'SMA 50 steigend' },
@@ -1445,50 +1581,70 @@
     }
 
     function isSafeEntryStock(s, zones) {
-      const chk = evaluateChecklist(s, zones);
+      const chk = evaluateChecklist(s, zones, 'long');
       return chk.every(c => c.ok) && (s.rsi == null || s.rsi <= 65);
     }
 
-    function getScoreVerdict(tech, funda, status, setupLabel, daysToEarn, cashBurn, catalystTopic) {
-      const prefix = setupLabel ? `[${setupLabel}] ` : '';
-      const catNote = catalystTopic ? ` · Katalysator-Thema: ${catalystTopic}.` : '';
-      const earnWarn = (daysToEarn != null && daysToEarn <= 7)
-        ? ` Achtung: Earnings in ${daysToEarn} Tag(en) – Gap- & IV-Risiko beachten!`
+    function getScoreVerdict(s, tech, funda, zones, dir = 'long') {
+      const earnWarn = (s.daysToEarnings != null && s.daysToEarnings <= 7)
+        ? ` Achtung: Earnings in ${s.daysToEarnings} Tag(en) – Gap- & IV-Risiko beachten!`
         : '';
-      const burnWarn = cashBurn ? ' Hinweis: Negativer Free Cashflow / Cash-Burn prüfen!' : '';
+
+      if (dir === 'short') {
+        const shortLabel = s.shortSetup || 'Short-Analyse';
+        const squeezeWarn = (s.stocktwitsTrending && s.stocktwitsRank != null && s.stocktwitsRank <= 10)
+          ? ` Warnung: Stocktwits Top-${s.stocktwitsRank} – erhöhtes Short-Squeeze-Risiko!`
+          : '';
+        if (s.isShortCandidate) {
+          return {
+            cls: 'danger',
+            text: `[${shortLabel}] Short-Setup (${tech}/${funda}): Schwaches Chartbild (${s.status}, RS ${s.rs3m ?? '—'}%) mit Einstiegs-Widerstand bei ${zones.s1Text} ${s.currency} und Stopp über ${zones.shortStop} ${s.currency}.${squeezeWarn}${earnWarn}`
+          };
+        }
+        return {
+          cls: 'warn',
+          text: `[${shortLabel}] Kein ideales Short-Setup (${tech}/${funda}): Trend oder CRV (1:${zones.shortRrRatio}) liefern aktuell keinen klaren Short-Vorteil.${squeezeWarn}${earnWarn}`
+        };
+      }
+
+      const prefix = s.setup_label ? `[${s.setup_label}] ` : '';
+      const stNote = s.stocktwitsRank != null ? ` · Stocktwits Trending #${s.stocktwitsRank}` : '';
+      const catNote = s.catalystTopic ? ` · Thema: ${s.catalystTopic}.` : (stNote ? '.' : '');
+      const burnWarn = s.cashBurn ? ' Hinweis: Negativer Free Cashflow / Cash-Burn prüfen!' : '';
+
       if (tech >= 70 && funda >= 70) {
         return {
-          cls: (daysToEarn != null && daysToEarn <= 7) || cashBurn ? 'warn' : '',
-          text: `${prefix}Trend + Qualität (${tech}/${funda}): Starkes Unternehmen mit Rückenwind im Chart (${status}) – sauberer Kandidat für Swing-Fortsetzung.${catNote}${earnWarn}${burnWarn}`
+          cls: (s.daysToEarnings != null && s.daysToEarnings <= 7) || s.cashBurn ? 'warn' : '',
+          text: `${prefix}Trend + Qualität (${tech}/${funda}): Starkes Unternehmen mit Rückenwind im Chart (${s.status}) – sauberer Kandidat für Swing-Fortsetzung.${stNote}${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech < 50 && funda >= 75) {
         return {
           cls: 'warn',
-          text: `${prefix}Qualität in der Korrektur (${tech}/${funda}): Geschäftlich stark, charttechnisch noch im Rückwärtsgang (${status}) – für einen Swing erst Rückeroberung des SMA 50 abwarten.${catNote}${earnWarn}${burnWarn}`
+          text: `${prefix}Qualität in der Korrektur (${tech}/${funda}): Geschäftlich stark, charttechnisch noch im Rückwärtsgang (${s.status}) – für einen Swing erst Rückeroberung des SMA 50 abwarten.${stNote}${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech >= 70 && funda < 55) {
         return {
           cls: 'warn',
-          text: `${prefix}Reines Momentum (${tech}/${funda}): Starker Chart-Schub ohne hohe Fundamental-Deckung (${status}) – nur taktisch und mit engem Stopp handeln.${catNote}${earnWarn}${burnWarn}`
+          text: `${prefix}Reines Momentum (${tech}/${funda}): Starker Chart-Schub ohne hohe Fundamental-Deckung (${s.status}) – nur taktisch und mit engem Stopp handeln.${stNote}${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech >= 55 && funda >= 65) {
         return {
-          cls: (daysToEarn != null && daysToEarn <= 7) || cashBurn ? 'warn' : '',
-          text: `${prefix}Solides Zwischenbild (${tech}/${funda}): Ordentliche Substanz bei anlaufendem oder stabilem Trend (${status}) – Kaufzone 1 beobachten.${catNote}${earnWarn}${burnWarn}`
+          cls: (s.daysToEarnings != null && s.daysToEarnings <= 7) || s.cashBurn ? 'warn' : '',
+          text: `${prefix}Solides Zwischenbild (${tech}/${funda}): Ordentliche Substanz bei anlaufendem oder stabilem Trend (${s.status}) – Kaufzone 1 beobachten.${stNote}${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech < 50 && funda < 55) {
         return {
           cls: 'danger',
-          text: `${prefix}Kein Setup (${tech}/${funda}): Weder Chart-Trend (${status}) noch Fundamentaldaten liefern aktuell einen klaren Vorteil.${catNote}${earnWarn}${burnWarn}`
+          text: `${prefix}Kein Long-Setup (${tech}/${funda}): Weder Chart-Trend (${s.status}) noch Fundamentaldaten liefern aktuell einen Long-Vorteil (ggf. Short-Plan prüfen).${stNote}${catNote}${earnWarn}${burnWarn}`
         };
       }
       return {
         cls: 'warn',
-        text: `${prefix}Beobachtungsliste (${tech}/${funda}): Gemischtes Bild in Phase „${status}“ – vor einem Einstieg klare Bestätigung im Chart abwarten.${catNote}${earnWarn}${burnWarn}`
+        text: `${prefix}Beobachtungsliste (${tech}/${funda}): Gemischtes Bild in Phase „${s.status}“ – vor einem Einstieg klare Bestätigung im Chart abwarten.${stNote}${catNote}${earnWarn}${burnWarn}`
       };
     }
 
@@ -1587,6 +1743,34 @@
         }
       }
 
+      let s1Low = Number(s.shortZone1Low);
+      let s1High = Number(s.shortZone1High);
+      if (!Number.isFinite(s1Low) || !Number.isFinite(s1High)) {
+        const refS1 = Number.isFinite(sma50Num) && Number.isFinite(priceNum) ? Math.max(priceNum, sma50Num) : priceNum;
+        if (Number.isFinite(refS1)) {
+          s1Low = +(refS1 * 0.99).toFixed(2);
+          s1High = +(refS1 * 1.03).toFixed(2);
+        }
+      }
+      const s1Text = (s.shortZone1 && s.shortZone1 !== '—')
+        ? s.shortZone1
+        : (Number.isFinite(s1Low) && Number.isFinite(s1High) ? `${s1Low.toFixed(2)} – ${s1High.toFixed(2)}` : '—');
+      const s1Mid = Number(s.shortZone1Mid) || ((Number.isFinite(s1Low) && Number.isFinite(s1High)) ? +((s1Low + s1High) / 2).toFixed(2) : priceNum);
+      const shortStop = Number(s.shortStop) || (Number.isFinite(s1High) ? +(s1High + 1.5 * atrVal).toFixed(2) : null);
+      const shortTargetMid = Number(s.shortTargetMid) || (Number.isFinite(histMin) ? histMin : (Number.isFinite(s1Low) ? +(s1Low * 0.90).toFixed(2) : priceNum));
+      const shortTargetText = (s.shortTarget && s.shortTarget !== '—')
+        ? s.shortTarget
+        : `${(shortTargetMid * 0.97).toFixed(2)} – ${(shortTargetMid * 1.02).toFixed(2)}`;
+
+      let shortRrRatio = Number(s.shortRrRatio);
+      if (!Number.isFinite(shortRrRatio) || shortRrRatio <= 0) {
+        if (Number.isFinite(s1Mid) && Number.isFinite(shortStop) && Number.isFinite(shortTargetMid) && shortStop > s1Mid && s1Mid > shortTargetMid) {
+          shortRrRatio = +((s1Mid - shortTargetMid) / (shortStop - s1Mid)).toFixed(2);
+        } else {
+          shortRrRatio = 0;
+        }
+      }
+
       const maxLev = Number(s.maxSuggestedLeverage) || (atrPct <= 2.0 ? 8 : (atrPct <= 3.5 ? 5 : (atrPct <= 5.5 ? 3 : 2)));
 
       let distBz1Pct = s.distBuyZone1Pct;
@@ -1598,6 +1782,8 @@
         b1Text, b1Low, b1High, b1Mid,
         b2Text, b2Mid,
         sellText, sellMid,
+        s1Text, s1Low, s1High, s1Mid,
+        shortStop, shortTargetText, shortTargetMid, shortRrRatio,
         atrVal, atrPct, stopLoss, rrRatio, maxLev,
         distBz1Pct
       };
@@ -1616,6 +1802,7 @@
       const volNum = Number(s.avgVolume ?? 0);
       const daysEarnNum = s.daysToEarnings != null ? Number(s.daysToEarnings) : null;
       const deltaNum = s.scoreDelta != null ? Number(s.scoreDelta) : 0;
+      const stRankNum = s.stocktwitsRank != null ? Number(s.stocktwitsRank) : null;
       const isCore = Boolean(s.is_core ?? s.tag === 'Fokus-Liste');
 
       const base = {
@@ -1625,8 +1812,21 @@
         is_core: isCore,
         newInFocus: Boolean(s.newInFocus),
         scoreDelta: Number.isFinite(deltaNum) ? deltaNum : 0,
+        stocktwitsTrending: Boolean(s.stocktwitsTrending),
+        stocktwitsRank: stRankNum != null && Number.isFinite(stRankNum) ? stRankNum : null,
         newsCatalyst: Boolean(s.newsCatalyst),
         catalystTopic: s.catalystTopic ? String(s.catalystTopic) : null,
+        isShortCandidate: Boolean(s.isShortCandidate),
+        shortSetup: s.shortSetup ? String(s.shortSetup) : null,
+        shortZone1: s.shortZone1 ?? '—',
+        shortZone1Low: s.shortZone1Low ?? null,
+        shortZone1High: s.shortZone1High ?? null,
+        shortZone1Mid: s.shortZone1Mid ?? null,
+        distShortZone1Pct: s.distShortZone1Pct != null ? Number(s.distShortZone1Pct) : null,
+        shortStop: s.shortStop != null ? Number(s.shortStop) : null,
+        shortTarget: s.shortTarget ?? '—',
+        shortTargetMid: s.shortTargetMid ?? null,
+        shortRrRatio: s.shortRrRatio != null ? Number(s.shortRrRatio) : null,
         strategy: String(s.strategy || 'Wachstum'),
         tag: String(s.setup_label || (s.tag && s.tag !== 'Fokus-Liste' ? s.tag : '') || ''),
         setup_label: String(s.setup_label || (s.tag && s.tag !== 'Fokus-Liste' ? s.tag : '') || ''),
@@ -1636,10 +1836,12 @@
         status: String(s.status || 'Seitwärts / Schwach'),
         country: String(s.country || '—'),
         sector: String(s.sector || 'Sonstige'),
+        industry: String(s.industry || s.sector || 'Sonstige'),
         tech_score: getTechScore(s),
         funda_score: getFundaScore(s),
         sma50Rising: s.sma50Rising !== false,
         strongClose: s.strongClose !== false,
+        volRatio: s.volRatio != null ? Number(s.volRatio) : 1.0,
         upDownVolRatio: s.upDownVolRatio != null ? Number(s.upDownVolRatio) : 1.0,
         cashBurn: Boolean(s.cashBurn),
         price: s.price != null && Number.isFinite(priceNum) ? priceNum : null,
@@ -1688,6 +1890,8 @@
       if (base.distBuyZone1Pct == null) base.distBuyZone1Pct = z.distBz1Pct;
       if (base.stopLoss == null) base.stopLoss = z.stopLoss;
       if (base.rrRatio == null) base.rrRatio = z.rrRatio;
+      if (base.shortStop == null) base.shortStop = z.shortStop;
+      if (base.shortRrRatio == null) base.shortRrRatio = z.shortRrRatio;
       if (base.atr14 == null) base.atr14 = z.atrVal;
       if (base.atrPct == null) base.atrPct = z.atrPct;
       if (base.maxSuggestedLeverage == null) base.maxSuggestedLeverage = z.maxLev;
@@ -1704,6 +1908,30 @@
       } else {
         regEl.style.color = 'var(--hold)';
       }
+    }
+
+    function renderSectorRadar() {
+      const bar = document.getElementById('sectorRadarBar');
+      if (!Array.isArray(sectorRadarList) || !sectorRadarList.length) {
+        bar.classList.remove('visible');
+        return;
+      }
+      bar.classList.add('visible');
+      bar.innerHTML = `<span class="radar-title">Sektor-Radar (Ralley-Kandidaten):</span>` + sectorRadarList.map(r => {
+        const isAct = selectedIndustry === r.name;
+        const rsSign = r.avgRs3m > 0 ? '+' : '';
+        return `<button class="radar-chip ${isAct ? 'active' : ''}" data-ind="${r.name}">${r.name} <span class="radar-meta">(${r.count} · RS ${rsSign}${r.avgRs3m}%)</span></button>`;
+      }).join('');
+
+      bar.querySelectorAll('.radar-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          clearActivePreset();
+          const ind = btn.dataset.ind;
+          selectedIndustry = (selectedIndustry === ind) ? '' : ind;
+          renderSectorRadar();
+          render();
+        });
+      });
     }
 
     function populateSectors() {
@@ -1724,9 +1952,11 @@
         const json = JSON.parse(text);
         const rawList = Array.isArray(json.stocks) ? json.stocks : (Array.isArray(json) ? json : []);
         allStocks = rawList.map(normalizeStock).filter(Boolean);
+        sectorRadarList = Array.isArray(json.sector_radar) ? json.sector_radar : [];
         marketRegimeLabel = json.market_regime || '—';
         if (Number(json.eur_usd) > 0.5) eurUsdRate = Number(json.eur_usd);
         updateRegimeCard();
+        renderSectorRadar();
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
         const regText = json.market_regime ? ` · Markt: ${json.market_regime}` : '';
         statusEl.textContent = 'Stand: ' + (json.updated_at || 'Aktuell') + ` · ${allStocks.length} Werte` + regText + benchText;
@@ -1772,12 +2002,11 @@
         selectedTags.add('Boden-Rebound');
         document.getElementById('techMin').value = 55;
         document.getElementById('volMin').value = 500000;
-      } else if (name === 'hebel_liquid') {
-        selectedRatings.add('kaufen');
-        document.getElementById('volMin').value = 1000000;
-        document.getElementById('riskMax').value = 4;
-        onlyOutperformers = true;
-      } else if (name === 'catalyst_only') {
+      } else if (name === 'short_setups') {
+        onlyShortCandidates = true;
+        sortKey = 'shortRrRatio';
+        sortAsc = false;
+      } else if (name === 'social_hype') {
         onlyCatalyst = true;
       } else if (name === 'core_only') {
         onlyCore = true;
@@ -1785,6 +2014,7 @@
 
       syncPillClasses();
       syncToggleClasses();
+      renderSectorRadar();
       render();
     }
 
@@ -1797,12 +2027,12 @@
 
     function syncToggleClasses() {
       document.getElementById('watchlistToggle').classList.toggle('active', onlyWatchlist);
+      document.getElementById('shortToggle').classList.toggle('active', onlyShortCandidates);
+      document.getElementById('stocktwitsToggle').classList.toggle('active', onlyStocktwits);
       document.getElementById('catalystToggle').classList.toggle('active', onlyCatalyst);
       document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
-      document.getElementById('newsToggle').classList.toggle('active', onlyWithNewsOrUpgrade);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
-      document.getElementById('nonOverboughtToggle').classList.toggle('active', onlyNonOverbought);
     }
 
     function bindPillClicks(selector, targetSet) {
@@ -1857,13 +2087,14 @@
     function renderActiveFilterChips() {
       const chips = [];
       if (onlyCore) chips.push({ label: 'Fokus-Liste', clear: () => { onlyCore = false; } });
-      if (onlyCatalyst) chips.push({ label: 'News-Katalysator', clear: () => { onlyCatalyst = false; } });
+      if (onlyShortCandidates) chips.push({ label: 'Short-Chancen', clear: () => { onlyShortCandidates = false; } });
+      if (onlyStocktwits) chips.push({ label: 'Stocktwits Trending', clear: () => { onlyStocktwits = false; } });
+      if (onlyCatalyst) chips.push({ label: 'Katalysator / Hype', clear: () => { onlyCatalyst = false; } });
       if (onlyWatchlist) chips.push({ label: 'Watchlist ★', clear: () => { onlyWatchlist = false; } });
       if (onlySafeEntry) chips.push({ label: 'Sauberer Einkauf', clear: () => { onlySafeEntry = false; } });
-      if (onlyWithNewsOrUpgrade) chips.push({ label: 'News / Upgrade', clear: () => { onlyWithNewsOrUpgrade = false; } });
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
       if (onlyNearZone1) chips.push({ label: 'Nahe KZ1 (≤ +3%)', clear: () => { onlyNearZone1 = false; } });
-      if (onlyNonOverbought) chips.push({ label: 'RSI ≤ 65', clear: () => { onlyNonOverbought = false; } });
+      if (selectedIndustry) chips.push({ label: `Branche: ${selectedIndustry}`, clear: () => { selectedIndustry = ''; renderSectorRadar(); } });
       if (selectedSector) chips.push({ label: `Sektor: ${selectedSector}`, clear: () => { selectedSector = ''; document.getElementById('sectorSelect').value = ''; } });
       selectedRatings.forEach(v => chips.push({ label: `Signal: ${v}`, clear: () => { selectedRatings.delete(v); } }));
       selectedStrategies.forEach(v => chips.push({ label: `Strategie: ${v}`, clear: () => { selectedStrategies.delete(v); } }));
@@ -1903,18 +2134,19 @@
         const funda = getFundaScore(s);
         const safe = isSafeEntryStock(s, computeFallbackZones(s));
         if (onlyWatchlist && !watchlistSet.has(s.ticker)) return false;
-        if (onlyCatalyst && !s.newsCatalyst) return false;
+        if (onlyShortCandidates && !s.isShortCandidate) return false;
+        if (onlyStocktwits && !s.stocktwitsTrending) return false;
+        if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending)) return false;
         if (onlySafeEntry && !safe) return false;
-        if (onlyWithNewsOrUpgrade && !hasNewsOrUpgrade(s)) return false;
         if (onlyCore && !s.is_core) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
+        if (selectedIndustry && s.industry !== selectedIndustry && s.sector !== selectedIndustry) return false;
         if (selectedRatings.size && !selectedRatings.has(s.rating)) return false;
         if (selectedStrategies.size && !selectedStrategies.has(s.strategy)) return false;
         if (selectedStatuses.size && !selectedStatuses.has(s.status)) return false;
         if (selectedTags.size && !selectedTags.has(s.tag)) return false;
         if (onlyOutperformers && (s.rs3m == null || s.rs3m <= 0)) return false;
         if (onlyNearZone1 && (s.distBuyZone1Pct == null || s.distBuyZone1Pct > 3.0)) return false;
-        if (onlyNonOverbought && (s.rsi == null || s.rsi > 65)) return false;
         if (tech < tMin || tech > tMax) return false;
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
@@ -1923,7 +2155,7 @@
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.strategy} ${s.tag} ${s.setup_label} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''}`.toLowerCase();
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1941,14 +2173,16 @@
       currentFilteredStocks = filtered;
       renderActiveFilterChips();
 
+      const buyCount = filtered.filter(s => s.rating === 'kaufen').length;
+      const shortCount = filtered.filter(s => s.isShortCandidate).length;
       const safeCount = filtered.filter(s => isSafeEntryStock(s, computeFallbackZones(s))).length;
       document.getElementById('kpiTotal').textContent = filtered.length;
-      document.getElementById('kpiBuy').textContent = filtered.filter(s => s.rating === 'kaufen').length;
+      document.getElementById('kpiBuyShort').innerHTML = `<span style="color:var(--buy);">${buyCount}</span> / <span style="color:var(--sell);">${shortCount}</span>`;
       const avgTech = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getTechScore(item), 0) / filtered.length) : 0;
       const avgFunda = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getFundaScore(item), 0) / filtered.length) : 0;
       document.getElementById('kpiTech').textContent = avgTech;
       document.getElementById('kpiFunda').textContent = avgFunda;
-      document.getElementById('kpiSafeSub').textContent = `Saubere Einkäufe: ${safeCount}`;
+      document.getElementById('kpiSafeSub').textContent = `Saubere Longs: ${safeCount}`;
 
       const tbody = document.getElementById('tableBody');
       tbody.innerHTML = filtered.map((s, idx) => {
@@ -1960,14 +2194,22 @@
         const dots = [1, 2, 3, 4, 5].map(i => `<span class="dot ${i <= s.chance ? 'filled' : ''}"></span>`).join('');
         const rsCls = s.rs3m != null ? (s.rs3m >= 0 ? 'pos-val' : 'neg-val') : '';
         const rsText = s.rs3m != null ? `${s.rs3m > 0 ? '+' : ''}${s.rs3m}%` : '—';
-        const bz1Cls = s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 3.0 ? 'zone-hit' : '';
-        const bz1Text = s.distBuyZone1Pct != null ? `${s.distBuyZone1Pct > 0 ? '+' : ''}${s.distBuyZone1Pct}%` : '—';
-        const rrText = s.rrRatio > 0 ? `1:${s.rrRatio}` : '—';
-        const rrCls = s.rrRatio >= 1.8 ? 'pos-val' : '';
+
+        const showShortCols = onlyShortCandidates || (s.isShortCandidate && s.rating !== 'kaufen');
+        const distVal = showShortCols ? s.distShortZone1Pct : s.distBuyZone1Pct;
+        const distCls = distVal != null && distVal <= 3.0 ? 'zone-hit' : '';
+        const distText = distVal != null ? `${distVal > 0 ? '+' : ''}${distVal}%` : '—';
+
+        const activeRr = showShortCols ? s.shortRrRatio : s.rrRatio;
+        const rrText = activeRr > 0 ? `1:${activeRr}` : '—';
+        const rrCls = activeRr >= 1.8 ? 'pos-val' : '';
+
         const earnText = s.daysToEarnings != null
           ? (s.daysToEarnings <= 7 ? `<span class="earn-badge">${s.daysToEarnings}T</span>` : `${s.daysToEarnings}T`)
           : '—';
         const coreChip = s.is_core ? '<span class="core-badge">Fokus</span>' : '';
+        const shortChip = s.isShortCandidate ? `<span class="short-badge">${s.shortSetup || 'Short'}</span>` : '';
+        const stChip = s.stocktwitsTrending ? `<span class="st-badge">ST${s.stocktwitsRank ? ' #' + s.stocktwitsRank : ''}</span>` : '';
         const catChip = s.newsCatalyst ? `<span class="catalyst-badge">${s.catalystTopic || 'Catalyst'}</span>` : '';
         const newChip = s.newInFocus ? '<span class="new-badge">Neu</span>' : '';
         const newsBadge = hasNewsOrUpgrade(s) ? '<span class="news-chip">News</span>' : '';
@@ -1978,11 +2220,11 @@
           <tr data-idx="${idx}">
             <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button></td>
             <td>
-              <div class="stock-name">${s.name}${coreChip}${catChip}${newChip}${newsBadge}</div>
+              <div class="stock-name">${s.name}${coreChip}${shortChip}${stChip}${catChip}${newChip}${newsBadge}</div>
               <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}${deltaMark}${noteMark}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
-            <td><span class="${bz1Cls}">${bz1Text}</span></td>
+            <td><span class="${distCls}">${distText}</span></td>
             <td><span class="${rrCls}">${rrText}</span></td>
             <td>${earnText}</td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
@@ -2083,7 +2325,8 @@
 
     function exportFilteredCsv() {
       const headers = [
-        'Watchlist', 'Ticker', 'Name', 'Katalysator_Thema', 'Sektor', 'Kurs', 'Waehrung',
+        'Watchlist', 'Ticker', 'Name', 'Short_Setup', 'Short_Zone_1', 'Short_Ziel', 'Short_Stopp', 'Short_CRV',
+        'Stocktwits_Rank', 'Katalysator_Thema', 'Sektor', 'Branche', 'Kurs', 'Waehrung',
         'Abstand_KZ1_Pct', 'Kaufzone_1', 'Kaufzone_2', 'Zielzone',
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
@@ -2094,8 +2337,15 @@
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
         s.ticker,
         s.name,
+        s.shortSetup || '',
+        s.shortZone1 || '',
+        s.shortTarget || '',
+        s.shortStop ?? '',
+        s.shortRrRatio || '',
+        s.stocktwitsRank ?? '',
         s.catalystTopic || '',
         s.sector,
+        s.industry,
         s.price ?? '',
         s.currency,
         s.distBuyZone1Pct ?? '',
@@ -2121,14 +2371,15 @@
         notesMap[s.ticker] || ''
       ].map(csvCell).join(';'));
 
-      const csvContent = '\uFEFF' + [headers.map(csvCell).join(';'), ...rows].join('\n');
+      const csvContent = '﻿' + [headers.map(csvCell).join(';'), ...rows].join('
+');
       triggerDownload('alphapulse-scanner.csv', csvContent, 'text/csv;charset=utf-8;');
     }
 
-    function renderChecklist(s, zones) {
-      const items = evaluateChecklist(s, zones);
+    function renderChecklist(s, zones, dir = 'long') {
+      const items = evaluateChecklist(s, zones, dir);
       const passed = items.filter(i => i.ok).length;
-      document.getElementById('mChecklistTitle').textContent = `Pre-Trade-Checkliste (${passed}/${items.length} erfüllt)`;
+      document.getElementById('mChecklistTitle').textContent = `Pre-Trade-Checkliste ${dir === 'short' ? '(Short)' : '(Long)'} (${passed}/${items.length} erfüllt)`;
       document.getElementById('mChecklistGrid').innerHTML = items.map(it =>
         `<span class="chk-pill ${it.ok ? 'chk-ok' : 'chk-warn'}">${it.ok ? '✓' : '!'} ${it.label}</span>`
       ).join('');
@@ -2141,7 +2392,7 @@
       const listEl = document.getElementById('mNewsList');
       const items = Array.isArray(s.news) ? s.news : [];
       if (!items.length) {
-        listEl.innerHTML = '<div class="news-item"><span style="color:var(--text-muted);">Keine aktuellen Schlagzeilen hinterlegt (wird primär für Fokus-, Katalysator- und Kaufen-Werte geladen).</span></div>';
+        listEl.innerHTML = '<div class="news-item"><span style="color:var(--text-muted);">Keine aktuellen Schlagzeilen hinterlegt (wird primär für Fokus-, Social-, Short- und Kaufen-Werte geladen).</span></div>';
         return;
       }
 
@@ -2155,7 +2406,7 @@
       }).join('');
     }
 
-    function renderTranchePlan(s, zones) {
+    function renderTranchePlan(s, zones, dir = 'long') {
       const inp = document.getElementById('budgetInput');
       const riskInp = document.getElementById('riskEurInput');
       inp.value = budgetAmount;
@@ -2164,7 +2415,49 @@
       const fxFactor = currencyToEurFactor(s.currency);
       const perTrancheEur = budgetAmount / 3;
       const perTrancheNative = fxFactor > 0 ? (perTrancheEur / fxFactor) : perTrancheEur;
+      const fxInfo = String(s.currency || '').toUpperCase() === 'USD' ? ` · EUR/USD ${eurUsdRate}` : '';
 
+      if (dir === 'short') {
+        document.getElementById('mPlannerTitle').textContent = 'Short-Tranchen- & Risiko-Planer';
+        const p1 = zones.s1Mid;
+        const p2 = (zones.s1Mid && zones.shortStop) ? +((zones.s1Mid + zones.shortStop) / 2).toFixed(2) : p1;
+        const p3 = zones.s1High || p1;
+
+        const t1Shares = p1 > 0 ? (perTrancheNative / p1).toFixed(2) : '0';
+        const t2Shares = p2 > 0 ? (perTrancheNative / p2).toFixed(2) : '0';
+        const t3Shares = p3 > 0 ? (perTrancheNative / p3).toFixed(2) : '0';
+
+        document.getElementById('mTranches').innerHTML = `
+          <div class="tranche-card">
+            <span>Short-Tranche 1 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
+            <strong>Kurs ~${p1 ?? '—'} ${s.currency}</strong>
+            <small>Widerstand Mitte · ~${t1Shares} Stk.</small>
+          </div>
+          <div class="tranche-card">
+            <span>Short-Tranche 2 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
+            <strong>Kurs ~${p3 ?? '—'} ${s.currency}</strong>
+            <small>Widerstand Oberkante · ~${t3Shares} Stk.</small>
+          </div>
+          <div class="tranche-card">
+            <span>Short-Tranche 3 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
+            <strong>Kurs ~${p2 ?? '—'} ${s.currency}</strong>
+            <small>Puffer vor Stopp · ~${t2Shares} Stk.</small>
+          </div>
+        `;
+
+        const avgShort = (p1 && p2 && p3) ? ((p1 + p2 + p3) / 3) : p1;
+        const riskPsNative = (avgShort && zones.shortStop && zones.shortStop > avgShort) ? (zones.shortStop - avgShort) : null;
+        const riskPsEur = riskPsNative ? (riskPsNative * fxFactor) : null;
+        const stopDistPct = riskPsNative ? ((riskPsNative / avgShort) * 100).toFixed(1) : null;
+        const riskShares = riskPsEur > 0 ? (maxRiskEur / riskPsEur).toFixed(2) : '—';
+        const riskCapEur = (riskPsEur > 0 && avgShort) ? (Number(riskShares) * avgShort * fxFactor).toFixed(0) : null;
+
+        document.getElementById('mPlannerSummary').textContent =
+          `Ø Short-Kurs: ${avgShort ? avgShort.toFixed(2) + ' ' + s.currency : '—'} · Stopp: ${zones.shortStop ?? '—'} ${s.currency}${stopDistPct ? ` (+${stopDistPct}%)` : ''} · Risiko-Limit (${maxRiskEur} €): max. ~${riskShares} Stk.${riskCapEur ? ` (~${riskCapEur} € Gegenwert)` : ''} · Hebel: max. ${zones.maxLev}x${fxInfo}`;
+        return;
+      }
+
+      document.getElementById('mPlannerTitle').textContent = 'Long-Tranchen- & Risiko-Planer';
       const p1 = zones.b1Mid;
       const p2 = (zones.b1Mid && zones.b2Mid) ? +((zones.b1Mid + zones.b2Mid) / 2).toFixed(2) : p1;
       const p3 = zones.b2Mid;
@@ -2197,54 +2490,96 @@
       const stopDistPct = (avgEntry && zones.stopLoss && avgEntry > zones.stopLoss) ? (((avgEntry - zones.stopLoss) / avgEntry) * 100).toFixed(1) : null;
       const riskShares = riskPerShareEur > 0 ? (maxRiskEur / riskPerShareEur).toFixed(2) : '—';
       const riskCapCapitalEur = (riskPerShareEur > 0 && avgEntry) ? (Number(riskShares) * avgEntry * fxFactor).toFixed(0) : null;
-      const fxInfo = String(s.currency || '').toUpperCase() === 'USD' ? ` · EUR/USD ${eurUsdRate}` : '';
 
       document.getElementById('mPlannerSummary').textContent =
         `Ø Mischkurs: ${avgEntry ? avgEntry.toFixed(2) + ' ' + s.currency : '—'} · Stopp: ${zones.stopLoss ?? '—'} ${s.currency}${stopDistPct ? ` (-${stopDistPct}%)` : ''} · Risiko-Limit (${maxRiskEur} €): max. ~${riskShares} Stk.${riskCapCapitalEur ? ` (~${riskCapCapitalEur} € Einsatz)` : ''} · Hebel: max. ${zones.maxLev}x${fxInfo}`;
     }
 
-    function openModal(s) {
+    function renderModalContent() {
+      const s = currentModalStock;
       if (!s) return;
-      currentModalStock = s;
       const tech = getTechScore(s);
       const funda = getFundaScore(s);
       const zones = computeFallbackZones(s);
-      const verdict = getScoreVerdict(tech, funda, s.status, s.setup_label, s.daysToEarnings, s.cashBurn, s.catalystTopic);
+
+      document.getElementById('modeLongBtn').className = 'mode-btn' + (modalDirection === 'long' ? ' active-long' : '');
+      document.getElementById('modeShortBtn').className = 'mode-btn' + (modalDirection === 'short' ? ' active-short' : '');
+
+      const verdict = getScoreVerdict(s, tech, funda, zones, modalDirection);
       const verdictEl = document.getElementById('mVerdict');
       verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
       verdictEl.textContent = verdict.text;
 
-      const upsideStr = s.upsidePct != null ? ` (${s.upsidePct > 0 ? '+' : ''}${s.upsidePct}% Potenzial)` : '';
-      const targetStr = s.targetMean != null ? `Analystenziel Ø ${s.targetMean} ${s.currency}${upsideStr}` : 'Orientiert an 52W-Hoch';
+      if (modalDirection === 'short') {
+        document.getElementById('mZones').innerHTML = `
+          <div class="zone-card stop1">
+            <span>Short-Zone 1 · Einstieg</span>
+            <strong>${zones.s1Text} ${s.currency}</strong>
+            <small>Widerstand SMA 20 / SMA 50</small>
+          </div>
+          <div class="zone-card sell1">
+            <span>Cover-Zielzone · Support</span>
+            <strong>${zones.shortTargetText} ${s.currency}</strong>
+            <small>Bereich 60T / 52W Tief</small>
+          </div>
+          <div class="zone-card buy2">
+            <span>Short-Stopp · Invalidierung</span>
+            <strong>${zones.shortStop ?? '—'} ${s.currency}</strong>
+            <small>1,5× ATR über Widerstand</small>
+          </div>
+          <div class="zone-card buy1">
+            <span>Short-CRV · Hebel</span>
+            <strong>${zones.shortRrRatio > 0 ? '1:' + zones.shortRrRatio : '—'}</strong>
+            <small>Max. ${zones.maxLev}x · Up/Dn-Vol ${s.upDownVolRatio}x</small>
+          </div>
+        `;
+        document.getElementById('mChartLegend').innerHTML = `
+          <span><i class="legend-dot" style="background:#10b981;"></i>Kurs (60T)</span>
+          <span><i class="legend-dot" style="background:#38bdf8;"></i>SMA 50</span>
+          <span><i class="legend-dot" style="background:#f59e0b;"></i>SMA 200</span>
+          <span><i class="legend-dot" style="background:#ef4444;"></i>Short-Zone &amp; Stopp</span>
+          <span><i class="legend-dot" style="background:#a78bfa;"></i>RSI (14) unten</span>
+        `;
+      } else {
+        const upsideStr = s.upsidePct != null ? ` (${s.upsidePct > 0 ? '+' : ''}${s.upsidePct}% Potenzial)` : '';
+        const targetStr = s.targetMean != null ? `Analystenziel Ø ${s.targetMean} ${s.currency}${upsideStr}` : 'Orientiert an 52W-Hoch';
 
-      document.getElementById('mZones').innerHTML = `
-        <div class="zone-card buy1">
-          <span>Kaufzone 1 · Pullback</span>
-          <strong>${zones.b1Text} ${s.currency}</strong>
-          <small>Bereich SMA 20 / SMA 50</small>
-        </div>
-        <div class="zone-card buy2">
-          <span>Kaufzone 2 · Support</span>
-          <strong>${zones.b2Text} ${s.currency}</strong>
-          <small>Tiefe Unterstützung / SMA 200</small>
-        </div>
-        <div class="zone-card sell1">
-          <span>Ziel- / Gewinnzone</span>
-          <strong>${zones.sellText} ${s.currency}</strong>
-          <small>${targetStr}</small>
-        </div>
-        <div class="zone-card stop1">
-          <span>ATR-Stopp · CRV</span>
-          <strong>${zones.stopLoss ?? '—'} ${s.currency}</strong>
-          <small>CRV ${zones.rrRatio > 0 ? '1:' + zones.rrRatio : '—'} · Max. ${zones.maxLev}x</small>
-        </div>
-      `;
+        document.getElementById('mZones').innerHTML = `
+          <div class="zone-card buy1">
+            <span>Kaufzone 1 · Pullback</span>
+            <strong>${zones.b1Text} ${s.currency}</strong>
+            <small>Bereich SMA 20 / SMA 50</small>
+          </div>
+          <div class="zone-card buy2">
+            <span>Kaufzone 2 · Support</span>
+            <strong>${zones.b2Text} ${s.currency}</strong>
+            <small>Tiefe Unterstützung / SMA 200</small>
+          </div>
+          <div class="zone-card sell1">
+            <span>Ziel- / Gewinnzone</span>
+            <strong>${zones.sellText} ${s.currency}</strong>
+            <small>${targetStr}</small>
+          </div>
+          <div class="zone-card stop1">
+            <span>ATR-Stopp · CRV</span>
+            <strong>${zones.stopLoss ?? '—'} ${s.currency}</strong>
+            <small>CRV ${zones.rrRatio > 0 ? '1:' + zones.rrRatio : '—'} · Max. ${zones.maxLev}x</small>
+          </div>
+        `;
+        document.getElementById('mChartLegend').innerHTML = `
+          <span><i class="legend-dot" style="background:#10b981;"></i>Kurs (60T)</span>
+          <span><i class="legend-dot" style="background:#38bdf8;"></i>SMA 50</span>
+          <span><i class="legend-dot" style="background:#f59e0b;"></i>SMA 200</span>
+          <span><i class="legend-dot" style="background:#ef4444;"></i>Long-Stopp</span>
+          <span><i class="legend-dot" style="background:#a78bfa;"></i>RSI (14) unten</span>
+        `;
+      }
 
       const earnInfo = s.daysToEarnings != null
         ? ` · Earnings: ${s.earningsDate || ''} (${s.daysToEarnings}T)`
         : '';
       document.getElementById('mTitle').textContent = `${s.name} (${s.ticker})`;
-      document.getElementById('mSub').textContent = `${s.strategy} · ${s.sector} · ${s.country} · Analysten-Votum: ${s.analystRec}${earnInfo}`;
+      document.getElementById('mSub').textContent = `${s.strategy} · ${s.industry} · ${s.country} · Analysten-Votum: ${s.analystRec}${earnInfo}`;
 
       document.getElementById('mMetrics').innerHTML = `
         <div class="metric-item"><span>Aktueller Kurs</span><strong>${s.price ?? '—'} ${s.currency}</strong></div>
@@ -2258,15 +2593,22 @@
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
       `;
 
-      renderChecklist(s, zones);
+      renderChecklist(s, zones, modalDirection);
       renderNewsSection(s);
-      renderTranchePlan(s, zones);
-      document.getElementById('tickerNoteInput').value = notesMap[s.ticker] || '';
-      document.getElementById('modalBackdrop').classList.add('open');
-      drawEnhancedChart(s, zones);
+      renderTranchePlan(s, zones, modalDirection);
+      drawEnhancedChart(s, zones, modalDirection);
     }
 
-    function drawEnhancedChart(s, zones) {
+    function openModal(s) {
+      if (!s) return;
+      currentModalStock = s;
+      modalDirection = (onlyShortCandidates || (s.isShortCandidate && s.rating !== 'kaufen')) ? 'short' : 'long';
+      document.getElementById('tickerNoteInput').value = notesMap[s.ticker] || '';
+      document.getElementById('modalBackdrop').classList.add('open');
+      renderModalContent();
+    }
+
+    function drawEnhancedChart(s, zones, dir = 'long') {
       const canvas = document.getElementById('priceChart');
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -2277,7 +2619,7 @@
       const sma50Pts = s.sma50Series || [];
       const rsiPts = s.rsiSeries || [];
       const sma200Val = Number(s.sma200);
-      const stopVal = Number(zones?.stopLoss);
+      const stopVal = dir === 'short' ? Number(zones?.shortStop) : Number(zones?.stopLoss);
 
       const padL = 14;
       const padR = 14;
@@ -2290,15 +2632,27 @@
       const allVals = [...pts, ...sma50Pts.filter(v => v != null)];
       if (Number.isFinite(sma200Val)) allVals.push(sma200Val);
       if (Number.isFinite(stopVal)) allVals.push(stopVal);
-      if (Number.isFinite(zones?.b1Low)) allVals.push(zones.b1Low);
-      if (Number.isFinite(zones?.b1High)) allVals.push(zones.b1High);
+      if (dir === 'short') {
+        if (Number.isFinite(zones?.s1Low)) allVals.push(zones.s1Low);
+        if (Number.isFinite(zones?.s1High)) allVals.push(zones.s1High);
+      } else {
+        if (Number.isFinite(zones?.b1Low)) allVals.push(zones.b1Low);
+        if (Number.isFinite(zones?.b1High)) allVals.push(zones.b1High);
+      }
 
       const min = Math.min(...allVals);
       const max = Math.max(...allVals);
       const span = Math.max(0.001, max - min);
       const yForPrice = v => topY + priceH - ((v - min) / span) * priceH;
 
-      if (Number.isFinite(zones?.b1Low) && Number.isFinite(zones?.b1High)) {
+      if (dir === 'short') {
+        if (Number.isFinite(zones?.s1Low) && Number.isFinite(zones?.s1High)) {
+          const y1 = yForPrice(zones.s1High);
+          const y2 = yForPrice(zones.s1Low);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+          ctx.fillRect(padL, Math.min(y1, y2), w, Math.max(4, Math.abs(y2 - y1)));
+        }
+      } else if (Number.isFinite(zones?.b1Low) && Number.isFinite(zones?.b1High)) {
         const y1 = yForPrice(zones.b1High);
         const y2 = yForPrice(zones.b1Low);
         ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
@@ -2392,6 +2746,16 @@
       }
     }
 
+    document.getElementById('modeLongBtn').addEventListener('click', () => {
+      modalDirection = 'long';
+      renderModalContent();
+    });
+
+    document.getElementById('modeShortBtn').addEventListener('click', () => {
+      modalDirection = 'short';
+      renderModalContent();
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         document.getElementById('modalBackdrop').classList.remove('open');
@@ -2405,7 +2769,7 @@
         budgetAmount = val;
         try { localStorage.setItem(STORAGE_BUDGET, String(budgetAmount)); } catch {}
         if (currentModalStock) {
-          renderTranchePlan(currentModalStock, computeFallbackZones(currentModalStock));
+          renderTranchePlan(currentModalStock, computeFallbackZones(currentModalStock), modalDirection);
         }
       }
     });
@@ -2416,7 +2780,7 @@
         maxRiskEur = val;
         try { localStorage.setItem(STORAGE_RISK_EUR, String(maxRiskEur)); } catch {}
         if (currentModalStock) {
-          renderTranchePlan(currentModalStock, computeFallbackZones(currentModalStock));
+          renderTranchePlan(currentModalStock, computeFallbackZones(currentModalStock), modalDirection);
         }
       }
     });
@@ -2444,15 +2808,18 @@
       selectedStatuses.clear();
       selectedTags.clear();
       selectedSector = '';
+      selectedIndustry = '';
       onlyWatchlist = false;
+      onlyShortCandidates = false;
+      onlyStocktwits = false;
       onlyCatalyst = false;
       onlySafeEntry = false;
-      onlyWithNewsOrUpgrade = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;
-      onlyNonOverbought = false;
       onlyCore = false;
       activePreset = null;
+      sortKey = 'tech_score';
+      sortAsc = false;
       document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('searchInput').value = '';
       document.getElementById('sectorSelect').value = '';
@@ -2465,6 +2832,7 @@
       document.getElementById('volMin').value = 0;
       syncPillClasses();
       syncToggleClasses();
+      renderSectorRadar();
     }
 
     document.querySelectorAll('.preset-btn').forEach(btn => {
@@ -2503,6 +2871,22 @@
       render();
     });
 
+    const shortBtn = document.getElementById('shortToggle');
+    shortBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyShortCandidates = !onlyShortCandidates;
+      shortBtn.classList.toggle('active', onlyShortCandidates);
+      render();
+    });
+
+    const stBtn = document.getElementById('stocktwitsToggle');
+    stBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyStocktwits = !onlyStocktwits;
+      stBtn.classList.toggle('active', onlyStocktwits);
+      render();
+    });
+
     const catBtn = document.getElementById('catalystToggle');
     catBtn.addEventListener('click', () => {
       clearActivePreset();
@@ -2519,13 +2903,6 @@
       render();
     });
 
-    const newsBtn = document.getElementById('newsToggle');
-    newsBtn.addEventListener('click', () => {
-      onlyWithNewsOrUpgrade = !onlyWithNewsOrUpgrade;
-      newsBtn.classList.toggle('active', onlyWithNewsOrUpgrade);
-      render();
-    });
-
     const outBtn = document.getElementById('outperformToggle');
     outBtn.addEventListener('click', () => {
       clearActivePreset();
@@ -2539,14 +2916,6 @@
       clearActivePreset();
       onlyNearZone1 = !onlyNearZone1;
       nearBtn.classList.toggle('active', onlyNearZone1);
-      render();
-    });
-
-    const rsiBtn = document.getElementById('nonOverboughtToggle');
-    rsiBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlyNonOverbought = !onlyNonOverbought;
-      rsiBtn.classList.toggle('active', onlyNonOverbought);
       render();
     });
 

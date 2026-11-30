@@ -3,6 +3,7 @@ import math
 import os
 import random
 import time
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from io import StringIO
@@ -16,18 +17,27 @@ MAX_TICKERS = 1000
 BATCH_SIZE = 125
 INFO_WORKERS = 6
 ENRICH_WORKERS = 5
-MAX_ENRICH_STOCKS = 95
+MAX_ENRICH_STOCKS = 110
 FUNDAMENTAL_REFRESH_HOURS = 24
-MAX_NEWS_DISCOVERED = 75
+MAX_DISCOVERED_TICKERS = 95
 
-NEWS_DISCOVERY_QUERIES = [
-    ("Quanten", "quantum computing stock rally contract"),
-    ("AI / Datacenter", "AI data center hyperscaler deal stock"),
-    ("Halbleiter", "semiconductor chip guidance surge stock"),
-    ("Analysten-Upgrade", "stock upgrade price target raised"),
-    ("Biotech / FDA", "biotech FDA approval phase trial stock"),
-    ("Energie / Uran", "nuclear uranium power data center stock"),
-    ("Defense / Space", "defense drone space contract stock"),
+GENERIC_CATALYST_QUERIES = [
+    "stock rally contract deal",
+    "earnings beat raises guidance stock",
+    "analyst upgrade price target raised",
+    "breakout surge volume stock",
+    "FDA approval clinical trial breakthrough",
+]
+
+NARRATIVE_KEYWORDS = [
+    ("Quanten", ("quantum", "qubit", "ionq", "rigetti", "d-wave")),
+    ("AI / Cloud", ("artificial intelligence", "ai ", "data center", "datacenter", "hyperscaler", "llm", "inference")),
+    ("Halbleiter / Chips", ("semiconductor", "chip", "wafer", "foundry", "gpu", "memory", "dram", "hbm", "nand")),
+    ("Energie / Nuklear", ("nuclear", "uranium", "smr", "reactor", "grid", "solar", "battery", "energy")),
+    ("Biotech / FDA", ("fda", "phase 1", "phase 2", "phase 3", "clinical", "trial", "biotech", "oncology", "drug")),
+    ("Defense / Space", ("defense", "military", "drone", "missile", "satellite", "space", "aerospace", "pentagon")),
+    ("Squeeze / Momentum", ("short squeeze", "short interest", "retail traders", "meme", "surge", "soars")),
+    ("Upgrade / Deal", ("upgrade", "price target", "contract", "partnership", "acquisition", "guidance")),
 ]
 
 SEED_UNIVERSE = [
@@ -132,38 +142,98 @@ def _extract_ticker_from_quote(entry: dict) -> str:
     return normalize_ticker(raw_sym)
 
 
-def discover_news_tickers(existing_tickers: list[str], max_new: int = MAX_NEWS_DISCOVERED) -> dict[str, str]:
-    existing_set = set(existing_tickers)
-    catalyst_topics: dict[str, str] = {}
-    new_count = 0
-
-    search_cls = getattr(yf, "Search", None)
-    if search_cls is None:
-        return catalyst_topics
-
-    for topic, query in NEWS_DISCOVERY_QUERIES:
-        try:
-            res = search_cls(query, max_results=12, news_count=8)
-            quotes = getattr(res, "quotes", None) or []
-            for q in quotes:
-                sym = _extract_ticker_from_quote(q)
-                if not sym:
+def fetch_stocktwits_trending() -> dict[str, dict]:
+    trending: dict[str, dict] = {}
+    url = "https://api.stocktwits.com/api/2/trending/symbols.json"
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=15)
+        if resp.status_code == 200:
+            data = resp.json()
+            symbols = data.get("symbols") if isinstance(data, dict) else []
+            for rank, item in enumerate(symbols or [], 1):
+                if not isinstance(item, dict):
                     continue
-                if sym not in catalyst_topics:
-                    if sym not in existing_set:
-                        if new_count >= max_new:
-                            continue
-                        new_count += 1
-                    catalyst_topics[sym] = topic
+                raw_sym = str(item.get("symbol") or "").strip().upper()
+                if not raw_sym or "." in raw_sym or "-" in raw_sym:
+                    continue
+                sym = normalize_ticker(raw_sym)
+                if sym:
+                    trending[sym] = {
+                        "rank": rank,
+                        "watchlistCount": int(item.get("watchlist_count") or 0),
+                    }
+    except Exception as e:
+        print(f"Stocktwits-Trending-Abruf übersprungen: {e}")
+
+    print(f"Stocktwits Trending geladen: {len(trending)} Symbole")
+    return trending
+
+
+def fetch_yahoo_movers() -> set[str]:
+    movers: set[str] = set()
+    screen_fn = getattr(yf, "screen", None)
+    if screen_fn is None:
+        return movers
+
+    for scr_name in ("day_gainers", "most_actives"):
+        try:
+            res = screen_fn(scr_name, count=25)
+            quotes = res.get("quotes") if isinstance(res, dict) else []
+            for q in quotes or []:
+                sym = _extract_ticker_from_quote(q)
+                if sym:
+                    movers.add(sym)
         except Exception as e:
-            print(f"News-Ticker-Suche für '{topic}' übersprungen: {e}")
-        time.sleep(0.35)
+            print(f"Yahoo-Screener '{scr_name}' übersprungen: {e}")
+        time.sleep(0.3)
 
-    print(f"News-Discovery: {len(catalyst_topics)} Katalysator-Werte ({new_count} neu außerhalb Basis-Pool)")
-    return catalyst_topics
+    print(f"Yahoo Market Movers geladen: {len(movers)} Symbole")
+    return movers
 
 
-def build_ticker_universe() -> tuple[list[str], dict[str, str]]:
+def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DISCOVERED_TICKERS) -> tuple[dict[str, dict], set[str]]:
+    existing_set = set(existing_tickers)
+    st_trending = fetch_stocktwits_trending()
+    yh_movers = fetch_yahoo_movers()
+
+    news_hits: set[str] = set()
+    search_cls = getattr(yf, "Search", None)
+    if search_cls is not None:
+        for query in GENERIC_CATALYST_QUERIES:
+            try:
+                res = search_cls(query, max_results=12, news_count=8)
+                quotes = getattr(res, "quotes", None) or []
+                for q in quotes:
+                    sym = _extract_ticker_from_quote(q)
+                    if sym:
+                        news_hits.add(sym)
+            except Exception as e:
+                print(f"News-Suche '{query}' übersprungen: {e}")
+            time.sleep(0.35)
+
+    combined_priority = list(st_trending.keys()) + list(yh_movers) + list(news_hits)
+    new_symbols: set[str] = set()
+    for sym in combined_priority:
+        if sym not in existing_set and sym not in new_symbols:
+            if len(new_symbols) >= max_new:
+                break
+            new_symbols.add(sym)
+
+    signal_meta: dict[str, dict] = {}
+    all_signal_syms = set(st_trending.keys()) | yh_movers | news_hits
+    for sym in all_signal_syms:
+        signal_meta[sym] = {
+            "stocktwits": sym in st_trending,
+            "stRank": st_trending[sym]["rank"] if sym in st_trending else None,
+            "yahooMover": sym in yh_movers,
+            "newsHit": sym in news_hits,
+        }
+
+    print(f"Dynamische Signal-Erkennung: {len(signal_meta)} aktive Momentum-/Hype-Werte ({len(new_symbols)} neu)")
+    return signal_meta, new_symbols
+
+
+def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
     nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/Nasdaq-100")
     russell1000 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/Russell_1000_Index")
@@ -180,19 +250,19 @@ def build_ticker_universe() -> tuple[list[str], dict[str, str]]:
             seen.add(sym)
             base_combined.append(sym)
 
-    base_limit = max(100, MAX_TICKERS - MAX_NEWS_DISCOVERED)
+    base_limit = max(100, MAX_TICKERS - MAX_DISCOVERED_TICKERS)
     base_pool = base_combined[:base_limit]
-    catalyst_topics = discover_news_tickers(base_pool, max_new=MAX_NEWS_DISCOVERED)
+    signal_meta, new_symbols = discover_dynamic_signals(base_pool, max_new=MAX_DISCOVERED_TICKERS)
 
     final_pool = list(base_pool)
     final_seen = set(final_pool)
-    for sym in catalyst_topics:
+    for sym in new_symbols:
         if sym not in final_seen and len(final_pool) < MAX_TICKERS:
             final_seen.add(sym)
             final_pool.append(sym)
 
     print(f"Gesamtpool aktiv: {len(final_pool)} eindeutige Ticker")
-    return final_pool, catalyst_topics
+    return final_pool, signal_meta
 
 
 def compute_rsi_series(series: pd.Series, period: int = 14) -> pd.Series:
@@ -435,6 +505,8 @@ def _cached_stock_to_info_like(old: dict) -> dict:
         info["currency"] = old["currency"]
     if old.get("sector"):
         info["sector"] = old["sector"]
+    if old.get("industry"):
+        info["industry"] = old["industry"]
     if old.get("country"):
         info["country"] = old["country"]
     if old.get("isin") and old.get("isin") != "—":
@@ -459,6 +531,19 @@ def _cached_stock_to_info_like(old: dict) -> dict:
     info["_daysToEarnings"] = old.get("daysToEarnings")
     info["_cachedCashBurn"] = bool(old.get("cashBurn"))
     return info
+
+
+def infer_narrative_from_news(news_items: list[dict], latest_upgrade: str | None) -> str | None:
+    corpus_parts = [n.get("title", "") for n in (news_items or [])]
+    if latest_upgrade:
+        corpus_parts.append(latest_upgrade)
+    blob = " ".join(corpus_parts).lower()
+    if not blob.strip():
+        return None
+    for label, keywords in NARRATIVE_KEYWORDS:
+        if any(kw in blob for kw in keywords):
+            return label
+    return None
 
 
 def _extract_recent_news_and_upgrade(sym: str) -> tuple[str, list[dict], str | None]:
@@ -560,7 +645,7 @@ def score_stock(
     info: dict,
     sp500_3m_ret: float,
     market_regime: str,
-    catalyst_topic: str | None = None,
+    sig_meta: dict | None = None,
 ) -> dict | None:
     close = hist["Close"].dropna()
     high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
@@ -574,6 +659,7 @@ def score_stock(
     prev_price = float(close.iloc[-2]) if len(close) >= 2 else price
     high_52w = float(close.max())
     low_60d = float(close.tail(60).min())
+    low_52w = float(close.min())
     dist_52w = ((price - high_52w) / high_52w) * 100.0 if high_52w > 0 else 0.0
 
     price_3m_ago = float(close.iloc[-63]) if len(close) >= 63 else float(close.iloc[0])
@@ -595,6 +681,7 @@ def score_stock(
     last_l = float(low.iloc[-1])
     candle_rng = last_h - last_l
     strong_close = (price >= prev_price) or (candle_rng > 0 and ((price - last_l) / candle_rng) >= 0.6)
+    weak_close = (price <= prev_price) and (candle_rng == 0 or ((price - last_l) / candle_rng) <= 0.45)
 
     tail20_c = close.tail(20)
     tail20_v = volume.tail(20)
@@ -611,7 +698,8 @@ def score_stock(
 
     avg_vol_20 = float(volume.tail(20).mean()) if len(volume) >= 20 else 0.0
     last_vol = float(volume.iloc[-1]) if len(volume) >= 1 else 0.0
-    vol_spike = (last_vol > avg_vol_20 * 1.35) if avg_vol_20 > 0 else False
+    vol_ratio = round(last_vol / avg_vol_20, 2) if avg_vol_20 > 0 else 1.0
+    vol_spike = vol_ratio > 1.35
 
     tech_score = 0
     if price > sma50:
@@ -783,6 +871,7 @@ def score_stock(
     else:
         setup_label = "Beobachten"
 
+    # Long-Zonen
     ref_buy1 = min(price, sma20, sma50) if price > sma50 else min(sma20, sma50)
     buy_zone_1_low = round(ref_buy1 * 0.97, 2)
     buy_zone_1_high = round(ref_buy1 * 1.01, 2)
@@ -807,6 +896,60 @@ def score_stock(
     risk_per_share = max(0.01, buy_zone_1_mid - stop_loss)
     reward_per_share = max(0.0, sell_zone_mid - buy_zone_1_mid)
     rr_ratio = round(reward_per_share / risk_per_share, 2) if reward_per_share > 0 else 0.0
+
+    # Short-Zonen & Short-Setup-Prüfung
+    sig_meta = sig_meta or {}
+    is_st_trending = bool(sig_meta.get("stocktwits") and avg_vol_20 >= 250_000)
+    st_rank = sig_meta.get("stRank") if is_st_trending else None
+
+    ref_short1 = max(price, sma20, sma50) if price < sma50 else max(sma20, sma50)
+    short_zone_1_low = round(ref_short1 * 0.99, 2)
+    short_zone_1_high = round(ref_short1 * 1.03, 2)
+    short_zone_1_mid = round((short_zone_1_low + short_zone_1_high) / 2.0, 2)
+    dist_sz1_pct = round(((short_zone_1_low - price) / price) * 100.0, 1) if price > 0 else 0.0
+
+    short_stop = round(short_zone_1_high + (1.5 * atr14), 2)
+    short_target_ref = min(low_60d, low_52w * 1.04) if low_52w > 0 else low_60d
+    if short_target_ref >= short_zone_1_low:
+        short_target_ref = round(short_zone_1_low * 0.88, 2)
+    short_target_low = round(short_target_ref * 0.97, 2)
+    short_target_high = round(short_target_ref * 1.02, 2)
+    short_target_mid = round((short_target_low + short_target_high) / 2.0, 2)
+
+    short_risk_ps = max(0.01, short_stop - short_zone_1_mid)
+    short_reward_ps = max(0.0, short_zone_1_mid - short_target_mid)
+    short_rr_ratio = round(short_reward_ps / short_risk_ps, 2) if short_reward_ps > 0 else 0.0
+
+    squeeze_block = (is_st_trending and st_rank is not None and st_rank <= 10)
+    earnings_block = (days_to_earnings is not None and days_to_earnings <= 5)
+
+    is_rebound_short = (
+        price < sma50
+        and price < sma200
+        and (not sma50_rising)
+        and rs_3m < -6.0
+        and 42 <= rsi <= 64
+        and dist_sz1_pct <= 4.0
+        and short_rr_ratio >= 1.5
+        and avg_vol_20 >= 500_000
+        and not squeeze_block
+        and not earnings_block
+    )
+    is_breakdown_short = (
+        price < sma50
+        and price < sma200
+        and (not sma50_rising)
+        and rs_3m < -8.0
+        and weak_close
+        and up_down_vol_ratio <= 0.95
+        and 32 <= rsi < 52
+        and short_rr_ratio >= 1.5
+        and avg_vol_20 >= 500_000
+        and not squeeze_block
+        and not earnings_block
+    )
+    is_short_candidate = bool(is_rebound_short or is_breakdown_short)
+    short_setup = "Rebound-Short" if is_rebound_short else ("Breakdown-Short" if is_breakdown_short else None)
 
     if atr_pct <= 2.0:
         max_lev = 8
@@ -836,6 +979,7 @@ def score_stock(
     name = info.get("shortName") or info.get("longName") or sym
     currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA", ".AS", ".MI", ".MC")) else "USD")
     sector = info.get("sector") or "Sonstige"
+    industry = info.get("industry") or sector
     country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else "USA"))
     isin = info.get("isin") or "—"
 
@@ -847,7 +991,7 @@ def score_stock(
     sma50_pts = [round(float(x), 2) if pd.notna(x) else None for x in tail_sma50.tolist()]
     rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in tail_rsi.tolist()]
 
-    has_valid_catalyst = bool(catalyst_topic and avg_vol_20 >= 350_000)
+    is_catalyst = bool((sig_meta.get("stocktwits") or sig_meta.get("yahooMover") or sig_meta.get("newsHit")) and avg_vol_20 >= 300_000)
 
     return {
         "ticker": sym,
@@ -856,8 +1000,21 @@ def score_stock(
         "is_core": False,
         "newInFocus": False,
         "scoreDelta": 0.0,
-        "newsCatalyst": has_valid_catalyst,
-        "catalystTopic": catalyst_topic if has_valid_catalyst else None,
+        "stocktwitsTrending": is_st_trending,
+        "stocktwitsRank": st_rank,
+        "newsCatalyst": is_catalyst,
+        "catalystTopic": None,
+        "isShortCandidate": is_short_candidate,
+        "shortSetup": short_setup,
+        "shortZone1": f"{short_zone_1_low} – {short_zone_1_high}",
+        "shortZone1Low": short_zone_1_low,
+        "shortZone1High": short_zone_1_high,
+        "shortZone1Mid": short_zone_1_mid,
+        "distShortZone1Pct": dist_sz1_pct,
+        "shortStop": short_stop,
+        "shortTarget": f"{short_target_low} – {short_target_high}",
+        "shortTargetMid": short_target_mid,
+        "shortRrRatio": short_rr_ratio,
         "tag": setup_label,
         "setup_label": setup_label,
         "strategy": strategy,
@@ -865,12 +1022,14 @@ def score_stock(
         "status": status,
         "country": country,
         "sector": sector,
+        "industry": industry,
         "currency": currency,
         "price": round(price, 2),
         "sma50": round(sma50, 2),
         "sma200": round(sma200, 2),
         "sma50Rising": sma50_rising,
         "strongClose": strong_close,
+        "volRatio": vol_ratio,
         "upDownVolRatio": up_down_vol_ratio,
         "cashBurn": cash_burn,
         "high52w": round(high_52w, 2),
@@ -917,6 +1076,39 @@ def score_stock(
     }
 
 
+def build_sector_radar(results: list[dict], top_n: int = 8) -> list[dict]:
+    buckets: dict[str, list[dict]] = defaultdict(list)
+    for item in results:
+        ind = str(item.get("industry") or "").strip()
+        sec = str(item.get("sector") or "Sonstige").strip()
+        key = ind if (ind and ind != "Sonstige") else sec
+        if key and key != "Sonstige":
+            buckets[key].append(item)
+
+    radar = []
+    for name, items in buckets.items():
+        if len(items) < 2:
+            continue
+        avg_rs = round(sum(x.get("rs3m", 0.0) for x in items) / len(items), 1)
+        avg_vol_spike = round(sum(x.get("volRatio", 1.0) for x in items) / len(items), 2)
+        hype_hits = sum(1 for x in items if x.get("stocktwitsTrending") or x.get("newsCatalyst"))
+        buy_hits = sum(1 for x in items if x.get("rating") == "kaufen")
+        heat_score = round(avg_rs * 1.4 + (avg_vol_spike - 1.0) * 18.0 + hype_hits * 5.0 + buy_hits * 2.5, 1)
+        radar.append({
+            "name": name,
+            "sector": items[0].get("sector") or name,
+            "count": len(items),
+            "avgRs3m": avg_rs,
+            "avgVolRatio": avg_vol_spike,
+            "hypeHits": hype_hits,
+            "buyHits": buy_hits,
+            "heatScore": heat_score,
+        })
+
+    radar.sort(key=lambda r: r["heatScore"], reverse=True)
+    return radar[:top_n]
+
+
 def mark_dynamic_focus_list(
     results: list[dict],
     market_regime: str,
@@ -951,7 +1143,7 @@ def mark_dynamic_focus_list(
     candidates.sort(
         key=lambda x: (
             x["setup_label"] in ("Pullback-Chance", "Ausbruch-Setup"),
-            x.get("newsCatalyst", False),
+            x.get("stocktwitsTrending", False) or x.get("newsCatalyst", False),
             x["total_score"],
             x["rs3m"],
         ),
@@ -999,7 +1191,13 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
     prioritized = []
     seen = set()
     for r in results:
-        if r.get("is_core") or r.get("newsCatalyst") or r.get("rating") == "kaufen":
+        if (
+            r.get("is_core")
+            or r.get("isShortCandidate")
+            or r.get("stocktwitsTrending")
+            or r.get("newsCatalyst")
+            or r.get("rating") == "kaufen"
+        ):
             if r["ticker"] not in seen:
                 seen.add(r["ticker"])
                 prioritized.append(r)
@@ -1013,13 +1211,14 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
     for item in prioritized:
         sym = item["ticker"]
         old = prev_map.get(sym)
-        if prev_fresh and (not item.get("newsCatalyst")) and old and (old.get("news") or old.get("latestUpgrade")):
+        is_hot = item.get("stocktwitsTrending") or item.get("newsCatalyst")
+        if prev_fresh and (not is_hot) and old and (old.get("news") or old.get("latestUpgrade")):
             continue
         to_fetch.append(sym)
 
     enriched_map = {}
     if to_fetch:
-        print(f"Lade frische News & Analysten-Updates für {len(to_fetch)} Fokus-/Katalysator-/Kaufen-Werte...")
+        print(f"Lade frische News & Analysten-Updates für {len(to_fetch)} Fokus-/Social-/Short-/Kaufen-Werte...")
         with ThreadPoolExecutor(max_workers=ENRICH_WORKERS) as executor:
             futures = {executor.submit(_extract_recent_news_and_upgrade, sym): sym for sym in to_fetch}
             for fut in as_completed(futures):
@@ -1036,9 +1235,14 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
             item["news"] = prev_map[sym].get("news") or []
             item["latestUpgrade"] = prev_map[sym].get("latestUpgrade")
 
+        topic = infer_narrative_from_news(item.get("news") or [], item.get("latestUpgrade"))
+        if not topic and item.get("industry") and item["industry"] != "Sonstige":
+            topic = item["industry"]
+        item["catalystTopic"] = topic
+
 
 def main():
-    tickers, catalyst_topics = build_ticker_universe()
+    tickers, signal_meta = build_ticker_universe()
     prev_data = load_previous_data("data.json")
     prev_fresh = is_previous_data_fresh(prev_data, max_age_hours=FUNDAMENTAL_REFRESH_HOURS)
     prev_stocks = prev_data.get("stocks", []) if isinstance(prev_data, dict) else []
@@ -1091,7 +1295,7 @@ def main():
             info_map.get(sym, {}),
             sp500_3m_ret,
             mkt["regime"],
-            catalyst_topics.get(sym),
+            signal_meta.get(sym),
         )
         if item is not None:
             results.append(item)
@@ -1099,13 +1303,18 @@ def main():
     mark_dynamic_focus_list(results, mkt["regime"], max_focus=20, max_trend_continuation=8)
     apply_previous_scan_diff(results, prev_stocks)
     enrich_top_candidates(results, prev_data, prev_fresh)
-    results.sort(key=lambda x: (x["is_core"], x.get("newsCatalyst", False), x["total_score"]), reverse=True)
+    sector_radar = build_sector_radar(results, top_n=8)
+    results.sort(
+        key=lambda x: (x["is_core"], x.get("stocktwitsTrending", False), x.get("newsCatalyst", False), x["total_score"]),
+        reverse=True,
+    )
 
     payload = {
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "benchmark_mom3m": sp500_3m_ret,
         "market_regime": mkt["regime"],
         "eur_usd": eurusd_rate,
+        "sector_radar": sector_radar,
         "count": len(results),
         "stocks": results,
     }
@@ -1113,7 +1322,8 @@ def main():
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
 
-    print(f"Fertig! {len(results)} Aktien in data.json gespeichert.")
+    short_cnt = sum(1 for r in results if r.get("isShortCandidate"))
+    print(f"Fertig! {len(results)} Aktien ({short_cnt} Short-Kandidaten) in data.json gespeichert.")
 
 
 if __name__ == "__main__":

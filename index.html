@@ -348,7 +348,7 @@
       margin-bottom: 16px;
     }
 
-    .toolbar-left {
+    .toolbar-left, .toolbar-right {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -392,18 +392,20 @@
       font-weight: 600;
     }
 
-    .btn-reset {
-      background: transparent;
+    .btn-action, .btn-reset {
+      background: var(--bg-card);
       border: 1px solid var(--border);
-      color: var(--text-secondary);
-      padding: 9px 16px;
+      color: var(--text-primary);
+      padding: 9px 14px;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12.5px;
+      font-weight: 500;
       cursor: pointer;
+      transition: all 0.15s ease;
     }
 
-    .btn-reset:hover {
-      border-color: var(--text-primary);
+    .btn-action:hover, .btn-reset:hover {
+      border-color: var(--accent-secondary);
       color: var(--text-primary);
     }
 
@@ -918,6 +920,15 @@
       color: var(--text-primary);
       margin-bottom: 2px;
     }
+
+    .disclaimer-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      color: #fde68a;
+    }
   </style>
 </head>
 <body>
@@ -1054,7 +1065,13 @@
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
         <button class="toggle-chip" id="nonOverboughtToggle">RSI ≤ 65</button>
       </div>
-      <button class="btn-reset" id="resetBtn">Filter zurücksetzen</button>
+      <div class="toolbar-right">
+        <button class="btn-action" id="exportWatchlistJsonBtn">Watchlist JSON Export</button>
+        <button class="btn-action" id="importWatchlistJsonBtn">Watchlist JSON Import</button>
+        <input type="file" id="importWatchlistFile" accept="application/json" style="display:none;" />
+        <button class="btn-action" id="exportCsvBtn">Treffer CSV Export</button>
+        <button class="btn-reset" id="resetBtn">Filter zurücksetzen</button>
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -1133,6 +1150,9 @@
         <button class="modal-close" id="guideClose">✕</button>
       </div>
       <div class="guide-list">
+        <div class="disclaimer-box">
+          <strong>Hinweis:</strong> Alle Scores, Zonen, Stopps, CRV-Werte und Tranchenberechnungen werden automatisiert und regelbasiert aus öffentlichen Marktdaten erzeugt. Sie dienen ausschließlich zur eigenen Recherche und stellen keine Anlage-, Steuer- oder Rechtsberatung dar (insbesondere bei Hebelprodukten besteht erhöhtes Verlustrisiko).
+        </div>
         <div class="guide-step">
           <h3>1. Zusammenspiel von Tech-Score (Wann?) &amp; Funda-Score (Was?)</h3>
           <div class="guide-matrix">
@@ -1146,7 +1166,7 @@
             </div>
             <div class="matrix-card">
               <strong>Tech ≥ 70 &amp; Funda &lt; 55 · Reines Momentum</strong>
-              Läuft technisch heiß ohne hohe Fundamental-Deckung – nur kurzfristig und mit engem Stopp handeln.
+              Läuft technisch heiß ohne hohe Fundamental-Deckung – nur taktisch und mit engem Stopp handeln.
             </div>
             <div class="matrix-card">
               <strong>Tech &lt; 50 &amp; Funda &lt; 55 · Kein Setup</strong>
@@ -1160,8 +1180,8 @@
           <strong>Earnings:</strong> Zeigt an, in wie vielen Tagen die nächsten Quartalszahlen anstehen (≤ 7 Tage gelb hervorgehoben; ≤ 5 Tage aus der Fokus-Liste ausgeschlossen).</p>
         </div>
         <div class="guide-step">
-          <h3>3. Watchlist (★), Notizen &amp; Tranchenplaner</h3>
-          <p>Mit <strong>★</strong> markierte Aktien landen in deiner lokalen Watchlist. Im Detail-Modal rechnet der Tranchenplaner dein Budget automatisch in drei gleich große Stufen auf.</p>
+          <h3>3. Watchlist (★), Export/Import &amp; Tranchenplaner</h3>
+          <p>Mit <strong>★</strong> markierte Aktien landen in deiner lokalen Watchlist (nur in deinem eigenen Browser gespeichert). Über <strong>Watchlist JSON Export/Import</strong> sicherst du Favoriten und Notizen, über <strong>Treffer CSV Export</strong> exportierst du die aktuelle Tabelle.</p>
         </div>
       </div>
     </div>
@@ -1173,6 +1193,7 @@
     const STORAGE_BUDGET = 'alphapulse_budget_v1';
 
     let allStocks = [];
+    let currentFilteredStocks = [];
     let selectedRatings = new Set();
     let selectedStrategies = new Set();
     let selectedStatuses = new Set();
@@ -1644,6 +1665,8 @@
         return sortAsc ? String(v1).localeCompare(String(v2)) : String(v2).localeCompare(String(v1));
       });
 
+      currentFilteredStocks = filtered;
+
       document.getElementById('kpiTotal').textContent = filtered.length;
       document.getElementById('kpiBuy').textContent = filtered.filter(s => s.rating === 'kaufen').length;
       const avgTech = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getTechScore(item), 0) / filtered.length) : 0;
@@ -1715,6 +1738,100 @@
       tbody.querySelectorAll('tr').forEach(tr => {
         tr.addEventListener('click', () => openModal(filtered[+tr.dataset.idx]));
       });
+    }
+
+    function triggerDownload(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportWatchlistJson() {
+      const payload = {
+        exported_at: new Date().toISOString(),
+        budget_eur: budgetAmount,
+        watchlist: [...watchlistSet],
+        notes: notesMap
+      };
+      triggerDownload('alphapulse-watchlist-backup.json', JSON.stringify(payload, null, 2), 'application/json');
+    }
+
+    function importWatchlistJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(String(ev.target?.result || '{}'));
+          if (Array.isArray(data.watchlist)) {
+            data.watchlist.forEach(t => { if (t) watchlistSet.add(String(t)); });
+            saveWatchlist();
+          }
+          if (data.notes && typeof data.notes === 'object') {
+            Object.entries(data.notes).forEach(([k, v]) => {
+              if (String(v || '').trim()) notesMap[k] = String(v);
+            });
+            saveNotes();
+          }
+          if (Number(data.budget_eur) > 0) {
+            budgetAmount = Number(data.budget_eur);
+            try { localStorage.setItem(STORAGE_BUDGET, String(budgetAmount)); } catch {}
+          }
+          render();
+        } catch (err) {
+          showError('JSON-Import fehlgeschlagen: ' + (err.message || err));
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function csvCell(val) {
+      const s = val == null ? '' : String(val);
+      return '"' + s.replaceAll('"', '""') + '"';
+    }
+
+    function exportFilteredCsv() {
+      const headers = [
+        'Watchlist', 'Ticker', 'Name', 'Sektor', 'Kurs', 'Waehrung',
+        'Abstand_KZ1_Pct', 'Kaufzone_1', 'Kaufzone_2', 'Zielzone',
+        'Stopp_Loss', 'CRV', 'Max_Hebel', 'Tage_bis_Earnings',
+        'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
+        'Mom_3M_Pct', 'RS_3M_Pct', '52W_Abstand_Pct', 'RSI', 'Notiz'
+      ];
+      const rows = currentFilteredStocks.map(s => [
+        watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
+        s.ticker,
+        s.name,
+        s.sector,
+        s.price ?? '',
+        s.currency,
+        s.distBuyZone1Pct ?? '',
+        s.buyZone1,
+        s.buyZone2,
+        s.sellZone,
+        s.stopLoss ?? '',
+        s.rrRatio || '',
+        s.maxSuggestedLeverage || '',
+        s.daysToEarnings ?? '',
+        s.rating,
+        s.status,
+        s.setup_label,
+        s.tech_score,
+        s.funda_score,
+        s.mom3m ?? '',
+        s.rs3m ?? '',
+        s.distHighPct ?? '',
+        s.rsi ?? '',
+        notesMap[s.ticker] || ''
+      ].map(csvCell).join(';'));
+
+      const csvContent = '\uFEFF' + [headers.map(csvCell).join(';'), ...rows].join('\n');
+      triggerDownload('alphapulse-scanner.csv', csvContent, 'text/csv;charset=utf-8;');
     }
 
     function renderTranchePlan(s, zones) {
@@ -1960,6 +2077,17 @@
       notesMap[currentModalStock.ticker] = e.target.value;
       saveNotes();
     });
+
+    document.getElementById('exportWatchlistJsonBtn').addEventListener('click', exportWatchlistJson);
+    document.getElementById('importWatchlistJsonBtn').addEventListener('click', () => {
+      document.getElementById('importWatchlistFile').click();
+    });
+    document.getElementById('importWatchlistFile').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) importWatchlistJson(file);
+      e.target.value = '';
+    });
+    document.getElementById('exportCsvBtn').addEventListener('click', exportFilteredCsv);
 
     function resetStateOnly() {
       selectedRatings.clear();

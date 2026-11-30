@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Python Syntax
-        run: python -m py_compile update_screener.py backtest.py
+        run: python -m py_compile update_screener.py backtest.py notify.py
       - name: JavaScript Syntax (index.html + sw.js)
         run: |
           python - <<'PY'

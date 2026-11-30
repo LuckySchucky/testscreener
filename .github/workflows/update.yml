@@ -34,7 +34,7 @@ jobs:
 
       - name: Syntax prüfen
         run: |
-          python -m py_compile update_screener.py backtest.py
+          python -m py_compile update_screener.py backtest.py notify.py
           python - <<'PY'
           import re, subprocess, sys
           html = open('index.html', encoding='utf-8').read()
@@ -60,12 +60,20 @@ jobs:
         run: python backtest.py
         continue-on-error: true
 
+      - name: Benachrichtigungen senden
+        run: python notify.py
+        continue-on-error: true
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
       - name: Neue Daten committen
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add data.json score_history.json backtest_report.json
-          for f in ticker_resolve_cache.json smallcap_cache.json; do
+          for f in ticker_resolve_cache.json smallcap_cache.json alert_state.json; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if ! git diff --staged --quiet; then

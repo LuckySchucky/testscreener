@@ -366,7 +366,7 @@
     }
 
     .search-input {
-      width: 240px;
+      width: 230px;
       max-width: 100%;
     }
 
@@ -780,6 +780,46 @@
       color: var(--text-primary);
     }
 
+    .checklist-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-top: 14px;
+    }
+
+    .checklist-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .checklist-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chk-pill {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .chk-ok {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+
+    .chk-warn {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+    }
+
     .planner-box, .news-box {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -800,6 +840,13 @@
     .planner-head h3, .news-head h3 {
       font-size: 13.5px;
       color: var(--text-primary);
+    }
+
+    .planner-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
     }
 
     .upgrade-tag {
@@ -848,7 +895,7 @@
       color: var(--text-primary);
       padding: 6px 10px;
       border-radius: 8px;
-      width: 125px;
+      width: 105px;
       font-size: 13px;
     }
 
@@ -1113,6 +1160,7 @@
           <option value="">Alle Sektoren</option>
         </select>
         <button class="toggle-chip" id="watchlistToggle">Watchlist (★)</button>
+        <button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button>
         <button class="toggle-chip" id="newsToggle">News / Upgrade</button>
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
@@ -1173,6 +1221,11 @@
       <canvas id="priceChart" width="760" height="235"></canvas>
       <div class="metrics-grid" id="mMetrics"></div>
 
+      <div class="checklist-box">
+        <div class="checklist-title" id="mChecklistTitle">Pre-Trade-Checkliste</div>
+        <div class="checklist-grid" id="mChecklistGrid"></div>
+      </div>
+
       <div class="news-box">
         <div class="news-head">
           <h3>Aktuelle News &amp; Analysten-Update</h3>
@@ -1183,10 +1236,12 @@
 
       <div class="planner-box">
         <div class="planner-head">
-          <h3>Drei-Drittel-Tranchenplaner</h3>
-          <div>
-            <label for="budgetInput" style="font-size:12px;color:var(--text-secondary);margin-right:6px;">Gesamtbudget (€):</label>
+          <h3>Tranchen- &amp; Risiko-Planer</h3>
+          <div class="planner-inputs">
+            <label for="budgetInput" style="font-size:12px;color:var(--text-secondary);">Budget (€):</label>
             <input type="number" id="budgetInput" class="budget-input" min="100" step="100" value="1500" />
+            <label for="riskEurInput" style="font-size:12px;color:var(--text-secondary);">Max. Risiko (€):</label>
+            <input type="number" id="riskEurInput" class="budget-input" min="10" step="10" value="100" />
           </div>
         </div>
         <div class="tranche-grid" id="mTranches"></div>
@@ -1236,9 +1291,9 @@
           </div>
         </div>
         <div class="guide-step">
-          <h3>2. CRV, ATR-Stopp, Earnings &amp; News</h3>
-          <p><strong>CRV:</strong> Verhältnis von Zielzone-Mitte minus Einstieg zu Einstieg minus Stopp (1,5× ATR unter Kaufzone 1).<br/>
-          <strong>Earnings &amp; News:</strong> Warnt bei anstehenden Quartalszahlen (≤ 7 Tage gelb) und zeigt für Top-/Kaufen-Werte aktuelle Schlagzeilen sowie Analysten-Updates.</p>
+          <h3>2. Sauberer Einkauf, Markt-Ampel &amp; Risiko-Rechner</h3>
+          <p><strong>Sauberer Einkauf:</strong> Filtert auf steigenden SMA 50, grüne/starke Tageskerze, RS 3M &gt; 0, CRV ≥ 1,6, kein Cash-Burn und mindestens 6 Tage bis Earnings.<br/>
+          <strong>Markt-Ampel:</strong> Zeigt den Zustand von ^GSPC (Risk-On, Selektiv, Risk-Off) und passt Kaufschwellen automatisch an.</p>
         </div>
         <div class="guide-step">
           <h3>3. Watchlist (★), Export/Import &amp; Tranchenplaner</h3>
@@ -1252,6 +1307,7 @@
     const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
     const STORAGE_NOTES = 'alphapulse_notes_v1';
     const STORAGE_BUDGET = 'alphapulse_budget_v1';
+    const STORAGE_RISK_EUR = 'alphapulse_risk_eur_v1';
 
     let allStocks = [];
     let currentFilteredStocks = [];
@@ -1261,6 +1317,7 @@
     let selectedTags = new Set();
     let selectedSector = '';
     let onlyWatchlist = false;
+    let onlySafeEntry = false;
     let onlyWithNewsOrUpgrade = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
@@ -1274,6 +1331,7 @@
     let watchlistSet = new Set(loadJsonStorage(STORAGE_WATCHLIST, []));
     let notesMap = loadJsonStorage(STORAGE_NOTES, {});
     let budgetAmount = Number(localStorage.getItem(STORAGE_BUDGET)) || 1500;
+    let maxRiskEur = Number(localStorage.getItem(STORAGE_RISK_EUR)) || 100;
 
     const RATINGS = ['kaufen', 'halten', 'verkaufen'];
     const STRATEGIES = ['Wachstum', 'Turnaround', 'Cashflow', 'Dividende'];
@@ -1310,44 +1368,62 @@
       return Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : 0;
     }
 
-    function getScoreVerdict(tech, funda, status, setupLabel, daysToEarn) {
+    function evaluateChecklist(s, zones) {
+      const items = [
+        { ok: (s.rs3m ?? -1) > 0, label: 'RS 3M > 0' },
+        { ok: s.sma50Rising !== false, label: 'SMA 50 steigend' },
+        { ok: s.strongClose !== false, label: 'Kerze stark' },
+        { ok: (zones.rrRatio ?? 0) >= 1.6, label: 'CRV ≥ 1,6' },
+        { ok: !(s.daysToEarnings != null && s.daysToEarnings <= 5) && !s.cashBurn, label: 'Kein Event/Cash-Burn' }
+      ];
+      return items;
+    }
+
+    function isSafeEntryStock(s, zones) {
+      const chk = evaluateChecklist(s, zones);
+      const allOk = chk.every(c => c.ok);
+      return allOk && (s.rsi == null || s.rsi <= 65);
+    }
+
+    function getScoreVerdict(tech, funda, status, setupLabel, daysToEarn, cashBurn) {
       const prefix = setupLabel ? `[${setupLabel}] ` : '';
       const earnWarn = (daysToEarn != null && daysToEarn <= 7)
         ? ` Achtung: Earnings in ${daysToEarn} Tag(en) – Gap- & IV-Risiko beachten!`
         : '';
+      const burnWarn = cashBurn ? ' Hinweis: Negativer Free Cashflow / Cash-Burn prüfen!' : '';
       if (tech >= 70 && funda >= 70) {
         return {
-          cls: daysToEarn != null && daysToEarn <= 7 ? 'warn' : '',
-          text: `${prefix}Trend + Qualität (${tech}/${funda}): Starkes Unternehmen mit Rückenwind im Chart (${status}) – sauberer Kandidat für Swing-Fortsetzung.${earnWarn}`
+          cls: (daysToEarn != null && daysToEarn <= 7) || cashBurn ? 'warn' : '',
+          text: `${prefix}Trend + Qualität (${tech}/${funda}): Starkes Unternehmen mit Rückenwind im Chart (${status}) – sauberer Kandidat für Swing-Fortsetzung.${earnWarn}${burnWarn}`
         };
       }
       if (tech < 50 && funda >= 75) {
         return {
           cls: 'warn',
-          text: `${prefix}Qualität in der Korrektur (${tech}/${funda}): Geschäftlich stark, charttechnisch noch im Rückwärtsgang (${status}) – für einen Swing erst Rückeroberung des SMA 50 abwarten.${earnWarn}`
+          text: `${prefix}Qualität in der Korrektur (${tech}/${funda}): Geschäftlich stark, charttechnisch noch im Rückwärtsgang (${status}) – für einen Swing erst Rückeroberung des SMA 50 abwarten.${earnWarn}${burnWarn}`
         };
       }
       if (tech >= 70 && funda < 55) {
         return {
           cls: 'warn',
-          text: `${prefix}Reines Momentum (${tech}/${funda}): Starker Chart-Schub ohne hohe Fundamental-Deckung (${status}) – nur taktisch und mit engem Stopp handeln.${earnWarn}`
+          text: `${prefix}Reines Momentum (${tech}/${funda}): Starker Chart-Schub ohne hohe Fundamental-Deckung (${status}) – nur taktisch und mit engem Stopp handeln.${earnWarn}${burnWarn}`
         };
       }
       if (tech >= 55 && funda >= 65) {
         return {
-          cls: daysToEarn != null && daysToEarn <= 7 ? 'warn' : '',
-          text: `${prefix}Solides Zwischenbild (${tech}/${funda}): Ordentliche Substanz bei anlaufendem oder stabilem Trend (${status}) – Kaufzone 1 beobachten.${earnWarn}`
+          cls: (daysToEarn != null && daysToEarn <= 7) || cashBurn ? 'warn' : '',
+          text: `${prefix}Solides Zwischenbild (${tech}/${funda}): Ordentliche Substanz bei anlaufendem oder stabilem Trend (${status}) – Kaufzone 1 beobachten.${earnWarn}${burnWarn}`
         };
       }
       if (tech < 50 && funda < 55) {
         return {
           cls: 'danger',
-          text: `${prefix}Kein Setup (${tech}/${funda}): Weder Chart-Trend (${status}) noch Fundamentaldaten liefern aktuell einen klaren Vorteil.${earnWarn}`
+          text: `${prefix}Kein Setup (${tech}/${funda}): Weder Chart-Trend (${status}) noch Fundamentaldaten liefern aktuell einen klaren Vorteil.${earnWarn}${burnWarn}`
         };
       }
       return {
         cls: 'warn',
-        text: `${prefix}Beobachtungsliste (${tech}/${funda}): Gemischtes Bild in Phase „${status}“ – vor einem Einstieg klare Bestätigung im Chart abwarten.${earnWarn}`
+        text: `${prefix}Beobachtungsliste (${tech}/${funda}): Gemischtes Bild in Phase „${status}“ – vor einem Einstieg klare Bestätigung im Chart abwarten.${earnWarn}${burnWarn}`
       };
     }
 
@@ -1492,6 +1568,10 @@
         sector: String(s.sector || 'Sonstige'),
         tech_score: getTechScore(s),
         funda_score: getFundaScore(s),
+        sma50Rising: s.sma50Rising !== false,
+        strongClose: s.strongClose !== false,
+        upDownVolRatio: s.upDownVolRatio != null ? Number(s.upDownVolRatio) : 1.0,
+        cashBurn: Boolean(s.cashBurn),
         price: s.price != null && Number.isFinite(priceNum) ? priceNum : null,
         currency: String(s.currency || ''),
         sma50: s.sma50 ?? '—',
@@ -1563,7 +1643,8 @@
         const rawList = Array.isArray(json.stocks) ? json.stocks : (Array.isArray(json) ? json : []);
         allStocks = rawList.map(normalizeStock).filter(Boolean);
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
-        statusEl.textContent = 'Stand: ' + (json.updated_at || 'Aktuell') + ` · ${allStocks.length} Werte` + benchText;
+        const regText = json.market_regime ? ` · Markt: ${json.market_regime}` : '';
+        statusEl.textContent = 'Stand: ' + (json.updated_at || 'Aktuell') + ` · ${allStocks.length} Werte` + regText + benchText;
         if (!allStocks.length) {
           showError('Die data.json wurde geladen, enthält aber aktuell keine Einträge.');
         }
@@ -1629,6 +1710,7 @@
 
     function syncToggleClasses() {
       document.getElementById('watchlistToggle').classList.toggle('active', onlyWatchlist);
+      document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
       document.getElementById('newsToggle').classList.toggle('active', onlyWithNewsOrUpgrade);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
@@ -1703,6 +1785,7 @@
         const tech = getTechScore(s);
         const funda = getFundaScore(s);
         if (onlyWatchlist && !watchlistSet.has(s.ticker)) return false;
+        if (onlySafeEntry && !isSafeEntryStock(s, computeFallbackZones(s))) return false;
         if (onlyWithNewsOrUpgrade && !hasNewsOrUpgrade(s)) return false;
         if (onlyCore && !s.is_core) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
@@ -1828,6 +1911,7 @@
       const payload = {
         exported_at: new Date().toISOString(),
         budget_eur: budgetAmount,
+        max_risk_eur: maxRiskEur,
         watchlist: [...watchlistSet],
         notes: notesMap
       };
@@ -1854,6 +1938,10 @@
             budgetAmount = Number(data.budget_eur);
             try { localStorage.setItem(STORAGE_BUDGET, String(budgetAmount)); } catch {}
           }
+          if (Number(data.max_risk_eur) > 0) {
+            maxRiskEur = Number(data.max_risk_eur);
+            try { localStorage.setItem(STORAGE_RISK_EUR, String(maxRiskEur)); } catch {}
+          }
           render();
         } catch (err) {
           showError('JSON-Import fehlgeschlagen: ' + (err.message || err));
@@ -1871,8 +1959,9 @@
       const headers = [
         'Watchlist', 'Ticker', 'Name', 'Sektor', 'Kurs', 'Waehrung',
         'Abstand_KZ1_Pct', 'Kaufzone_1', 'Kaufzone_2', 'Zielzone',
-        'Stopp_Loss', 'CRV', 'Max_Hebel', 'Tage_bis_Earnings',
-        'Letztes_Upgrade', 'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
+        'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
+        'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
+        'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
         'Mom_3M_Pct', 'RS_3M_Pct', '52W_Abstand_Pct', 'RSI', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
@@ -1889,6 +1978,8 @@
         s.stopLoss ?? '',
         s.rrRatio || '',
         s.maxSuggestedLeverage || '',
+        s.upDownVolRatio ?? '',
+        s.cashBurn ? 'JA' : 'NEIN',
         s.daysToEarnings ?? '',
         s.latestUpgrade || '',
         s.rating,
@@ -1905,6 +1996,15 @@
 
       const csvContent = '\uFEFF' + [headers.map(csvCell).join(';'), ...rows].join('\n');
       triggerDownload('alphapulse-scanner.csv', csvContent, 'text/csv;charset=utf-8;');
+    }
+
+    function renderChecklist(s, zones) {
+      const items = evaluateChecklist(s, zones);
+      const passed = items.filter(i => i.ok).length;
+      document.getElementById('mChecklistTitle').textContent = `Pre-Trade-Checkliste (${passed}/${items.length} erfüllt)`;
+      document.getElementById('mChecklistGrid').innerHTML = items.map(it =>
+        `<span class="chk-pill ${it.ok ? 'chk-ok' : 'chk-warn'}">${it.ok ? '✓' : '!'} ${it.label}</span>`
+      ).join('');
     }
 
     function renderNewsSection(s) {
@@ -1930,7 +2030,10 @@
 
     function renderTranchePlan(s, zones) {
       const inp = document.getElementById('budgetInput');
+      const riskInp = document.getElementById('riskEurInput');
       inp.value = budgetAmount;
+      riskInp.value = maxRiskEur;
+
       const perTranche = budgetAmount / 3;
       const p1 = zones.b1Mid;
       const p2 = (zones.b1Mid && zones.b2Mid) ? +((zones.b1Mid + zones.b2Mid) / 2).toFixed(2) : p1;
@@ -1959,13 +2062,13 @@
       `;
 
       const avgEntry = (p1 && p2 && p3) ? ((p1 + p2 + p3) / 3) : p1;
-      const stopDistPct = (avgEntry && zones.stopLoss && avgEntry > zones.stopLoss)
-        ? (((avgEntry - zones.stopLoss) / avgEntry) * 100).toFixed(1)
-        : null;
-      const estRiskEur = stopDistPct ? ((budgetAmount * Number(stopDistPct)) / 100).toFixed(0) : '—';
+      const riskPerShare = (avgEntry && zones.stopLoss && avgEntry > zones.stopLoss) ? (avgEntry - zones.stopLoss) : null;
+      const stopDistPct = riskPerShare ? ((riskPerShare / avgEntry) * 100).toFixed(1) : null;
+      const riskShares = riskPerShare ? (maxRiskEur / riskPerShare).toFixed(2) : '—';
+      const riskCapCapital = riskPerShare ? (Number(riskShares) * avgEntry).toFixed(0) : null;
 
       document.getElementById('mPlannerSummary').textContent =
-        `Ø Mischkurs: ${avgEntry ? avgEntry.toFixed(2) + ' ' + s.currency : '—'} · Stopp: ${zones.stopLoss ?? '—'} ${s.currency}${stopDistPct ? ` (-${stopDistPct}% / ~${estRiskEur} € bei Vollausbau)` : ''} · Hebel-Richtwert: max. ${zones.maxLev}x (ATR ${zones.atrPct}%)`;
+        `Ø Mischkurs: ${avgEntry ? avgEntry.toFixed(2) + ' ' + s.currency : '—'} · Stopp: ${zones.stopLoss ?? '—'} ${s.currency}${stopDistPct ? ` (-${stopDistPct}%)` : ''} · Risiko-Limit (${maxRiskEur} €): max. ~${riskShares} Stk.${riskCapCapital ? ` (~${riskCapCapital} € Kapitaleinsatz)` : ''} · Hebel: max. ${zones.maxLev}x (Up/Down-Vol ${s.upDownVolRatio}x)`;
     }
 
     function openModal(s) {
@@ -1974,7 +2077,7 @@
       const tech = getTechScore(s);
       const funda = getFundaScore(s);
       const zones = computeFallbackZones(s);
-      const verdict = getScoreVerdict(tech, funda, s.status, s.setup_label, s.daysToEarnings);
+      const verdict = getScoreVerdict(tech, funda, s.status, s.setup_label, s.daysToEarnings, s.cashBurn);
       const verdictEl = document.getElementById('mVerdict');
       verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
       verdictEl.textContent = verdict.text;
@@ -2023,6 +2126,7 @@
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
       `;
 
+      renderChecklist(s, zones);
       renderNewsSection(s);
       renderTranchePlan(s, zones);
       document.getElementById('tickerNoteInput').value = notesMap[s.ticker] || '';
@@ -2167,6 +2271,17 @@
       }
     });
 
+    document.getElementById('riskEurInput').addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      if (Number.isFinite(val) && val > 0) {
+        maxRiskEur = val;
+        try { localStorage.setItem(STORAGE_RISK_EUR, String(maxRiskEur)); } catch {}
+        if (currentModalStock) {
+          renderTranchePlan(currentModalStock, computeFallbackZones(currentModalStock));
+        }
+      }
+    });
+
     document.getElementById('tickerNoteInput').addEventListener('input', (e) => {
       if (!currentModalStock) return;
       notesMap[currentModalStock.ticker] = e.target.value;
@@ -2191,6 +2306,7 @@
       selectedTags.clear();
       selectedSector = '';
       onlyWatchlist = false;
+      onlySafeEntry = false;
       onlyWithNewsOrUpgrade = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;
@@ -2244,6 +2360,14 @@
     watchBtn.addEventListener('click', () => {
       onlyWatchlist = !onlyWatchlist;
       watchBtn.classList.toggle('active', onlyWatchlist);
+      render();
+    });
+
+    const safeBtn = document.getElementById('safeEntryToggle');
+    safeBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlySafeEntry = !onlySafeEntry;
+      safeBtn.classList.toggle('active', onlySafeEntry);
       render();
     });
 

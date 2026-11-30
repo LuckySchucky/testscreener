@@ -14,6 +14,8 @@ import yfinance as yf
 MAX_TICKERS = 1000
 BATCH_SIZE = 125
 INFO_WORKERS = 6
+ENRICH_WORKERS = 5
+MAX_ENRICH_STOCKS = 80
 
 SEED_UNIVERSE = [
     "ORCL", "IREN", "ZENA", "VLN", "RUN", "EOSE", "DFLI", "BTU", "NVVE",
@@ -332,6 +334,59 @@ def fetch_info_single(sym: str) -> tuple[str, dict]:
         return sym, {}
 
 
+def _extract_recent_news_and_upgrade(sym: str) -> tuple[str, list[dict], str | None]:
+    time.sleep(random.uniform(0.12, 0.32))
+    news_items = []
+    latest_upgrade = None
+    try:
+        t = yf.Ticker(sym)
+        raw_news = getattr(t, "news", None) or []
+        for entry in raw_news[:4]:
+            content = entry.get("content") if isinstance(entry, dict) and isinstance(entry.get("content"), dict) else entry
+            if not isinstance(content, dict):
+                continue
+            title = content.get("title") or entry.get("title")
+            provider = (
+                (content.get("provider") or {}).get("displayName")
+                if isinstance(content.get("provider"), dict)
+                else (content.get("publisher") or entry.get("publisher") or "")
+            )
+            pub_date = content.get("pubDate") or content.get("displayTime") or ""
+            click_url = (
+                (content.get("canonicalUrl") or {}).get("url")
+                or (content.get("clickThroughUrl") or {}).get("url")
+                or entry.get("link")
+                or ""
+            )
+            if title:
+                news_items.append({
+                    "title": str(title).strip(),
+                    "publisher": str(provider).strip(),
+                    "date": str(pub_date)[:10],
+                    "url": str(click_url).strip(),
+                })
+    except Exception:
+        pass
+
+    try:
+        upg = getattr(t, "upgrades_downgrades", None)
+        if upg is not None and not getattr(upg, "empty", True):
+            df_upg = upg.sort_index(ascending=False) if hasattr(upg, "sort_index") else upg
+            row = df_upg.iloc[0] if hasattr(df_upg, "iloc") else None
+            if row is not None:
+                firm = row.get("Firm") or row.get("firm") or ""
+                to_grade = row.get("ToGrade") or row.get("toGrade") or row.get("Current") or ""
+                action = row.get("Action") or row.get("action") or ""
+                dt_str = str(df_upg.index[0])[:10] if hasattr(df_upg, "index") and len(df_upg.index) > 0 else ""
+                parts = [p for p in (firm, action, to_grade) if p]
+                if parts:
+                    latest_upgrade = f"{' · '.join(str(p) for p in parts)}" + (f" ({dt_str})" if dt_str else "")
+    except Exception:
+        pass
+
+    return sym, news_items, latest_upgrade
+
+
 def compute_atr14(close: pd.Series, high: pd.Series, low: pd.Series, period: int = 14) -> float:
     prev_close = close.shift(1)
     tr1 = (high - low).abs()
@@ -609,6 +664,8 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
         "targetLow": round(float(target_low), 2) if isinstance(target_low, (int, float)) and target_low > 0 else None,
         "upsidePct": upside_pct,
         "analystRec": str(rec_key).upper() if rec_key is not None else "—",
+        "latestUpgrade": None,
+        "news": [],
         "buyZone1": f"{buy_zone_1_low} – {buy_zone_1_high}",
         "buyZone1Low": buy_zone_1_low,
         "buyZone1High": buy_zone_1_high,
@@ -674,6 +731,30 @@ def mark_dynamic_focus_list(
     print(f"Dynamische Fokus-Liste abgeleitet: {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
 
 
+def enrich_top_candidates(results: list[dict]) -> None:
+    prioritized = [
+        r["ticker"] for r in results
+        if r.get("is_core") or r.get("rating") == "kaufen"
+    ][:MAX_ENRICH_STOCKS]
+
+    if not prioritized:
+        return
+
+    print(f"Lade News & Analysten-Updates für {len(prioritized)} Top-/Kaufen-Werte...")
+    enriched_map = {}
+    with ThreadPoolExecutor(max_workers=ENRICH_WORKERS) as executor:
+        futures = {executor.submit(_extract_recent_news_and_upgrade, sym): sym for sym in prioritized}
+        for fut in as_completed(futures):
+            sym, news_items, latest_upgrade = fut.result()
+            enriched_map[sym] = (news_items, latest_upgrade)
+
+    for item in results:
+        if item["ticker"] in enriched_map:
+            n_list, upg_str = enriched_map[item["ticker"]]
+            item["news"] = n_list
+            item["latestUpgrade"] = upg_str
+
+
 def main():
     tickers = build_ticker_universe()
 
@@ -705,6 +786,7 @@ def main():
             results.append(item)
 
     mark_dynamic_focus_list(results, max_focus=20, max_trend_continuation=8)
+    enrich_top_candidates(results)
     results.sort(key=lambda x: (x["is_core"], x["total_score"]), reverse=True)
 
     payload = {

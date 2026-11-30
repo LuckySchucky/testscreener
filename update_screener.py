@@ -133,6 +133,17 @@ def compute_rsi_series(series: pd.Series, period: int = 14) -> pd.Series:
     return 100 - (100 / (1 + rs))
 
 
+def _pick_field_series(block: pd.DataFrame, field: str, fallback_series: pd.Series | None = None) -> pd.Series:
+    if field in block:
+        s = block[field]
+        if isinstance(s, pd.DataFrame):
+            s = s.iloc[:, 0]
+        return s
+    if fallback_series is not None:
+        return fallback_series
+    return pd.Series(np.nan, index=block.index)
+
+
 def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
     if df is None or df.empty:
         return None
@@ -140,10 +151,11 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
     if not isinstance(df.columns, pd.MultiIndex):
         if "Close" not in df.columns:
             return None
-        sub = pd.DataFrame({
-            "Close": df["Close"],
-            "Volume": df["Volume"] if "Volume" in df.columns else 0.0,
-        }).dropna(subset=["Close"])
+        close_s = df["Close"]
+        high_s = df["High"] if "High" in df.columns else close_s
+        low_s = df["Low"] if "Low" in df.columns else close_s
+        vol_s = df["Volume"] if "Volume" in df.columns else pd.Series(0.0, index=df.index)
+        sub = pd.DataFrame({"Close": close_s, "High": high_s, "Low": low_s, "Volume": vol_s}).dropna(subset=["Close"])
         return sub if len(sub) >= 60 else None
 
     lvl0 = set(df.columns.get_level_values(0))
@@ -151,38 +163,34 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
 
     if sym in lvl0:
         block = df[sym]
+        close_s = _pick_field_series(block, "Close")
+        high_s = _pick_field_series(block, "High", close_s)
+        low_s = _pick_field_series(block, "Low", close_s)
+        vol_s = _pick_field_series(block, "Volume", pd.Series(0.0, index=block.index))
     elif "Close" in lvl0:
-        block = pd.DataFrame({
-            "Close": df["Close"][sym] if sym in df["Close"].columns else np.nan,
-            "Volume": df["Volume"][sym] if ("Volume" in lvl0 and sym in df["Volume"].columns) else 0.0,
-        })
+        close_s = df["Close"][sym] if sym in df["Close"].columns else pd.Series(dtype=float)
+        high_s = df["High"][sym] if ("High" in lvl0 and sym in df["High"].columns) else close_s
+        low_s = df["Low"][sym] if ("Low" in lvl0 and sym in df["Low"].columns) else close_s
+        vol_s = df["Volume"][sym] if ("Volume" in lvl0 and sym in df["Volume"].columns) else pd.Series(0.0, index=close_s.index)
     elif "Close" in lvl1:
-        cols = {}
-        for field in ("Close", "Volume"):
+        extracted = {}
+        for field in ("Close", "High", "Low", "Volume"):
             matches = [c for c in df.columns if c[1] == field and (c[0] == sym or len(lvl0) == 1)]
             if matches:
-                cols[field] = df[matches[0]]
-        if "Close" not in cols:
+                s = df[matches[0]]
+                if isinstance(s, pd.DataFrame):
+                    s = s.iloc[:, 0]
+                extracted[field] = s
+        if "Close" not in extracted:
             return None
-        block = pd.DataFrame(cols)
+        close_s = extracted["Close"]
+        high_s = extracted.get("High", close_s)
+        low_s = extracted.get("Low", close_s)
+        vol_s = extracted.get("Volume", pd.Series(0.0, index=close_s.index))
     else:
         return None
 
-    if "Close" not in block:
-        return None
-
-    close_s = block["Close"]
-    if isinstance(close_s, pd.DataFrame):
-        close_s = close_s.iloc[:, 0]
-
-    if "Volume" in block:
-        vol_s = block["Volume"]
-        if isinstance(vol_s, pd.DataFrame):
-            vol_s = vol_s.iloc[:, 0]
-    else:
-        vol_s = pd.Series(0.0, index=close_s.index)
-
-    sub = pd.DataFrame({"Close": close_s, "Volume": vol_s}).dropna(subset=["Close"])
+    sub = pd.DataFrame({"Close": close_s, "High": high_s, "Low": low_s, "Volume": vol_s}).dropna(subset=["Close"])
     return sub if len(sub) >= 60 else None
 
 
@@ -214,6 +222,79 @@ def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
     return history_map
 
 
+def _parse_earnings_date(raw_val) -> datetime | None:
+    if raw_val is None:
+        return None
+    if isinstance(raw_val, (list, tuple, pd.Series, np.ndarray)):
+        for elem in raw_val:
+            dt = _parse_earnings_date(elem)
+            if dt is not None:
+                return dt
+        return None
+    if isinstance(raw_val, (int, float)) and not isinstance(raw_val, bool):
+        if math.isnan(raw_val) or raw_val <= 0:
+            return None
+        ts = raw_val / 1000.0 if raw_val > 1e11 else raw_val
+        try:
+            return datetime.fromtimestamp(ts, tz=timezone.utc)
+        except Exception:
+            return None
+    if isinstance(raw_val, datetime):
+        return raw_val if raw_val.tzinfo else raw_val.replace(tzinfo=timezone.utc)
+    if isinstance(raw_val, pd.Timestamp):
+        if pd.isna(raw_val):
+            return None
+        dt = raw_val.to_pydatetime()
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    if isinstance(raw_val, str):
+        s = raw_val.strip()
+        if not s:
+            return None
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        except Exception:
+            return None
+    return None
+
+
+def _extract_next_earnings(t: yf.Ticker, info: dict) -> tuple[str | None, int | None]:
+    now = datetime.now(timezone.utc)
+    candidates = []
+
+    for key in ("earningsTimestamp", "earningsTimestampStart", "earningsTimestampEnd"):
+        dt = _parse_earnings_date(info.get(key))
+        if dt is not None:
+            candidates.append(dt)
+
+    try:
+        cal = getattr(t, "calendar", None)
+        if isinstance(cal, dict):
+            for k in ("Earnings Date", "earningsDate"):
+                dt = _parse_earnings_date(cal.get(k))
+                if dt is not None:
+                    candidates.append(dt)
+        elif cal is not None and not getattr(cal, "empty", True):
+            for idx_label in ("Earnings Date", "earningsDate"):
+                if hasattr(cal, "index") and idx_label in cal.index:
+                    row = cal.loc[idx_label]
+                    vals = row.tolist() if hasattr(row, "tolist") else [row]
+                    for v in vals:
+                        dt = _parse_earnings_date(v)
+                        if dt is not None:
+                            candidates.append(dt)
+    except Exception:
+        pass
+
+    future_dates = [d for d in candidates if (d - now).days >= -1]
+    if not future_dates:
+        return None, None
+
+    nearest = min(future_dates, key=lambda d: abs((d - now).total_seconds()))
+    days_left = max(0, int(round((nearest - now).total_seconds() / 86400.0)))
+    return nearest.strftime("%Y-%m-%d"), days_left
+
+
 def fetch_info_single(sym: str) -> tuple[str, dict]:
     time.sleep(random.uniform(0.10, 0.30))
     try:
@@ -242,14 +323,31 @@ def fetch_info_single(sym: str) -> tuple[str, dict]:
             except Exception:
                 pass
 
+        e_date, e_days = _extract_next_earnings(t, info)
+        info["_earningsDate"] = e_date
+        info["_daysToEarnings"] = e_days
+
         return sym, info
     except Exception:
         return sym, {}
 
 
+def compute_atr14(close: pd.Series, high: pd.Series, low: pd.Series, period: int = 14) -> float:
+    prev_close = close.shift(1)
+    tr1 = (high - low).abs()
+    tr2 = (high - prev_close).abs()
+    tr3 = (low - prev_close).abs()
+    tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+    atr_s = tr.rolling(window=period).mean()
+    val = atr_s.iloc[-1] if len(atr_s) > 0 and pd.notna(atr_s.iloc[-1]) else (high.tail(period) - low.tail(period)).mean()
+    return float(val) if pd.notna(val) and val > 0 else float(close.iloc[-1] * 0.025)
+
+
 def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -> dict | None:
     close = hist["Close"].dropna()
-    volume = hist["Volume"].dropna() if "Volume" in hist else pd.Series(dtype=float)
+    high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
+    low = hist["Low"].reindex(close.index).fillna(close) if "Low" in hist else close
+    volume = hist["Volume"].reindex(close.index).fillna(0.0) if "Volume" in hist else pd.Series(0.0, index=close.index)
 
     if len(close) < 65:
         return None
@@ -273,6 +371,9 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
 
     rsi_s = compute_rsi_series(close, 14)
     rsi = round(float(rsi_s.iloc[-1]), 1) if pd.notna(rsi_s.iloc[-1]) else 50.0
+
+    atr14 = compute_atr14(close, high, low, period=14)
+    atr_pct = round((atr14 / price) * 100.0, 1) if price > 0 else 0.0
 
     avg_vol_20 = float(volume.tail(20).mean()) if len(volume) >= 20 else 0.0
     last_vol = float(volume.iloc[-1]) if len(volume) >= 1 else 0.0
@@ -305,6 +406,8 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
     target_high = info.get("targetHighPrice") if info else None
     target_low = info.get("targetLowPrice") if info else None
     rec_key = (info.get("recommendationKey") or info.get("recommendationMean")) if info else None
+    earnings_date = info.get("_earningsDate") if info else None
+    days_to_earnings = info.get("_daysToEarnings") if info else None
 
     if not info:
         funda_score = 50
@@ -401,6 +504,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
     ref_buy1 = min(price, sma20, sma50) if price > sma50 else min(sma20, sma50)
     buy_zone_1_low = round(ref_buy1 * 0.97, 2)
     buy_zone_1_high = round(ref_buy1 * 1.01, 2)
+    buy_zone_1_mid = round((buy_zone_1_low + buy_zone_1_high) / 2.0, 2)
     dist_bz1_pct = round(((price - buy_zone_1_high) / buy_zone_1_high) * 100.0, 1) if buy_zone_1_high > 0 else 0.0
 
     ref_buy2 = min(sma200, low_60d * 1.03) if sma200 > 0 else low_60d
@@ -408,12 +512,28 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
         ref_buy2 = round(buy_zone_1_low * 0.92, 2)
     buy_zone_2_low = round(ref_buy2 * 0.96, 2)
     buy_zone_2_high = round(ref_buy2 * 1.01, 2)
+    buy_zone_2_mid = round((buy_zone_2_low + buy_zone_2_high) / 2.0, 2)
 
     sell_ref = high_52w
     if isinstance(target_mean, (int, float)) and target_mean > price * 1.03:
         sell_ref = max(high_52w, float(target_mean))
     sell_zone_low = round(sell_ref * 0.97, 2)
     sell_zone_high = round(sell_ref * 1.03, 2)
+    sell_zone_mid = round((sell_zone_low + sell_zone_high) / 2.0, 2)
+
+    stop_loss = round(max(0.01, buy_zone_1_low - (1.5 * atr14)), 2)
+    risk_per_share = max(0.01, buy_zone_1_mid - stop_loss)
+    reward_per_share = max(0.0, sell_zone_mid - buy_zone_1_mid)
+    rr_ratio = round(reward_per_share / risk_per_share, 2) if reward_per_share > 0 else 0.0
+
+    if atr_pct <= 2.0:
+        max_lev = 8
+    elif atr_pct <= 3.5:
+        max_lev = 5
+    elif atr_pct <= 5.5:
+        max_lev = 3
+    else:
+        max_lev = 2
 
     upside_pct = None
     if isinstance(target_mean, (int, float)) and target_mean > 0 and price > 0:
@@ -464,6 +584,13 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
         "high52w": round(high_52w, 2),
         "distHighPct": round(dist_52w, 1),
         "distBuyZone1Pct": dist_bz1_pct,
+        "atr14": round(atr14, 2),
+        "atrPct": atr_pct,
+        "stopLoss": stop_loss,
+        "rrRatio": rr_ratio,
+        "maxSuggestedLeverage": max_lev,
+        "earningsDate": earnings_date,
+        "daysToEarnings": days_to_earnings,
         "chance": chance,
         "risk": risk,
         "tech_score": tech_score,
@@ -485,8 +612,11 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -
         "buyZone1": f"{buy_zone_1_low} – {buy_zone_1_high}",
         "buyZone1Low": buy_zone_1_low,
         "buyZone1High": buy_zone_1_high,
+        "buyZone1Mid": buy_zone_1_mid,
         "buyZone2": f"{buy_zone_2_low} – {buy_zone_2_high}",
+        "buyZone2Mid": buy_zone_2_mid,
         "sellZone": f"{sell_zone_low} – {sell_zone_high}",
+        "sellZoneMid": sell_zone_mid,
         "history": history_pts,
         "sma50Series": sma50_pts,
         "rsiSeries": rsi_pts,
@@ -507,6 +637,8 @@ def mark_dynamic_focus_list(
         if item["avgVolume"] < 750_000:
             continue
         if item["rsi"] > 65:
+            continue
+        if item.get("daysToEarnings") is not None and item["daysToEarnings"] <= 5:
             continue
 
         near_entry = (item["distBuyZone1Pct"] <= 3.5 and item["rsi"] >= 35)

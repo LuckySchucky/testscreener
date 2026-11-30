@@ -1,0 +1,33 @@
+name: Code Check
+
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - '*.py'
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Python Syntax
+        run: python -m py_compile update_screener.py backtest.py
+      - name: JavaScript Syntax (index.html + sw.js)
+        run: |
+          python - <<'PY'
+          import re, subprocess, sys
+          html = open('index.html', encoding='utf-8').read()
+          js = re.findall(r'<script[^>]*>(.*?)</script>', html, re.S)
+          open('/tmp/app.js', 'w', encoding='utf-8').write('\n'.join(js))
+          rc = subprocess.call(['node', '--check', '/tmp/app.js'])
+          rc |= subprocess.call(['node', '--check', 'sw.js'])
+          sys.exit(rc)
+          PY
+      - name: JSON prüfen
+        run: python -c "import json; [json.load(open(f, encoding='utf-8')) for f in ('data.json','manifest.json')]"

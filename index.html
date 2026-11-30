@@ -37,7 +37,7 @@
     }
 
     .container {
-      max-width: 1520px;
+      max-width: 1460px;
       margin: 0 auto;
       padding: 24px 20px;
     }
@@ -170,55 +170,6 @@
       font-weight: 700;
       margin-top: 4px;
       color: var(--text-primary);
-    }
-
-    .preset-bar {
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 18px;
-      margin-bottom: 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .preset-label {
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-secondary);
-    }
-
-    .preset-buttons {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .preset-btn {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-primary);
-      padding: 7px 13px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .preset-btn:hover {
-      border-color: var(--accent-secondary);
-    }
-
-    .preset-btn.active {
-      background: var(--accent-glow);
-      border-color: var(--accent);
-      color: #6ee7b7;
     }
 
     .filter-panel {
@@ -361,7 +312,7 @@
       color: var(--text-primary);
       padding: 10px 16px;
       border-radius: 12px;
-      width: 300px;
+      width: 320px;
       max-width: 100%;
       font-size: 14px;
       outline: none;
@@ -377,7 +328,7 @@
       color: var(--text-secondary);
       padding: 9px 14px;
       border-radius: 12px;
-      font-size: 12.5px;
+      font-size: 13px;
       cursor: pointer;
       user-select: none;
     }
@@ -460,18 +411,6 @@
       color: var(--text-muted);
     }
 
-    .core-badge {
-      display: inline-block;
-      margin-left: 6px;
-      padding: 1px 6px;
-      border-radius: 6px;
-      font-size: 10.5px;
-      font-weight: 600;
-      background: rgba(6, 182, 212, 0.16);
-      color: #67e8f9;
-      border: 1px solid rgba(6, 182, 212, 0.35);
-    }
-
     .pos-val {
       color: #34d399;
       font-weight: 600;
@@ -480,11 +419,6 @@
     .neg-val {
       color: #f87171;
       font-weight: 600;
-    }
-
-    .zone-hit {
-      color: #34d399;
-      font-weight: 700;
     }
 
     .badge {
@@ -829,17 +763,6 @@
       </div>
     </section>
 
-    <section class="preset-bar">
-      <div class="preset-label">Setup-Presets (Swing &amp; Hebel)</div>
-      <div class="preset-buttons">
-        <button class="preset-btn" data-preset="trend_swing">Trend-Swing (Tech ≥ 70 · RS &gt; 0)</button>
-        <button class="preset-btn" data-preset="pullback">Pullback-Chance (SMA-Support)</button>
-        <button class="preset-btn" data-preset="breakout">Ausbruch &amp; Rebound</button>
-        <button class="preset-btn" data-preset="hebel_liquid">Hebel-Liquid (≥ 1 Mio. Vol.)</button>
-        <button class="preset-btn" data-preset="core_only">Fokus-Liste</button>
-      </div>
-    </section>
-
     <section class="filter-panel">
       <div>
         <div class="filter-group">
@@ -855,7 +778,7 @@
           <div class="pill-wrap" id="statusFilters"></div>
         </div>
         <div class="filter-group">
-          <div class="filter-title">Setup-Typ</div>
+          <div class="filter-title">Setup-Typ / Fokus-Tag</div>
           <div class="pill-wrap" id="tagFilters"></div>
         </div>
       </div>
@@ -912,8 +835,6 @@
       <div class="toolbar-left">
         <input type="text" id="searchInput" class="search-input" placeholder="Suche nach Name, Ticker, Setup, Land..." />
         <button class="toggle-chip" id="outperformToggle">Nur Outperformer (RS 3M &gt; 0)</button>
-        <button class="toggle-chip" id="nearZoneToggle">Nahe Kaufzone 1 (≤ +3 %)</button>
-        <button class="toggle-chip" id="nonOverboughtToggle">RSI ≤ 65</button>
       </div>
       <button class="btn-reset" id="resetBtn">Filter zurücksetzen</button>
     </div>
@@ -924,7 +845,6 @@
           <tr>
             <th data-sort="name">Unternehmen ↕</th>
             <th data-sort="price">Kurs ↕</th>
-            <th data-sort="distBuyZone1Pct">Abst. KZ1 ↕</th>
             <th data-sort="rating">Signal ↕</th>
             <th data-sort="status">Chart-Phase ↕</th>
             <th data-sort="chance">Chance ↕</th>
@@ -997,13 +917,14 @@
           </div>
         </div>
         <div class="guide-step">
-          <h3>2. Kauf- &amp; Verkaufszonen und „Abst. KZ1“</h3>
-          <p><strong>Abst. KZ1:</strong> Zeigt den prozentualen Abstand des aktuellen Kurses zur oberen Kante von Kaufzone 1. Werte <strong>≤ +3,0 %</strong> (grün) liegen direkt in oder nah an der Einstiegszone.<br/>
-          <strong>Kaufzone 2 &amp; Zielzone:</strong> Orientieren sich an SMA 200 / 60T-Tief bzw. 52W-Hoch und Analystenziel.</p>
+          <h3>2. Kauf- &amp; Verkaufszonen im Detail-Modal</h3>
+          <p><strong>Kaufzone 1 (Pullback):</strong> Orientiert sich am kurz- bis mittelfristigen Trend-Support (SMA 20 / SMA 50).<br/>
+          <strong>Kaufzone 2 (Tiefer Support):</strong> Orientiert sich am SMA 200 bzw. 60-Tage-Tief als Auffangzone.<br/>
+          <strong>Ziel- / Gewinnzone:</strong> Orientiert sich am 52W-Hoch sowie dem mittleren Analysten-Kursziel.</p>
         </div>
         <div class="guide-step">
-          <h3>3. Presets für Swing &amp; Hebel</h3>
-          <p>Nutze oben die Presets (<strong>Trend-Swing</strong>, <strong>Pullback-Chance</strong>, <strong>Ausbruch &amp; Rebound</strong>, <strong>Hebel-Liquid</strong>, <strong>Fokus-Liste</strong>) und kombiniere sie bei Bedarf mit <strong>Nahe Kaufzone 1 (≤ +3 %)</strong> und <strong>RSI ≤ 65</strong>.</p>
+          <h3>3. Morgen-Routine</h3>
+          <p>Filtere nach <strong>kaufen</strong> oder den Setup-Tags <strong>Pullback-Chance / Ausbruch-Setup</strong>, aktiviere <strong>Nur Outperformer (RS 3M &gt; 0)</strong> und prüfe im Detail-Fenster Zonen, SMA 50/200 sowie RSI.</p>
         </div>
       </div>
     </div>
@@ -1016,10 +937,6 @@
     let selectedStatuses = new Set();
     let selectedTags = new Set();
     let onlyOutperformers = false;
-    let onlyNearZone1 = false;
-    let onlyNonOverbought = false;
-    let onlyCore = false;
-    let activePreset = null;
     let sortKey = 'tech_score';
     let sortAsc = false;
 
@@ -1137,12 +1054,7 @@
         ? s.buyZone1
         : (Number.isFinite(b1Low) && Number.isFinite(b1High) ? `${b1Low.toFixed(2)} – ${b1High.toFixed(2)}` : '—');
 
-      let distBz1Pct = s.distBuyZone1Pct;
-      if (distBz1Pct == null && Number.isFinite(priceNum) && Number.isFinite(b1High) && b1High > 0) {
-        distBz1Pct = +(((priceNum - b1High) / b1High) * 100.0).toFixed(1);
-      }
-
-      return { b1Text, b1Low, b1High, b2Text, sellText, distBz1Pct };
+      return { b1Text, b1Low, b1High, b2Text, sellText };
     }
 
     function normalizeStock(s) {
@@ -1153,19 +1065,15 @@
       const momNum = Number(s.mom3m);
       const rsNum = Number(s.rs3m);
       const distNum = Number(s.distHighPct);
-      const distBz1Num = Number(s.distBuyZone1Pct);
       const rsiNum = Number(s.rsi);
       const volNum = Number(s.avgVolume ?? 0);
-      const isCore = Boolean(s.is_core ?? s.tag === 'Fokus-Liste');
-
-      const base = {
+      return {
         name: String(s.name || s.ticker || 'Unbekannt'),
         ticker: String(s.ticker || ''),
         isin: String(s.isin || '—'),
-        is_core: isCore,
         strategy: String(s.strategy || 'Wachstum'),
-        tag: String(s.setup_label || (s.tag && s.tag !== 'Fokus-Liste' ? s.tag : '') || ''),
-        setup_label: String(s.setup_label || (s.tag && s.tag !== 'Fokus-Liste' ? s.tag : '') || ''),
+        tag: String(s.tag || ''),
+        setup_label: String(s.setup_label || ''),
         chance: Number.isFinite(chance) ? Math.max(1, Math.min(5, chance)) : 3,
         risk: Number.isFinite(risk) ? Math.max(1, Math.min(5, risk)) : 3,
         rating: String(s.rating || 'halten'),
@@ -1180,7 +1088,6 @@
         sma200: s.sma200 ?? '—',
         high52w: s.high52w ?? '—',
         distHighPct: s.distHighPct != null && Number.isFinite(distNum) ? distNum : null,
-        distBuyZone1Pct: s.distBuyZone1Pct != null && Number.isFinite(distBz1Num) ? distBz1Num : null,
         rsi: s.rsi != null && Number.isFinite(rsiNum) ? rsiNum : null,
         mom3m: s.mom3m != null && Number.isFinite(momNum) ? momNum : null,
         rs3m: s.rs3m != null && Number.isFinite(rsNum) ? rsNum : null,
@@ -1203,12 +1110,6 @@
         sma50Series: Array.isArray(s.sma50Series) ? s.sma50Series : [],
         rsiSeries: Array.isArray(s.rsiSeries) ? s.rsiSeries : []
       };
-
-      if (base.distBuyZone1Pct == null) {
-        const z = computeFallbackZones(base);
-        base.distBuyZone1Pct = z.distBz1Pct;
-      }
-      return base;
     }
 
     async function loadData() {
@@ -1237,65 +1138,9 @@
       render();
     }
 
-    function clearActivePreset() {
-      activePreset = null;
-      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-    }
-
-    function applyPreset(name) {
-      resetStateOnly();
-      activePreset = name;
-      document.querySelectorAll('.preset-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.preset === name);
-      });
-
-      if (name === 'trend_swing') {
-        selectedRatings.add('kaufen');
-        document.getElementById('techMin').value = 70;
-        document.getElementById('fundaMin').value = 60;
-        document.getElementById('volMin').value = 500000;
-        onlyOutperformers = true;
-      } else if (name === 'pullback') {
-        selectedTags.add('Pullback-Chance');
-        selectedStatuses.add('Gesunder Rücksetzer');
-        document.getElementById('fundaMin').value = 60;
-        document.getElementById('volMin').value = 500000;
-      } else if (name === 'breakout') {
-        selectedTags.add('Ausbruch-Setup');
-        selectedTags.add('Boden-Rebound');
-        document.getElementById('techMin').value = 55;
-        document.getElementById('volMin').value = 500000;
-      } else if (name === 'hebel_liquid') {
-        selectedRatings.add('kaufen');
-        document.getElementById('volMin').value = 1000000;
-        document.getElementById('riskMax').value = 4;
-        onlyOutperformers = true;
-      } else if (name === 'core_only') {
-        onlyCore = true;
-      }
-
-      syncPillClasses();
-      syncToggleClasses();
-      render();
-    }
-
-    function syncPillClasses() {
-      document.querySelectorAll('.r-pill').forEach(btn => btn.classList.toggle('active', selectedRatings.has(btn.dataset.val)));
-      document.querySelectorAll('.stg-pill').forEach(btn => btn.classList.toggle('active', selectedStrategies.has(btn.dataset.val)));
-      document.querySelectorAll('.st-pill').forEach(btn => btn.classList.toggle('active', selectedStatuses.has(btn.dataset.val)));
-      document.querySelectorAll('.tg-pill').forEach(btn => btn.classList.toggle('active', selectedTags.has(btn.dataset.val)));
-    }
-
-    function syncToggleClasses() {
-      document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
-      document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
-      document.getElementById('nonOverboughtToggle').classList.toggle('active', onlyNonOverbought);
-    }
-
     function bindPillClicks(selector, targetSet) {
       document.querySelectorAll(selector).forEach(btn => {
         btn.addEventListener('click', () => {
-          clearActivePreset();
           const val = btn.dataset.val;
           if (targetSet.has(val)) {
             targetSet.delete(val);
@@ -1355,21 +1200,18 @@
       let filtered = allStocks.filter(s => {
         const tech = getTechScore(s);
         const funda = getFundaScore(s);
-        if (onlyCore && !s.is_core) return false;
         if (selectedRatings.size && !selectedRatings.has(s.rating)) return false;
         if (selectedStrategies.size && !selectedStrategies.has(s.strategy)) return false;
         if (selectedStatuses.size && !selectedStatuses.has(s.status)) return false;
         if (selectedTags.size && !selectedTags.has(s.tag)) return false;
         if (onlyOutperformers && (s.rs3m == null || s.rs3m <= 0)) return false;
-        if (onlyNearZone1 && (s.distBuyZone1Pct == null || s.distBuyZone1Pct > 3.0)) return false;
-        if (onlyNonOverbought && (s.rsi == null || s.rsi > 65)) return false;
         if (tech < tMin || tech > tMax) return false;
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
         if (s.risk > rMax) return false;
         if (vMin > 0 && s.avgVolume < vMin) return false;
         if (q) {
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.strategy} ${s.tag} ${s.setup_label} ${s.is_core ? 'fokus-liste' : ''}`.toLowerCase();
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.strategy} ${s.tag} ${s.setup_label}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1402,17 +1244,13 @@
         const rsCls = s.rs3m != null ? (s.rs3m >= 0 ? 'pos-val' : 'neg-val') : '';
         const rsText = s.rs3m != null ? `${s.rs3m > 0 ? '+' : ''}${s.rs3m}%` : '—';
         const distText = s.distHighPct != null ? `${s.distHighPct}%` : '—';
-        const bz1Cls = s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 3.0 ? 'zone-hit' : '';
-        const bz1Text = s.distBuyZone1Pct != null ? `${s.distBuyZone1Pct > 0 ? '+' : ''}${s.distBuyZone1Pct}%` : '—';
-        const coreChip = s.is_core ? '<span class="core-badge">Fokus</span>' : '';
         return `
           <tr data-idx="${idx}">
             <td>
-              <div class="stock-name">${s.name}${coreChip}</div>
+              <div class="stock-name">${s.name}</div>
               <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
-            <td><span class="${bz1Cls}">${bz1Text}</span></td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
             <td><span class="status-chip">${s.status}</span></td>
             <td><div class="chance-dots">${dots}</div></td>
@@ -1600,41 +1438,6 @@
       }
     }
 
-    function resetStateOnly() {
-      selectedRatings.clear();
-      selectedStrategies.clear();
-      selectedStatuses.clear();
-      selectedTags.clear();
-      onlyOutperformers = false;
-      onlyNearZone1 = false;
-      onlyNonOverbought = false;
-      onlyCore = false;
-      activePreset = null;
-      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('searchInput').value = '';
-      document.getElementById('techMin').value = 0;
-      document.getElementById('techMax').value = 100;
-      document.getElementById('fundaMin').value = 0;
-      document.getElementById('fundaMax').value = 100;
-      document.getElementById('chanceMin').value = 1;
-      document.getElementById('riskMax').value = 5;
-      document.getElementById('volMin').value = 0;
-      syncPillClasses();
-      syncToggleClasses();
-    }
-
-    document.querySelectorAll('.preset-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const p = btn.dataset.preset;
-        if (activePreset === p) {
-          resetStateOnly();
-          render();
-        } else {
-          applyPreset(p);
-        }
-      });
-    });
-
     document.getElementById('modalClose').onclick = () => document.getElementById('modalBackdrop').classList.remove('open');
     document.getElementById('modalBackdrop').onclick = (e) => {
       if (e.target.id === 'modalBackdrop') document.getElementById('modalBackdrop').classList.remove('open');
@@ -1648,33 +1451,13 @@
 
     const outBtn = document.getElementById('outperformToggle');
     outBtn.addEventListener('click', () => {
-      clearActivePreset();
       onlyOutperformers = !onlyOutperformers;
       outBtn.classList.toggle('active', onlyOutperformers);
       render();
     });
 
-    const nearBtn = document.getElementById('nearZoneToggle');
-    nearBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlyNearZone1 = !onlyNearZone1;
-      nearBtn.classList.toggle('active', onlyNearZone1);
-      render();
-    });
-
-    const rsiBtn = document.getElementById('nonOverboughtToggle');
-    rsiBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlyNonOverbought = !onlyNonOverbought;
-      rsiBtn.classList.toggle('active', onlyNonOverbought);
-      render();
-    });
-
     ['searchInput', 'techMin', 'techMax', 'fundaMin', 'fundaMax', 'chanceMin', 'riskMax', 'volMin'].forEach(id => {
-      document.getElementById(id).addEventListener('input', () => {
-        clearActivePreset();
-        render();
-      });
+      document.getElementById(id).addEventListener('input', render);
     });
 
     document.querySelectorAll('th[data-sort]').forEach(th => {
@@ -1687,7 +1470,21 @@
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {
-      resetStateOnly();
+      selectedRatings.clear();
+      selectedStrategies.clear();
+      selectedStatuses.clear();
+      selectedTags.clear();
+      onlyOutperformers = false;
+      outBtn.classList.remove('active');
+      document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      document.getElementById('searchInput').value = '';
+      document.getElementById('techMin').value = 0;
+      document.getElementById('techMax').value = 100;
+      document.getElementById('fundaMin').value = 0;
+      document.getElementById('fundaMax').value = 100;
+      document.getElementById('chanceMin').value = 1;
+      document.getElementById('riskMax').value = 5;
+      document.getElementById('volMin').value = 0;
       render();
     });
 

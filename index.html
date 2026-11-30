@@ -1391,6 +1391,7 @@
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
         <button class="toggle-chip" id="regimeToggle" title="Blendet Longs aus, die zum aktuellen Marktregime nicht passen">Regime-Filter</button>
+        <button class="toggle-chip" id="valToggle" title="Blendet Werte mit roter Bewertungs-Ampel aus (Werte ohne Einschätzung bleiben)">Nicht teuer</button>
         <button class="toggle-chip" id="smallcapToggle" title="Nur Werte aus dem Russell 2000 (Small-Cap-Scan)">Small-Caps</button>
       </div>
       <div class="toolbar-right">
@@ -1421,6 +1422,7 @@
             <th data-sort="chance">Chance ↕</th>
             <th data-sort="tech_score">Tech ↕</th>
             <th data-sort="funda_score">Funda ↕</th>
+            <th data-sort="valScore" title="Bewertungs-Ampel (Forward-KGV vs. Sektor, Kursziel)">Bewertung ↕</th>
             <th data-sort="rs3m">RS 3M ↕</th>
             <th data-sort="rsi">RSI ↕</th>
           </tr>
@@ -1530,22 +1532,10 @@
         <div class="guide-step">
           <h3>3. Marktregime, Regime-Filter &amp; Marktbreite</h3>
           <div class="guide-matrix">
-            <div class="matrix-card">
-              <strong>Risk-On</strong>
-              S&amp;P 500 über SMA 50 &amp; 200 und 3M-Rendite ≥ 0. Der Regime-Filter schränkt nichts ein.
-            </div>
-            <div class="matrix-card">
-              <strong>Selektiv</strong>
-              Gemischte Signale. Longs brauchen RS 3M &gt; 0 und Kurs über SMA 200.
-            </div>
-            <div class="matrix-card">
-              <strong>Risk-Off</strong>
-              S&amp;P 500 unter SMA 50 &amp; 200. Longs brauchen RS 3M &gt; 3 und Kurs über SMA 200.
-            </div>
-            <div class="matrix-card">
-              <strong>Marktbreite</strong>
-              Anteil deiner Werte über SMA 50/200 (Regime-Karte). Liegt sie deutlich über dem Index-Signal, ist der Markt breiter als der S&amp;P 500.
-            </div>
+            <div class="matrix-card"><strong>Risk-On</strong>S&amp;P 500 über SMA 50 &amp; 200 und 3M-Rendite ≥ 0. Der Regime-Filter schränkt nichts ein.</div>
+            <div class="matrix-card"><strong>Selektiv</strong>Gemischte Signale. Longs brauchen RS 3M &gt; 0 und Kurs über SMA 200.</div>
+            <div class="matrix-card"><strong>Risk-Off</strong>S&amp;P 500 unter SMA 50 &amp; 200. Longs brauchen RS 3M &gt; 3 und Kurs über SMA 200.</div>
+            <div class="matrix-card"><strong>Marktbreite</strong>Anteil deiner Werte über SMA 50/200 (Regime-Karte). Liegt sie deutlich über dem Index-Signal, ist der Markt breiter als der S&amp;P 500.</div>
           </div>
           <p>Der Button <strong>Regime-Filter</strong> blendet Longs aus, die diese Regel verfehlen. Short-Kandidaten bleiben sichtbar. Der Punkt „Regime-Check“ in der Checkliste wirkt auch ohne Button auf „Sauberer Einkauf“.</p>
         </div>
@@ -1555,6 +1545,16 @@
           <p><strong>Journal:</strong> Trades mit Einstieg, Stopp und Stückzahl erfassen. Die App zeigt Trefferquote und R-Multiple. Die Daten bleiben nur in diesem Browser, daher regelmäßig als CSV exportieren.</p>
           <p><strong>Backtest:</strong> Wertet gespeicherte Score-Snapshots aus. Aussagekräftig erst nach mehreren Wochen Historie.</p>
           <p><strong>Alerts:</strong> Neue Fokus-Werte, Regimewechsel sowie für Watchlist-Werte Kaufzone, Earnings und Short-Setups kommen per ntfy aufs Handy (Datei <code>watchlist.json</code> im Repo nötig).</p>
+        </div>
+        <div class="guide-step">
+          <h3>5. Bewertungs-Ampel</h3>
+          <div class="guide-matrix">
+            <div class="matrix-card"><strong>● Grün · Eher günstig</strong>Forward-KGV höchstens 80 % des Sektor-Medians und/oder mindestens 20 % Luft bis zum mittleren Analysten-Kursziel.</div>
+            <div class="matrix-card"><strong>● Gelb · Neutral</strong>Signale gleichen sich aus oder liegen im Mittelfeld.</div>
+            <div class="matrix-card"><strong>● Rot · Eher teuer</strong>Forward-KGV mindestens 40 % über dem Sektor-Median und/oder Kurs über dem mittleren Kursziel.</div>
+            <div class="matrix-card"><strong>⚠ Hinweise</strong>Kursziele weit gestreut (Spanne ≥ 80 % des Mittelwerts), kein positives KGV oder Cash-Burn: dann ist die Ampel nur ein grober Anhaltspunkt.</div>
+          </div>
+          <p>Die Ampel ist <strong>Kontext, kein Kaufsignal</strong>: Sie sagt, ob ein Trend-Setup auf einer teuren oder günstigen Bewertung steht, nicht wann der Kurs dorthin läuft. Analysten-Kursziele sind im Schnitt zu optimistisch. Der Filter „Nicht teuer“ blendet rote Werte aus (Werte ohne Einschätzung bleiben sichtbar).</p>
         </div>
       </div>
     </div>
@@ -1585,6 +1585,7 @@
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
     let onlyRegimeOk = false;
+    let onlyNotExpensive = false;
     let onlySmallcap = false;
     let marketBreadth = null;
     let onlyCore = false;
@@ -2048,6 +2049,83 @@
       }) + ' Uhr';
     }
 
+    let sectorPe = {};
+
+    function medianOf(arr) {
+      const a = arr.slice().sort((x, y) => x - y);
+      const m = Math.floor(a.length / 2);
+      return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+    }
+
+    function valuationSignal(s) {
+      const pe = Number(s.forwardPE);
+      const hasPe = Number.isFinite(pe) && pe > 0 && pe < 200;
+      const med = sectorPe[s.sector] || null;
+      const peRatio = hasPe && med ? pe / med : null;
+      const up = s.upsidePct != null && Number.isFinite(Number(s.upsidePct)) ? Number(s.upsidePct) : null;
+      const hi = Number(s.targetHigh), lo = Number(s.targetLow), mean = Number(s.targetMean);
+      const spread = (hi > 0 && lo > 0 && mean > 0) ? (hi - lo) / mean * 100 : null;
+      const wide = spread != null && spread >= 80;
+      const flags = [];
+      let pts = 0, used = 0;
+
+      if (hasPe) {
+        used++;
+        if (peRatio != null) {
+          if (peRatio <= 0.8) pts++;
+          else if (peRatio >= 1.4) pts--;
+        } else if (pe <= 12) pts++;
+        else if (pe >= 40) pts--;
+      } else {
+        flags.push('Kein positives Forward-KGV (Verlust oder zu wenig Daten)');
+      }
+      if (up != null) {
+        if (wide) {
+          flags.push(`Analystenziele weit gestreut (Spanne ${Math.round(spread)} % des Mittelwerts) – Kursziel nur mit Vorsicht lesen`);
+        } else {
+          used++;
+          if (up >= 20) pts++;
+          else if (up <= 0) pts--;
+        }
+      }
+      if (s.cashBurn) flags.push('Cash-Burn: Bewertung über Gewinne wenig aussagekräftig');
+      if (used === 1) flags.push('Nur ein Bewertungssignal verfügbar');
+
+      let valScore = -9, valLabel = 'Keine Einschätzung', valColor = 'var(--text-muted)';
+      if (used > 0) {
+        if (pts >= 1) { valScore = 1; valLabel = 'Eher günstig'; valColor = 'var(--buy)'; }
+        else if (pts <= -1) { valScore = -1; valLabel = 'Eher teuer'; valColor = 'var(--sell)'; }
+        else { valScore = 0; valLabel = 'Neutral'; valColor = 'var(--hold)'; }
+      }
+      const parts = [];
+      if (hasPe) parts.push(peRatio != null ? `KGV ${pe.toFixed(1)} vs. Sektor-Median ${med.toFixed(1)} (${peRatio.toFixed(2)}×)` : `KGV ${pe.toFixed(1)}`);
+      if (up != null) parts.push(`Kursziel ${up > 0 ? '+' : ''}${up}%`);
+      return { valScore, valLabel, valColor, valFlags: flags, valParts: parts };
+    }
+
+    function computeValuationAll() {
+      const by = {};
+      allStocks.forEach(s => {
+        const pe = Number(s.forwardPE);
+        if (Number.isFinite(pe) && pe > 0 && pe < 200 && s.sector) (by[s.sector] = by[s.sector] || []).push(pe);
+      });
+      sectorPe = {};
+      Object.entries(by).forEach(([k, arr]) => { if (arr.length >= 8) sectorPe[k] = medianOf(arr); });
+      allStocks.forEach(s => Object.assign(s, valuationSignal(s)));
+    }
+
+    function valDot(s) {
+      const tip = [`${s.valLabel}`, ...(s.valParts || []), ...(s.valFlags || []).map(f => '⚠ ' + f)].join('\n').replaceAll('"', "'");
+      return `<span title="${tip}" style="color:${s.valColor};font-size:15px;">●</span>${(s.valFlags && s.valFlags.length && s.valScore !== -9) ? ' <span style="color:var(--hold);font-size:11px;">⚠</span>' : ''}`;
+    }
+
+    function valText(s) {
+      const bits = [s.valLabel];
+      if (s.valParts && s.valParts.length) bits.push(s.valParts.join(' · '));
+      if (s.valFlags && s.valFlags.length) bits.push('⚠ ' + s.valFlags.join(' · '));
+      return bits.join(' — ');
+    }
+
     function showDataWarnings(list) {
       const el = document.getElementById('lastUpdated');
       if (!el || !Array.isArray(list) || !list.length) return;
@@ -2245,6 +2323,7 @@
         const json = JSON.parse(text);
         const rawList = Array.isArray(json.stocks) ? json.stocks : (Array.isArray(json) ? json : []);
         allStocks = rawList.map(normalizeStock).filter(Boolean);
+        computeValuationAll();
         sectorRadarList = Array.isArray(json.sector_radar) ? json.sector_radar : [];
         marketRegimeLabel = json.market_regime || '—';
         marketBreadth = json.breadth || null;
@@ -2331,6 +2410,7 @@
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
       document.getElementById('regimeToggle').classList.toggle('active', onlyRegimeOk);
       document.getElementById('smallcapToggle').classList.toggle('active', onlySmallcap);
+      document.getElementById('valToggle').classList.toggle('active', onlyNotExpensive);
     }
 
     function bindPillClicks(selector, targetSet) {
@@ -2393,6 +2473,7 @@
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
       if (onlyNearZone1) chips.push({ label: 'Nahe KZ1 (≤ +3%)', clear: () => { onlyNearZone1 = false; } });
       if (onlyRegimeOk) chips.push({ label: 'Regime-Filter', clear: () => { onlyRegimeOk = false; } });
+      if (onlyNotExpensive) chips.push({ label: 'Bewertung: nicht teuer', clear: () => { onlyNotExpensive = false; } });
       if (onlySmallcap) chips.push({ label: 'Small-Caps (R2000)', clear: () => { onlySmallcap = false; } });
       if (selectedIndustry) chips.push({ label: `Branche: ${selectedIndustry}`, clear: () => { selectedIndustry = ''; renderSectorRadar(); } });
       if (selectedSector) chips.push({ label: `Sektor: ${selectedSector}`, clear: () => { selectedSector = ''; document.getElementById('sectorSelect').value = ''; } });
@@ -2474,6 +2555,7 @@
         if (onlyNearZone1 && (s.distBuyZone1Pct == null || s.distBuyZone1Pct > 3.0)) return false;
         if (onlyRegimeOk && !s.isShortCandidate && !regimeOk(s)) return false;
         if (onlySmallcap && !s.smallcap) return false;
+        if (onlyNotExpensive && s.valScore === -1) return false;
         if (tech < tMin || tech > tMax) return false;
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
@@ -2577,6 +2659,7 @@
                 <strong>${funda}</strong>
               </div>
             </td>
+            <td>${valDot(s)}</td>
             <td><span class="${rsCls}">${rsText}</span></td>
             <td><span class="${rsiCls}">${s.rsi != null ? s.rsi : '—'}</span></td>
           </tr>
@@ -2676,7 +2759,7 @@
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
         'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
-        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Notiz'
+        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Bewertung', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
@@ -2716,6 +2799,7 @@
         s.rsi ?? '',
         s.gapRiskPct ?? '',
         s.isin || '',
+        s.valLabel || '',
         notesMap[s.ticker] || ''
       ].map(csvCell).join(';'));
 
@@ -2938,6 +3022,7 @@
         <div class="metric-item"><span>SMA 50 / SMA 200</span><strong>${s.sma50} / ${s.sma200}</strong></div>
         <div class="metric-item"><span>RSI (14) / Ø Volumen</span><strong>${s.rsi ?? '—'} / ${formatVol(s.avgVolume)}</strong></div>
         <div class="metric-item"><span>Forward KGV / Umsatz %</span><strong>${s.forwardPE} / ${s.revGrowth != null ? s.revGrowth + '%' : '—'}</strong></div>
+        <div class="metric-item" style="grid-column:1/-1;"><span>Bewertung (Ampel)</span><strong><span style="color:${s.valColor};">●</span> ${valText(s)}</strong></div>
         <div class="metric-item"><span>Short-Float</span><strong>${s.shortFloatPct != null ? s.shortFloatPct + '%' : '—'}</strong></div>
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
       `;
@@ -3166,6 +3251,7 @@
       onlyOutperformers = false;
       onlyNearZone1 = false;
       onlyRegimeOk = false;
+      onlyNotExpensive = false;
       onlySmallcap = false;
       onlyCore = false;
       activePreset = null;
@@ -3268,6 +3354,14 @@
       clearActivePreset();
       onlyRegimeOk = !onlyRegimeOk;
       regimeBtn.classList.toggle('active', onlyRegimeOk);
+      render();
+    });
+
+    const valBtn = document.getElementById('valToggle');
+    valBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyNotExpensive = !onlyNotExpensive;
+      valBtn.classList.toggle('active', onlyNotExpensive);
       render();
     });
 

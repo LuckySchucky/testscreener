@@ -260,4 +260,247 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
         tech_score += 10
     tech_score = max(0, min(100, tech_score))
 
-    rev
+    rev_growth = info.get("revenueGrowth") if info else None
+    roe = info.get("returnOnEquity") if info else None
+    profit_margin = info.get("profitMargins") if info else None
+    fwd_pe = info.get("forwardPE") if info else None
+    debt_eq = info.get("debtToEquity") if info else None
+    div_yield = info.get("dividendYield") if info else None
+    target_mean = info.get("targetMeanPrice") if info else None
+    target_high = info.get("targetHighPrice") if info else None
+    target_low = info.get("targetLowPrice") if info else None
+    rec_key = info.get("recommendationKey") if info else None
+
+    if not info:
+        funda_score = 50
+    else:
+        funda_score = 45
+        if isinstance(rev_growth, (int, float)):
+            if rev_growth > 0.20:
+                funda_score += 20
+            elif rev_growth > 0.08:
+                funda_score += 12
+            elif rev_growth > 0:
+                funda_score += 5
+            else:
+                funda_score -= 10
+
+        if isinstance(roe, (int, float)):
+            if roe > 0.18:
+                funda_score += 15
+            elif roe > 0.08:
+                funda_score += 8
+            elif roe < 0:
+                funda_score -= 10
+
+        if isinstance(profit_margin, (int, float)):
+            if profit_margin > 0.15:
+                funda_score += 15
+            elif profit_margin > 0.05:
+                funda_score += 8
+            elif profit_margin < 0:
+                funda_score -= 8
+
+        if isinstance(fwd_pe, (int, float)) and 0 < fwd_pe < 25:
+            funda_score += 10
+
+        if isinstance(debt_eq, (int, float)) and debt_eq > 200:
+            funda_score -= 10
+
+        funda_score = max(0, min(100, funda_score))
+
+    total_score = round(tech_score * 0.6 + funda_score * 0.4, 1)
+
+    if price > sma50 and price > sma200 and rs_3m > 5 and rsi <= 72:
+        status = "Starker Aufwärtstrend"
+    elif price > sma50 and price <= sma200:
+        status = "Erster Ausbruch"
+    elif price <= sma50 and price > sma200 and rsi < 45:
+        status = "Gesunder Rücksetzer"
+    elif price <= sma50 and price > sma200:
+        status = "Trend-Abkühlung"
+    elif price < sma200 and dist_52w < -25 and rsi >= 42 and price > sma20:
+        status = "Boden-Check"
+    elif price < sma50 and price < sma200 and dist_52w < -20:
+        status = "Korrektur / Abwärtstrend"
+    elif price < sma200 and rs_3m < -10:
+        status = "Klarer Abwärtstrend"
+    else:
+        status = "Seitwärts / Schwach"
+
+    if isinstance(div_yield, (int, float)) and div_yield >= 0.032:
+        strategy = "Dividende"
+    elif dist_52w <= -25 and funda_score >= 55:
+        strategy = "Turnaround"
+    elif isinstance(profit_margin, (int, float)) and profit_margin >= 0.18 and (not isinstance(rev_growth, (int, float)) or rev_growth < 0.12):
+        strategy = "Cashflow"
+    else:
+        strategy = "Wachstum"
+
+    is_trend_buy = (total_score >= 56 and price > sma50 and status == "Starker Aufwärtstrend")
+    is_breakout_buy = (total_score >= 55 and price > sma50 and status == "Erster Ausbruch" and (rs_3m > -3 or vol_spike))
+    is_pullback_buy = (status == "Gesunder Rücksetzer" and price > sma200 and funda_score >= 60 and rsi >= 32)
+    is_bottom_buy = (status == "Boden-Check" and total_score >= 52 and (rs_3m > -5 or vol_spike))
+
+    if is_trend_buy or is_breakout_buy or is_pullback_buy or is_bottom_buy:
+        rating = "kaufen"
+    elif total_score < 38 or status == "Klarer Abwärtstrend":
+        rating = "verkaufen"
+    else:
+        rating = "halten"
+
+    if rating == "kaufen":
+        if is_pullback_buy:
+            setup_label = "Pullback-Chance"
+        elif is_breakout_buy:
+            setup_label = "Ausbruch-Setup"
+        elif is_bottom_buy:
+            setup_label = "Boden-Rebound"
+        else:
+            setup_label = "Trend-Fortsetzung"
+    elif rating == "verkaufen":
+        setup_label = "Schwacher Trend"
+    else:
+        setup_label = "Beobachten"
+
+    ref_buy1 = min(price, sma20, sma50) if price > sma50 else min(sma20, sma50)
+    buy_zone_1_low = round(ref_buy1 * 0.97, 2)
+    buy_zone_1_high = round(ref_buy1 * 1.01, 2)
+
+    ref_buy2 = min(sma200, low_60d * 1.03) if sma200 > 0 else low_60d
+    if ref_buy2 >= buy_zone_1_low:
+        ref_buy2 = round(buy_zone_1_low * 0.92, 2)
+    buy_zone_2_low = round(ref_buy2 * 0.96, 2)
+    buy_zone_2_high = round(ref_buy2 * 1.01, 2)
+
+    sell_ref = high_52w
+    if isinstance(target_mean, (int, float)) and target_mean > price * 1.03:
+        sell_ref = max(high_52w, float(target_mean))
+    sell_zone_low = round(sell_ref * 0.97, 2)
+    sell_zone_high = round(sell_ref * 1.03, 2)
+
+    upside_pct = None
+    if isinstance(target_mean, (int, float)) and target_mean > 0 and price > 0:
+        upside_pct = round(((float(target_mean) - price) / price) * 100.0, 1)
+
+    chance = max(1, min(5, math.ceil(total_score / 20)))
+
+    daily_vol = float(close.pct_change().dropna().std() * np.sqrt(252) * 100)
+    if daily_vol < 25:
+        risk = 2
+    elif daily_vol < 40:
+        risk = 3
+    elif daily_vol < 60:
+        risk = 4
+    else:
+        risk = 5
+
+    name = info.get("shortName") or info.get("longName") or sym
+    currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA")) else "USD")
+    sector = info.get("sector") or "Sonstige"
+    country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else "USA"))
+    isin = info.get("isin") or "—"
+    tag = "Fokus-Liste" if sym in core_set else setup_label
+
+    tail_close = close.tail(60)
+    tail_sma50 = sma50_s.tail(60)
+    tail_rsi = rsi_s.tail(60)
+
+    history_pts = [round(float(x), 2) for x in tail_close.tolist()]
+    sma50_pts = [round(float(x), 2) if pd.notna(x) else None for x in tail_sma50.tolist()]
+    rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in tail_rsi.tolist()]
+
+    return {
+        "ticker": sym,
+        "name": name,
+        "isin": isin,
+        "tag": tag,
+        "setup_label": setup_label,
+        "strategy": strategy,
+        "rating": rating,
+        "status": status,
+        "country": country,
+        "sector": sector,
+        "currency": currency,
+        "price": round(price, 2),
+        "sma50": round(sma50, 2),
+        "sma200": round(sma200, 2),
+        "high52w": round(high_52w, 2),
+        "distHighPct": round(dist_52w, 1),
+        "chance": chance,
+        "risk": risk,
+        "tech_score": tech_score,
+        "funda_score": funda_score,
+        "total_score": total_score,
+        "mom3m": round(ret_3m, 1),
+        "rs3m": round(rs_3m, 1),
+        "rsi": rsi,
+        "avgVolume": int(avg_vol_20),
+        "forwardPE": round(float(fwd_pe), 1) if isinstance(fwd_pe, (int, float)) and fwd_pe > 0 else "—",
+        "revGrowth": round(float(rev_growth) * 100, 1) if isinstance(rev_growth, (int, float)) else None,
+        "profitMargin": round(float(profit_margin) * 100, 1) if isinstance(profit_margin, (int, float)) else None,
+        "roe": round(float(roe) * 100, 1) if isinstance(roe, (int, float)) else None,
+        "targetMean": round(float(target_mean), 2) if isinstance(target_mean, (int, float)) and target_mean > 0 else None,
+        "targetHigh": round(float(target_high), 2) if isinstance(target_high, (int, float)) and target_high > 0 else None,
+        "targetLow": round(float(target_low), 2) if isinstance(target_low, (int, float)) and target_low > 0 else None,
+        "upsidePct": upside_pct,
+        "analystRec": str(rec_key).upper() if rec_key else "—",
+        "buyZone1": f"{buy_zone_1_low} – {buy_zone_1_high}",
+        "buyZone1Low": buy_zone_1_low,
+        "buyZone1High": buy_zone_1_high,
+        "buyZone2": f"{buy_zone_2_low} – {buy_zone_2_high}",
+        "sellZone": f"{sell_zone_low} – {sell_zone_high}",
+        "history": history_pts,
+        "sma50Series": sma50_pts,
+        "rsiSeries": rsi_pts,
+    }
+
+
+def main():
+    tickers = build_ticker_universe()
+    core_set = set(CORE_UNIVERSE)
+
+    history_map = download_history_batches(tickers)
+    print(f"Gültige Kursreihen geladen: {len(history_map)} / {len(tickers)}")
+
+    sp500_hist = history_map.get("^GSPC")
+    if sp500_hist is not None and len(sp500_hist["Close"]) >= 63:
+        sp_c = sp500_hist["Close"].dropna()
+        sp500_3m_ret = ((float(sp_c.iloc[-1]) - float(sp_c.iloc[-63])) / float(sp_c.iloc[-63])) * 100.0
+    else:
+        sp500_3m_ret = 0.0
+
+    valid_symbols = [s for s in tickers if s in history_map]
+
+    info_map = {}
+    with ThreadPoolExecutor(max_workers=INFO_WORKERS) as executor:
+        futures = {executor.submit(fetch_info_single, sym): sym for sym in valid_symbols}
+        for idx, future in enumerate(as_completed(futures), 1):
+            sym, info = future.result()
+            info_map[sym] = info
+            if idx % 100 == 0:
+                print(f"Fundamentaldaten geladen: {idx}/{len(valid_symbols)}")
+
+    results = []
+    for sym in valid_symbols:
+        item = score_stock(sym, history_map[sym], info_map.get(sym, {}), sp500_3m_ret, core_set)
+        if item is not None:
+            results.append(item)
+
+    results.sort(key=lambda x: (x["tag"] == "Fokus-Liste", x["total_score"]), reverse=True)
+
+    payload = {
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "benchmark_mom3m": round(sp500_3m_ret, 1),
+        "count": len(results),
+        "stocks": results,
+    }
+
+    with open("data.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+    print(f"Fertig! {len(results)} Aktien in data.json gespeichert.")
+
+
+if __name__ == "__main__":
+    main()

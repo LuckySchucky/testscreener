@@ -162,4 +162,102 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
 
     close_s = block["Close"]
     if isinstance(close_s, pd.DataFrame):
-        close_s = close_s.iloc[:,
+        close_s = close_s.iloc[:, 0]
+
+    if "Volume" in block:
+        vol_s = block["Volume"]
+        if isinstance(vol_s, pd.DataFrame):
+            vol_s = vol_s.iloc[:, 0]
+    else:
+        vol_s = pd.Series(0.0, index=close_s.index)
+
+    sub = pd.DataFrame({"Close": close_s, "Volume": vol_s}).dropna(subset=["Close"])
+    return sub if len(sub) >= 60 else None
+
+
+def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
+    all_tickers = list(dict.fromkeys(["^GSPC"] + tickers))
+    history_map: dict[str, pd.DataFrame] = {}
+
+    for i in range(0, len(all_tickers), BATCH_SIZE):
+        chunk = all_tickers[i:i + BATCH_SIZE]
+        print(f"Lade Kurs-Batch {i // BATCH_SIZE + 1}/{(len(all_tickers) - 1) // BATCH_SIZE + 1} ({len(chunk)} Ticker)...")
+        try:
+            df = yf.download(
+                chunk,
+                period="1y",
+                interval="1d",
+                group_by="ticker",
+                auto_adjust=True,
+                threads=True,
+                progress=False,
+            )
+            for sym in chunk:
+                sub = _extract_single_history(df, sym)
+                if sub is not None:
+                    history_map[sym] = sub
+        except Exception as e:
+            print(f"Batch-Fehler bei Block {i}: {e}")
+        time.sleep(0.9)
+
+    return history_map
+
+
+def fetch_info_single(sym: str) -> tuple[str, dict]:
+    time.sleep(random.uniform(0.08, 0.25))
+    try:
+        info = yf.Ticker(sym).info or {}
+        return sym, info
+    except Exception:
+        return sym, {}
+
+
+def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, core_set: set[str]) -> dict | None:
+    close = hist["Close"].dropna()
+    volume = hist["Volume"].dropna() if "Volume" in hist else pd.Series(dtype=float)
+
+    if len(close) < 65:
+        return None
+
+    price = float(close.iloc[-1])
+    high_52w = float(close.max())
+    low_60d = float(close.tail(60).min())
+    dist_52w = ((price - high_52w) / high_52w) * 100.0 if high_52w > 0 else 0.0
+
+    price_3m_ago = float(close.iloc[-63]) if len(close) >= 63 else float(close.iloc[0])
+    ret_3m = ((price - price_3m_ago) / price_3m_ago) * 100.0 if price_3m_ago > 0 else 0.0
+    rs_3m = ret_3m - sp500_3m_ret
+
+    sma20_s = close.rolling(20).mean()
+    sma50_s = close.rolling(50).mean()
+    sma200_s = close.rolling(200).mean()
+
+    sma20 = float(sma20_s.iloc[-1]) if pd.notna(sma20_s.iloc[-1]) else price
+    sma50 = float(sma50_s.iloc[-1]) if pd.notna(sma50_s.iloc[-1]) else price
+    sma200 = float(sma200_s.iloc[-1]) if (len(close) >= 200 and pd.notna(sma200_s.iloc[-1])) else sma50
+
+    rsi_s = compute_rsi_series(close, 14)
+    rsi = round(float(rsi_s.iloc[-1]), 1) if pd.notna(rsi_s.iloc[-1]) else 50.0
+
+    avg_vol_20 = float(volume.tail(20).mean()) if len(volume) >= 20 else 0.0
+    last_vol = float(volume.iloc[-1]) if len(volume) >= 1 else 0.0
+    vol_spike = (last_vol > avg_vol_20 * 1.35) if avg_vol_20 > 0 else False
+
+    tech_score = 0
+    if price > sma50:
+        tech_score += 25
+    if price > sma200:
+        tech_score += 25
+    if sma50 > sma200:
+        tech_score += 10
+    if rs_3m > 0:
+        tech_score += min(20, int(rs_3m * 1.2))
+    if 45 <= rsi <= 68:
+        tech_score += 10
+    elif 30 <= rsi < 45:
+        tech_score += 5
+    if dist_52w >= -15:
+        tech_score += 10
+    tech_score = max(0, min(100, tech_score))
+
+    rev

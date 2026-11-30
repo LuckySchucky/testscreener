@@ -1515,17 +1515,46 @@
             </div>
             <div class="matrix-card">
               <strong>Breakdown-Short</strong>
-              Bruch unter SMA 50/200 mit erhöhtem Abwärtsvolumen und negativer Relativer Stärke (RS &lt; -6 %).
+              Bruch unter SMA 50/200 mit erhöhtem Abwärtsvolumen und negativer Relativer Stärke (RS &lt; -6 %, im Risk-On-Markt &lt; -12 %).
             </div>
             <div class="matrix-card">
               <strong>Short-Squeeze-Schutz</strong>
-              Aktien unter den Top-10 auf Stocktwits oder mit Earnings in ≤ 5 Tagen werden als Short blockiert.
+              Aktien unter den Top-10 auf Stocktwits oder mit Earnings in ≤ 5 Tagen werden als Short blockiert. Ebenso Werte mit Short-Float ab 15 %.
             </div>
           </div>
         </div>
         <div class="guide-step">
           <h3>2. Sektor-Radar &amp; Umschalter im Detail-Modal</h3>
           <p>Oben zeigt das <strong>Sektor-Radar</strong> anlaufende Branchen. Im Detail-Modal kannst du oben rechts jederzeit zwischen <strong>Long-Plan</strong> und <strong>Short-Plan</strong> wechseln, um beide Richtungen samt Stopp und CRV im Chart zu prüfen.</p>
+        </div>
+        <div class="guide-step">
+          <h3>3. Marktregime, Regime-Filter &amp; Marktbreite</h3>
+          <div class="guide-matrix">
+            <div class="matrix-card">
+              <strong>Risk-On</strong>
+              S&amp;P 500 über SMA 50 &amp; 200 und 3M-Rendite ≥ 0. Der Regime-Filter schränkt nichts ein.
+            </div>
+            <div class="matrix-card">
+              <strong>Selektiv</strong>
+              Gemischte Signale. Longs brauchen RS 3M &gt; 0 und Kurs über SMA 200.
+            </div>
+            <div class="matrix-card">
+              <strong>Risk-Off</strong>
+              S&amp;P 500 unter SMA 50 &amp; 200. Longs brauchen RS 3M &gt; 3 und Kurs über SMA 200.
+            </div>
+            <div class="matrix-card">
+              <strong>Marktbreite</strong>
+              Anteil deiner Werte über SMA 50/200 (Regime-Karte). Liegt sie deutlich über dem Index-Signal, ist der Markt breiter als der S&amp;P 500.
+            </div>
+          </div>
+          <p>Der Button <strong>Regime-Filter</strong> blendet Longs aus, die diese Regel verfehlen. Short-Kandidaten bleiben sichtbar. Der Punkt „Regime-Check“ in der Checkliste wirkt auch ohne Button auf „Sauberer Einkauf“.</p>
+        </div>
+        <div class="guide-step">
+          <h3>4. Small-Caps, Journal, Backtest &amp; Alerts</h3>
+          <p><strong>Small-Caps (SC):</strong> Aus dem Russell 2000 werden die aktivsten Werte (Volumensprung, starke Bewegung, News/Stocktwits) aufgenommen. Die Checkliste prüft hier zusätzlich mindestens 5 Mio. € Tagesumsatz. Ein <strong>Short-Float</strong> ab 15 % warnt vor Squeezes.</p>
+          <p><strong>Journal:</strong> Trades mit Einstieg, Stopp und Stückzahl erfassen. Die App zeigt Trefferquote und R-Multiple. Die Daten bleiben nur in diesem Browser, daher regelmäßig als CSV exportieren.</p>
+          <p><strong>Backtest:</strong> Wertet gespeicherte Score-Snapshots aus. Aussagekräftig erst nach mehreren Wochen Historie.</p>
+          <p><strong>Alerts:</strong> Neue Fokus-Werte, Regimewechsel sowie für Watchlist-Werte Kaufzone, Earnings und Short-Setups kommen per ntfy aufs Handy (Datei <code>watchlist.json</code> im Repo nötig).</p>
         </div>
       </div>
     </div>

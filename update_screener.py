@@ -61,6 +61,13 @@ SEED_UNIVERSE = [
     "DHER.DE", "HFG.DE", "TMV.DE", "SGL.DE", "WAF.DE", "SZG.DE", "G1A.DE"
 ]
 
+NON_EQUITY_SYMBOLS = {
+    "BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "SHIB",
+    "GLD", "SLV", "USO", "UNG", "UUP", "TLT", "HYG", "LQD", "SPY", "QQQ",
+    "IWM", "DIA", "VOO", "VTI", "XBI", "XLF", "XLE", "XLK", "XLV", "XLI",
+    "XLP", "XLY", "XLB", "XLU", "XLRE", "ARKK", "SQQQ", "TQQQ", "UVXY", "VXX"
+}
+
 KNOWN_SUFFIXES = (".DE", ".PA", ".AS", ".KS", ".L", ".SW", ".TO", ".HK", ".MI", ".MC")
 
 HEADERS = {
@@ -102,7 +109,7 @@ def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
         return []
 
     best_symbols = []
-    candidate_cols = ["Symbol", "Ticker", "Ticker symbol", "WKN / Symbol", "Epic"]
+    candidate_cols = ["Symbol", "Ticker", "Ticker symbol", "WKN / Symbol", "Epic", "Code"]
 
     for df in tables:
         if isinstance(df.columns, pd.MultiIndex):
@@ -137,7 +144,7 @@ def _extract_ticker_from_quote(entry: dict) -> str:
     if quote_type and quote_type not in ("EQUITY", "STOCK", "ETF"):
         return ""
     raw_sym = str(entry.get("symbol") or "").strip().upper()
-    if not raw_sym or raw_sym.startswith("^") or "=" in raw_sym:
+    if not raw_sym or raw_sym.startswith("^") or "=" in raw_sym or raw_sym in NON_EQUITY_SYMBOLS:
         return ""
     return normalize_ticker(raw_sym)
 
@@ -157,7 +164,7 @@ def fetch_stocktwits_trending() -> dict[str, dict]:
                 if not raw_sym or "." in raw_sym or "-" in raw_sym:
                     continue
                 sym = normalize_ticker(raw_sym)
-                if sym:
+                if sym and sym not in NON_EQUITY_SYMBOLS:
                     trending[sym] = {
                         "rank": rank,
                         "watchlistCount": int(item.get("watchlist_count") or 0),
@@ -464,6 +471,10 @@ def fetch_info_single(sym: str) -> tuple[str, dict]:
     time.sleep(random.uniform(0.10, 0.30))
     try:
         t = yf.Ticker(sym)
+        fi = getattr(t, "fast_info", None)
+        q_type = str(getattr(fi, "quote_type", "") or "").upper() if fi is not None else ""
+        if q_type and q_type not in ("EQUITY", "STOCK"):
+            return sym, {"quoteType": q_type}
         info = dict(t.info or {})
 
         if not info.get("targetMeanPrice"):

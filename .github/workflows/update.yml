@@ -16,6 +16,7 @@ concurrency:
 jobs:
   update-data:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Repository auschecken
@@ -64,7 +65,9 @@ jobs:
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add data.json score_history.json backtest_report.json
-          if [ -f ticker_resolve_cache.json ]; then git add ticker_resolve_cache.json; fi
+          for f in ticker_resolve_cache.json smallcap_cache.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
           if ! git diff --staged --quiet; then
             git commit -m "Update screener data"
             git pull --rebase

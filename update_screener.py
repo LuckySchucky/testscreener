@@ -261,17 +261,15 @@ def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DIS
 
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
-    nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/Nasdaq-100")
-    russell1000 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/Russell_1000_Index")
+    nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_Nasdaq-100_companies")
     dax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/DAX", suffix=".DE")
     mdax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/MDAX", suffix=".DE")
-    sdax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/SDAX", suffix=".DE")
     cac40 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/CAC_40", suffix=".PA")
 
     base_combined = []
     seen = set()
 
-    for sym in SEED_UNIVERSE + sp500 + nasdaq100 + dax + mdax + sdax + cac40 + russell1000:
+    for sym in SEED_UNIVERSE + sp500 + nasdaq100 + dax + mdax + cac40:
         if sym and sym not in seen:
             seen.add(sym)
             base_combined.append(sym)

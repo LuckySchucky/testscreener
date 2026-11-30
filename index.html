@@ -1979,6 +1979,16 @@
       }) + ' Uhr';
     }
 
+    function showDataWarnings(list) {
+      const el = document.getElementById('lastUpdated');
+      if (!el || !Array.isArray(list) || !list.length) return;
+      const badge = document.createElement('span');
+      badge.textContent = ' · ⚠ ' + list.length;
+      badge.title = list.join('\n');
+      badge.style.cssText = 'color:var(--hold);cursor:help;';
+      el.appendChild(badge);
+    }
+
     async function loadData() {
       const statusEl = document.getElementById('lastUpdated');
       try {
@@ -1998,9 +2008,7 @@
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
         const regText = json.market_regime ? ` · Markt: ${json.market_regime}` : '';
         statusEl.textContent = 'Stand: ' + formatUpdatedAt(json.updated_at) + ` · ${allStocks.length} Werte` + regText + benchText;
-        if (Array.isArray(json.warnings) && json.warnings.length) {
-          showError('⚠ Datenqualität beim letzten Update: ' + json.warnings.slice(0, 4).join(' · '));
-        }
+        showDataWarnings(json.warnings);
         if (!allStocks.length) {
           showError('Die data.json wurde geladen, enthält aber aktuell keine Einträge.');
         }

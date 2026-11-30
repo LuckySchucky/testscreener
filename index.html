@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AlphaPulse — Aktien-Scanner</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AlphaPulse" />
+  <link rel="apple-touch-icon" href="./icon-192.svg" />
   <style>
     :root {
       --bg-main: #0b1120;
@@ -1214,6 +1220,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <button class="btn-guide" id="installAppBtn" style="display:none;border-color:var(--accent);color:#6ee7b7;">+ App installieren</button>
         <button class="btn-guide" id="openGuideBtn">? Anleitung &amp; Score-Matrix</button>
         <div class="sync-badge">
           <span class="sync-dot"></span>
@@ -2939,6 +2946,32 @@
       resetStateOnly();
       render();
     });
+
+    // PWA Service Worker & Install-Prompt
+    let deferredInstallPrompt = null;
+    const installBtn = document.getElementById('installAppBtn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBtn) installBtn.style.display = 'inline-block';
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installBtn.style.display = 'none';
+      });
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
 
     loadData();
   </script>

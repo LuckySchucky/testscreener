@@ -70,6 +70,21 @@ NON_EQUITY_SYMBOLS = {
 
 KNOWN_SUFFIXES = (".DE", ".PA", ".AS", ".KS", ".L", ".SW", ".TO", ".HK", ".MI", ".MC")
 
+WARNINGS: list[str] = []
+
+
+def warn(msg: str) -> None:
+    print(f"WARNUNG: {msg}")
+    WARNINGS.append(msg)
+
+
+BENCHMARKS = {".DE": ("^GDAXI", "DAX"), ".PA": ("^FCHI", "CAC 40"), ".KS": ("^KS11", "KOSPI")}
+DEFAULT_BENCH = ("^GSPC", "S&P 500")
+MAX_ISIN_LOOKUPS = 40
+SNAPSHOT_FILE = "score_history.json"
+SNAPSHOT_KEEP_DAYS = 400
+
+
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 }
@@ -105,7 +120,7 @@ def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
     try:
         tables = fetch_wiki_tables(url)
     except Exception as e:
-        print(f"Fehler beim Laden von {url}: {e}")
+        warn(f"Index-Liste nicht ladbar: {url} ({e})")
         return []
 
     best_symbols = []
@@ -133,6 +148,8 @@ def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
             if len(cleaned) > len(best_symbols):
                 best_symbols = cleaned
 
+    if len(best_symbols) < 15:
+        warn(f"Index-Liste liefert kaum Ticker: {url} ({len(best_symbols)})")
     print(f"{url} -> {len(best_symbols)} Ticker extrahiert")
     return best_symbols
 
@@ -170,8 +187,10 @@ def fetch_stocktwits_trending() -> dict[str, dict]:
                         "watchlistCount": int(item.get("watchlist_count") or 0),
                     }
     except Exception as e:
-        print(f"Stocktwits-Trending-Abruf übersprungen: {e}")
+        warn(f"Stocktwits-Trending nicht ladbar: {e}")
 
+    if not trending:
+        warn("Stocktwits-Trending leer")
     print(f"Stocktwits Trending geladen: {len(trending)} Symbole")
     return trending
 
@@ -274,8 +293,8 @@ def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
 
 def compute_rsi_series(series: pd.Series, period: int = 14) -> pd.Series:
     delta = series.diff()
-    gain = delta.clip(lower=0).rolling(window=period).mean()
-    loss = (-delta.clip(upper=0)).rolling(window=period).mean()
+    gain = delta.clip(lower=0).ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    loss = (-delta.clip(upper=0)).ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
     rs = gain / loss.replace(0, np.nan)
     return 100 - (100 / (1 + rs))
 
@@ -342,7 +361,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
-    all_tickers = list(dict.fromkeys(["^GSPC", "EURUSD=X"] + tickers))
+    all_tickers = list(dict.fromkeys(["^GSPC", "EURUSD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
     history_map: dict[str, pd.DataFrame] = {}
 
     for i in range(0, len(all_tickers), BATCH_SIZE):
@@ -363,7 +382,7 @@ def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
                 if sub is not None:
                     history_map[sym] = sub
         except Exception as e:
-            print(f"Batch-Fehler bei Block {i}: {e}")
+            warn(f"Kurs-Batch-Fehler bei Block {i}: {e}")
         time.sleep(0.9)
 
     return history_map
@@ -496,15 +515,16 @@ def fetch_info_single(sym: str) -> tuple[str, dict]:
                     ):
                         if src_k in row and row[src_k] is not None:
                             info[dst_k] = float(row[src_k])
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"Analystenziele {sym}: {e}")
 
         e_date, e_days = _extract_next_earnings(t, info)
         info["_earningsDate"] = e_date
         info["_daysToEarnings"] = e_days
 
         return sym, info
-    except Exception:
+    except Exception as e:
+        print(f"Info-Abruf fehlgeschlagen {sym}: {e}")
         return sym, {}
 
 
@@ -610,6 +630,22 @@ def _extract_recent_news_and_upgrade(sym: str) -> tuple[str, list[dict], str | N
     return sym, news_items, latest_upgrade
 
 
+def bench_for(sym: str) -> tuple[str, str]:
+    for suf, b in BENCHMARKS.items():
+        if sym.endswith(suf):
+            return b
+    return DEFAULT_BENCH
+
+
+def hist_ret_3m(hist: pd.DataFrame | None) -> float | None:
+    if hist is None or "Close" not in hist:
+        return None
+    c = hist["Close"].dropna()
+    if len(c) < 63 or float(c.iloc[-63]) <= 0:
+        return None
+    return round((float(c.iloc[-1]) / float(c.iloc[-63]) - 1.0) * 100.0, 1)
+
+
 def compute_atr14(close: pd.Series, high: pd.Series, low: pd.Series, period: int = 14) -> float:
     prev_close = close.shift(1)
     tr1 = (high - low).abs()
@@ -657,6 +693,8 @@ def score_stock(
     sp500_3m_ret: float,
     market_regime: str,
     sig_meta: dict | None = None,
+    bench_ret: float | None = None,
+    bench_name: str = "S&P 500",
 ) -> dict | None:
     close = hist["Close"].dropna()
     high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
@@ -668,14 +706,15 @@ def score_stock(
 
     price = float(close.iloc[-1])
     prev_price = float(close.iloc[-2]) if len(close) >= 2 else price
-    high_52w = float(close.max())
+    high_52w = float(high.max())
     low_60d = float(close.tail(60).min())
-    low_52w = float(close.min())
+    low_52w = float(low.min())
     dist_52w = ((price - high_52w) / high_52w) * 100.0 if high_52w > 0 else 0.0
 
     price_3m_ago = float(close.iloc[-63]) if len(close) >= 63 else float(close.iloc[0])
     ret_3m = ((price - price_3m_ago) / price_3m_ago) * 100.0 if price_3m_ago > 0 else 0.0
-    rs_3m = ret_3m - sp500_3m_ret
+    ref_ret = sp500_3m_ret if bench_ret is None else bench_ret
+    rs_3m = ret_3m - ref_ret
 
     sma20_s = close.rolling(20).mean()
     sma50_s = close.rolling(50).mean()
@@ -827,6 +866,7 @@ def score_stock(
         strategy = "Wachstum"
 
     is_risk_off = (market_regime == "Risk-Off")
+    is_risk_on = (market_regime == "Risk-On")
     min_score_trend = 64 if is_risk_off else 56
     min_score_breakout = 63 if is_risk_off else 55
     min_funda_pullback = 66 if is_risk_off else 60
@@ -908,6 +948,11 @@ def score_stock(
     reward_per_share = max(0.0, sell_zone_mid - buy_zone_1_mid)
     rr_ratio = round(reward_per_share / risk_per_share, 2) if reward_per_share > 0 else 0.0
 
+    worst_day = close.pct_change().tail(120).min()
+    gap_risk_pct = round(abs(float(worst_day)) * 100.0, 1) if pd.notna(worst_day) else 0.0
+    stop_dist_pct = (risk_per_share / buy_zone_1_mid * 100.0) if buy_zone_1_mid > 0 else 0.0
+    stop_inside_gap = bool(gap_risk_pct > 0 and stop_dist_pct < gap_risk_pct)
+
     # Short-Zonen & Short-Setup-Prüfung
     sig_meta = sig_meta or {}
     is_st_trending = bool(sig_meta.get("stocktwits") and avg_vol_20 >= 250_000)
@@ -938,10 +983,10 @@ def score_stock(
         price < sma50
         and price < sma200
         and (not sma50_rising)
-        and rs_3m < -6.0
+        and rs_3m < (-10.0 if is_risk_on else -6.0)
         and 42 <= rsi <= 64
         and dist_sz1_pct <= 4.0
-        and short_rr_ratio >= 1.5
+        and short_rr_ratio >= (2.0 if is_risk_on else 1.5)
         and avg_vol_20 >= 500_000
         and not squeeze_block
         and not earnings_block
@@ -950,11 +995,11 @@ def score_stock(
         price < sma50
         and price < sma200
         and (not sma50_rising)
-        and rs_3m < -8.0
+        and rs_3m < (-12.0 if is_risk_on else -8.0)
         and weak_close
         and up_down_vol_ratio <= 0.95
         and 32 <= rsi < 52
-        and short_rr_ratio >= 1.5
+        and short_rr_ratio >= (2.0 if is_risk_on else 1.5)
         and avg_vol_20 >= 500_000
         and not squeeze_block
         and not earnings_block
@@ -1053,6 +1098,10 @@ def score_stock(
         "maxSuggestedLeverage": max_lev,
         "earningsDate": earnings_date,
         "daysToEarnings": days_to_earnings,
+        "earningsKnown": days_to_earnings is not None,
+        "gapRiskPct": gap_risk_pct,
+        "stopInsideGap": stop_inside_gap,
+        "benchmark": bench_name,
         "chance": chance,
         "risk": risk,
         "tech_score": tech_score,
@@ -1252,6 +1301,58 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
         item["catalystTopic"] = topic
 
 
+def fill_isins(results: list[dict], prev_map: dict) -> None:
+    lookups = 0
+    for item in results:
+        old = prev_map.get(item["ticker"]) or {}
+        if item.get("isin") in (None, "", "—") and old.get("isin") not in (None, "", "—"):
+            item["isin"] = old["isin"]
+
+    for item in results:
+        if lookups >= MAX_ISIN_LOOKUPS:
+            break
+        if item.get("isin") not in (None, "", "—"):
+            continue
+        if not (item.get("is_core") or item.get("rating") == "kaufen" or item.get("isShortCandidate")):
+            continue
+        lookups += 1
+        try:
+            val = yf.Ticker(item["ticker"]).isin
+            if isinstance(val, str) and len(val) == 12 and val.isalnum():
+                item["isin"] = val.upper()
+        except Exception as e:
+            print(f"ISIN {item['ticker']}: {e}")
+        time.sleep(0.4)
+    have = sum(1 for r in results if r.get("isin") not in (None, "", "—"))
+    print(f"ISIN vorhanden: {have}/{len(results)} (neue Abfragen: {lookups})")
+
+
+def save_score_snapshot(results: list[dict], regime: str, path: str = SNAPSHOT_FILE) -> None:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    hist = {}
+    try:
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                hist = json.load(f)
+    except Exception as e:
+        warn(f"score_history.json nicht lesbar, starte neu: {e}")
+        hist = {}
+
+    snap = {}
+    for r in results:
+        if r.get("rating") == "kaufen" or r.get("is_core") or r.get("isShortCandidate") or r.get("total_score", 0) >= 65:
+            snap[r["ticker"]] = [
+                r["price"], r["total_score"], r["rating"], r.get("setup_label"),
+                1 if r.get("isShortCandidate") else 0, 1 if r.get("is_core") else 0,
+            ]
+    hist[today] = {"regime": regime, "stocks": snap}
+    for k in sorted(hist.keys())[:-SNAPSHOT_KEEP_DAYS]:
+        del hist[k]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(hist, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Score-Snapshot {today}: {len(snap)} Werte (Historie: {len(hist)} Tage)")
+
+
 def main():
     tickers, signal_meta = build_ticker_universe()
     prev_data = load_previous_data("data.json")
@@ -1261,6 +1362,12 @@ def main():
 
     history_map = download_history_batches(tickers)
     print(f"Gültige Kursreihen geladen: {len(history_map)} / {len(tickers)}")
+    if len(history_map) < 100:
+        raise SystemExit("Zu wenige Kursreihen geladen – data.json wird NICHT überschrieben.")
+    if len(history_map) < 0.6 * len(tickers):
+        warn(f"Nur {len(history_map)} von {len(tickers)} Kursreihen geladen")
+    if len(tickers) < 400:
+        warn(f"Ticker-Universum ungewöhnlich klein: {len(tickers)}")
 
     eurusd_rate = float(prev_data.get("eur_usd") or 1.08) if isinstance(prev_data, dict) else 1.08
     fx_hist = history_map.get("EURUSD=X")
@@ -1271,6 +1378,13 @@ def main():
     print(f"EUR/USD Referenzkurs: {eurusd_rate}")
 
     sp500_hist = history_map.get("^GSPC")
+    if sp500_hist is None:
+        warn("S&P-500-Referenz fehlt – Marktregime 'Neutral' angenommen")
+    bench_rets = {}
+    for _suf, (bsym, bname) in BENCHMARKS.items():
+        r3 = hist_ret_3m(history_map.get(bsym))
+        if r3 is not None:
+            bench_rets[bsym] = r3
     mkt = evaluate_market_regime(sp500_hist)
     sp500_3m_ret = mkt["mom3m"]
     print(f"Markt-Ampel (^GSPC): {mkt['regime']} · 3M: {sp500_3m_ret}%")
@@ -1300,6 +1414,10 @@ def main():
 
     results = []
     for sym in valid_symbols:
+        bsym, bname = bench_for(sym)
+        b_ret = bench_rets.get(bsym) if bsym != "^GSPC" else None
+        if bsym != "^GSPC" and b_ret is None:
+            bname = "S&P 500"
         item = score_stock(
             sym,
             history_map[sym],
@@ -1307,6 +1425,8 @@ def main():
             sp500_3m_ret,
             mkt["regime"],
             signal_meta.get(sym),
+            bench_ret=b_ret,
+            bench_name=bname,
         )
         if item is not None:
             results.append(item)
@@ -1314,6 +1434,7 @@ def main():
     mark_dynamic_focus_list(results, mkt["regime"], max_focus=20, max_trend_continuation=8)
     apply_previous_scan_diff(results, prev_stocks)
     enrich_top_candidates(results, prev_data, prev_fresh)
+    fill_isins(results, prev_map)
     sector_radar = build_sector_radar(results, top_n=8)
     results.sort(
         key=lambda x: (x["is_core"], x.get("stocktwitsTrending", False), x.get("newsCatalyst", False), x["total_score"]),
@@ -1327,11 +1448,16 @@ def main():
         "eur_usd": eurusd_rate,
         "sector_radar": sector_radar,
         "count": len(results),
+        "benchmarks": {"^GSPC": sp500_3m_ret, **bench_rets},
+        "warnings": list(WARNINGS),
         "stocks": results,
     }
 
-    with open("data.json", "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    tmp_path = "data.json.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp_path, "data.json")
+    save_score_snapshot(results, mkt["regime"])
 
     short_cnt = sum(1 for r in results if r.get("isShortCandidate"))
     print(f"Fertig! {len(results)} Aktien ({short_cnt} Short-Kandidaten) in data.json gespeichert.")

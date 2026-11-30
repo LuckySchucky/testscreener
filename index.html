@@ -1339,6 +1339,15 @@
           <div class="slider-desc">Liquiditätsfilter gegen weite Spreads – für Hebel-/Short-Setups idealerweise ab 500 Tsd.–1 Mio.</div>
           <input type="range" id="volMin" min="0" max="5000000" step="100000" value="0" />
         </div>
+
+        <div class="slider-box">
+          <div class="slider-header">
+            <span>Mindest-Umsatz (Ø €/Tag)</span>
+            <span class="slider-val" id="turnLabel">alle</span>
+          </div>
+          <div class="slider-desc">Kurs × Volumen in Euro – aussagekräftiger als die Stückzahl. Für Small-Caps ab ca. 5 Mio. €.</div>
+          <input type="range" id="turnMin" min="0" max="200" step="1" value="0" />
+        </div>
       </div>
     </section>
 
@@ -1367,6 +1376,8 @@
 
     <div class="active-filters-bar" id="activeFiltersBar"></div>
 
+    <div class="radar-bar" id="clusterBox"></div>
+
     <div class="table-wrap">
       <table>
         <thead>
@@ -1389,6 +1400,7 @@
         <tbody id="tableBody"></tbody>
       </table>
     </div>
+    <div id="moreWrap" style="text-align:center;padding:14px;"></div>
   </div>
 
   <!-- Detail Modal -->
@@ -1584,7 +1596,8 @@
         { ok: s.sma50Rising !== false, label: 'SMA 50 steigend' },
         { ok: s.strongClose !== false, label: 'Kerze stark' },
         { ok: (zones.rrRatio ?? 0) >= 1.6, label: 'CRV ≥ 1,6' },
-        { ok: !(s.daysToEarnings != null && s.daysToEarnings <= 5) && !s.cashBurn, label: 'Kein Event/Cash-Burn' }
+        { ok: !(s.daysToEarnings != null && s.daysToEarnings <= 5) && !s.cashBurn, label: 'Kein Event/Cash-Burn' },
+        { ok: !s.stopInsideGap, label: s.gapRiskPct ? `Stopp weiter als Gap-Risiko (${s.gapRiskPct}%)` : 'Stopp vs. Gap-Risiko' }
       ];
     }
 
@@ -1596,7 +1609,7 @@
     function getScoreVerdict(s, tech, funda, zones, dir = 'long') {
       const earnWarn = (s.daysToEarnings != null && s.daysToEarnings <= 7)
         ? ` Achtung: Earnings in ${s.daysToEarnings} Tag(en) – Gap- & IV-Risiko beachten!`
-        : '';
+        : (s.daysToEarnings == null ? ' Hinweis: Earnings-Termin unbekannt – bitte manuell prüfen.' : '');
 
       if (dir === 'short') {
         const shortLabel = s.shortSetup || 'Short-Analyse';
@@ -1865,6 +1878,10 @@
         rrRatio: s.rrRatio != null ? Number(s.rrRatio) : null,
         maxSuggestedLeverage: s.maxSuggestedLeverage != null ? Number(s.maxSuggestedLeverage) : null,
         earningsDate: s.earningsDate || null,
+        earningsKnown: s.earningsKnown !== false && s.daysToEarnings != null,
+        gapRiskPct: s.gapRiskPct != null ? Number(s.gapRiskPct) : null,
+        stopInsideGap: s.stopInsideGap === true,
+        benchmark: s.benchmark || 'S&P 500',
         daysToEarnings: daysEarnNum != null && Number.isFinite(daysEarnNum) ? daysEarnNum : null,
         latestUpgrade: s.latestUpgrade || null,
         news: Array.isArray(s.news) ? s.news : [],
@@ -1981,6 +1998,9 @@
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
         const regText = json.market_regime ? ` · Markt: ${json.market_regime}` : '';
         statusEl.textContent = 'Stand: ' + formatUpdatedAt(json.updated_at) + ` · ${allStocks.length} Werte` + regText + benchText;
+        if (Array.isArray(json.warnings) && json.warnings.length) {
+          showError('⚠ Datenqualität beim letzten Update: ' + json.warnings.slice(0, 4).join(' · '));
+        }
         if (!allStocks.length) {
           showError('Die data.json wurde geladen, enthält aber aktuell keine Einträge.');
         }
@@ -2135,6 +2155,29 @@
       });
     }
 
+    let visibleRows = 100;
+    let lastFilterSig = '';
+
+    function renderClusterBox() {
+      const box = document.getElementById('clusterBox');
+      if (!box) return;
+      const wl = allStocks.filter(s => watchlistSet.has(s.ticker));
+      if (wl.length < 2) { box.classList.remove('visible'); box.innerHTML = ''; return; }
+      const groups = {};
+      wl.forEach(s => {
+        const key = s.catalystTopic || s.industry || s.sector || 'Sonstige';
+        (groups[key] = groups[key] || []).push(s.ticker);
+      });
+      const entries = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
+      const chips = entries.slice(0, 8).map(([k, arr]) => {
+        const share = Math.round(arr.length / wl.length * 100);
+        const hot = wl.length >= 3 && arr.length >= 2 && share >= 40;
+        return `<span class="radar-chip ${hot ? 'active' : ''}" title="${arr.join(', ')}">${k}: ${arr.length} (${share}%)${hot ? ' ⚠' : ''}</span>`;
+      }).join('');
+      box.innerHTML = `<span class="radar-title">Klumpenrisiko Watchlist</span>${chips}<span class="radar-meta">${wl.length} Werte · ⚠ ab 40 % im selben Thema/Branche</span>`;
+      box.classList.add('visible');
+    }
+
     function render() {
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
       const tMin = Math.min(+document.getElementById('techMin').value, +document.getElementById('techMax').value);
@@ -2144,11 +2187,13 @@
       const cMin = +document.getElementById('chanceMin').value;
       const rMax = +document.getElementById('riskMax').value;
       const vMin = +document.getElementById('volMin').value;
+      const turnMin = +document.getElementById('turnMin').value;
 
       document.getElementById('techRangeLabel').textContent = `${tMin} – ${tMax}`;
       document.getElementById('fundaRangeLabel').textContent = `${fMin} – ${fMax}`;
       document.getElementById('chanceRiskLabel').textContent = `Chance ≥ ${cMin} · Risiko ≤ ${rMax}`;
       document.getElementById('volLabel').textContent = vMin > 0 ? `ab ${formatVol(vMin)}` : 'alle';
+      document.getElementById('turnLabel').textContent = turnMin > 0 ? `ab ${turnMin} Mio. €` : 'alle';
 
       let filtered = allStocks.filter(s => {
         const tech = getTechScore(s);
@@ -2173,6 +2218,7 @@
         if (s.chance < cMin) return false;
         if (s.risk > rMax) return false;
         if (vMin > 0 && s.avgVolume < vMin) return false;
+        if (turnMin > 0 && ((s.avgVolume * (s.price || 0) * currencyToEurFactor(s.currency)) / 1e6) < turnMin) return false;
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
@@ -2192,6 +2238,8 @@
       });
 
       currentFilteredStocks = filtered;
+      const sig = [q, tMin, tMax, fMin, fMax, cMin, rMax, vMin, turnMin, sortKey, sortAsc, filtered.length].join('|');
+      if (sig !== lastFilterSig) { visibleRows = 100; lastFilterSig = sig; }
       renderActiveFilterChips();
 
       const buyCount = filtered.filter(s => s.rating === 'kaufen').length;
@@ -2206,7 +2254,7 @@
       document.getElementById('kpiSafeSub').textContent = `Saubere Longs: ${safeCount}`;
 
       const tbody = document.getElementById('tableBody');
-      tbody.innerHTML = filtered.map((s, idx) => {
+      tbody.innerHTML = filtered.slice(0, visibleRows).map((s, idx) => {
         const tech = getTechScore(s);
         const funda = getFundaScore(s);
         const isStarred = watchlistSet.has(s.ticker);
@@ -2227,7 +2275,7 @@
 
         const earnText = s.daysToEarnings != null
           ? (s.daysToEarnings <= 7 ? `<span class="earn-badge">${s.daysToEarnings}T</span>` : `${s.daysToEarnings}T`)
-          : '—';
+          : '<span title="Earnings-Termin unbekannt – manuell prüfen" style="color:var(--hold);">?</span>';
         const coreChip = s.is_core ? '<span class="core-badge">Fokus</span>' : '';
         const shortChip = s.isShortCandidate ? `<span class="short-badge">${s.shortSetup || 'Short'}</span>` : '';
         const stChip = s.stocktwitsTrending ? `<span class="st-badge">ST${s.stocktwitsRank ? ' #' + s.stocktwitsRank : ''}</span>` : '';
@@ -2268,6 +2316,16 @@
           </tr>
         `;
       }).join('');
+
+      const moreWrap = document.getElementById('moreWrap');
+      if (moreWrap) {
+        moreWrap.innerHTML = filtered.length > visibleRows
+          ? `<button class="btn-action" id="moreRowsBtn">Mehr laden (${visibleRows} von ${filtered.length})</button>`
+          : (filtered.length ? `<span class="radar-meta">${filtered.length} Treffer angezeigt</span>` : '');
+        const mb = document.getElementById('moreRowsBtn');
+        if (mb) mb.addEventListener('click', () => { visibleRows += 100; render(); });
+      }
+      renderClusterBox();
 
       tbody.querySelectorAll('.star-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2352,7 +2410,7 @@
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
         'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
-        'Mom_3M_Pct', 'RS_3M_Pct', '52W_Abstand_Pct', 'RSI', 'Notiz'
+        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
@@ -2387,8 +2445,11 @@
         s.funda_score,
         s.mom3m ?? '',
         s.rs3m ?? '',
+        s.benchmark || '',
         s.distHighPct ?? '',
         s.rsi ?? '',
+        s.gapRiskPct ?? '',
+        s.isin || '',
         notesMap[s.ticker] || ''
       ].map(csvCell).join(';'));
 
@@ -2850,6 +2911,7 @@
       document.getElementById('chanceMin').value = 1;
       document.getElementById('riskMax').value = 5;
       document.getElementById('volMin').value = 0;
+      document.getElementById('turnMin').value = 0;
       syncPillClasses();
       syncToggleClasses();
       renderSectorRadar();
@@ -2939,7 +3001,7 @@
       render();
     });
 
-    ['searchInput', 'techMin', 'techMax', 'fundaMin', 'fundaMax', 'chanceMin', 'riskMax', 'volMin'].forEach(id => {
+    ['searchInput', 'techMin', 'techMax', 'fundaMin', 'fundaMax', 'chanceMin', 'riskMax', 'volMin', 'turnMin'].forEach(id => {
       document.getElementById(id).addEventListener('input', () => {
         clearActivePreset();
         render();

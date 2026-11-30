@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alphapulse-pwa-v2';
+const CACHE_NAME = 'alphapulse-pwa-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -31,8 +31,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./data.json', clone));
+          if (response && response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./data.json', clone));
+          }
           return response;
         })
         .catch(() => caches.match('./data.json'))

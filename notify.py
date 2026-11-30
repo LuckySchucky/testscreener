@@ -1,9 +1,7 @@
-"""Versendet neue Alerts (alerts.json) per ntfy und/oder Telegram.
+"""Versendet neue Alerts (alerts.json) per ntfy.
 
-Kanäle werden über Umgebungsvariablen (GitHub Secrets) aktiviert:
-  NTFY_TOPIC                    (optional NTFY_SERVER, Standard https://ntfy.sh)
-  TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
-Ohne Konfiguration passiert nichts. Bereits gesendete Alerts stehen in alert_state.json.
+Aktivierung ueber das GitHub-Secret NTFY_TOPIC (optional NTFY_SERVER, Standard https://ntfy.sh).
+Ohne Secret passiert nichts. Bereits gesendete Alerts stehen in alert_state.json.
 """
 import json
 import os
@@ -41,25 +39,7 @@ def send_ntfy(text):
         r.raise_for_status()
         return True
     except Exception as e:
-        print(f"ntfy fehlgeschlagen: {e!r}")
-        return False
-
-
-def send_telegram(text):
-    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if not token or not chat:
-        return None
-    try:
-        r = requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={"chat_id": chat, "text": text, "disable_web_page_preview": True},
-            timeout=20,
-        )
-        r.raise_for_status()
-        return True
-    except Exception as e:
-        print(f"Telegram fehlgeschlagen: {type(e).__name__}")
+        print(f"ntfy fehlgeschlagen: {type(e).__name__}")
         return False
 
 
@@ -85,11 +65,11 @@ def main():
         used += len(line) + 1
     text = "AlphaPulse: " + str(len(fresh)) + " neue Hinweise\n" + "\n".join(lines)
 
-    results = [send_ntfy(text), send_telegram(text)]
-    if all(r is None for r in results):
-        print("Kein Benachrichtigungskanal konfiguriert (NTFY_TOPIC oder TELEGRAM_*). Alerts bleiben offen.")
+    result = send_ntfy(text)
+    if result is None:
+        print("NTFY_TOPIC nicht gesetzt - Alerts bleiben offen.")
         return 0
-    if any(r is True for r in results):
+    if result:
         stamp = now.isoformat()
         for a in fresh:
             state[a["key"]] = stamp

@@ -166,6 +166,26 @@
       letter-spacing: 0.05em;
     }
 
+    .kpi-click {
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .kpi-click:hover {
+      opacity: 0.8;
+      border-bottom-color: currentColor;
+    }
+
+    .kpi-click.on {
+      border-bottom-color: currentColor;
+    }
+
+    .kpi-click-sub {
+      cursor: pointer;
+      text-decoration: underline dotted;
+    }
+
     .kpi-sub {
       font-size: 11.5px;
       color: var(--text-muted);
@@ -2254,12 +2274,17 @@
       const shortCount = filtered.filter(s => s.isShortCandidate).length;
       const safeCount = filtered.filter(s => isSafeEntryStock(s, computeFallbackZones(s))).length;
       document.getElementById('kpiTotal').textContent = filtered.length;
-      document.getElementById('kpiBuyShort').innerHTML = `<span style="color:var(--buy);">${buyCount}</span> / <span style="color:var(--sell);">${shortCount}</span>`;
+      const longActive = selectedRatings.size === 1 && selectedRatings.has('kaufen') && !onlyShortCandidates;
+      document.getElementById('kpiBuyShort').innerHTML =
+        `<span class="kpi-click ${longActive ? 'on' : ''}" data-kpi="long" title="Nur Kaufen-Signale anzeigen" style="color:var(--buy);">${buyCount}</span> / ` +
+        `<span class="kpi-click ${onlyShortCandidates ? 'on' : ''}" data-kpi="short" title="Nur Short-Kandidaten anzeigen" style="color:var(--sell);">${shortCount}</span>`;
+      const safeEl = document.getElementById('kpiSafeSub');
+      if (safeEl) safeEl.classList.toggle('kpi-click-sub', true);
       const avgTech = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getTechScore(item), 0) / filtered.length) : 0;
       const avgFunda = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getFundaScore(item), 0) / filtered.length) : 0;
       document.getElementById('kpiTech').textContent = avgTech;
       document.getElementById('kpiFunda').textContent = avgFunda;
-      document.getElementById('kpiSafeSub').textContent = `Saubere Longs: ${safeCount}`;
+      document.getElementById('kpiSafeSub').textContent = `Saubere Longs: ${safeCount}${onlySafeEntry ? ' ✓' : ''}`;
 
       const tbody = document.getElementById('tableBody');
       tbody.innerHTML = filtered.slice(0, visibleRows).map((s, idx) => {
@@ -2958,6 +2983,31 @@
     watchBtn.addEventListener('click', () => {
       onlyWatchlist = !onlyWatchlist;
       watchBtn.classList.toggle('active', onlyWatchlist);
+      render();
+    });
+
+    document.getElementById('kpiBuyShort').addEventListener('click', (e) => {
+      const t = e.target.closest('[data-kpi]');
+      if (!t) return;
+      clearActivePreset();
+      if (t.dataset.kpi === 'short') {
+        onlyShortCandidates = !onlyShortCandidates;
+        if (onlyShortCandidates) selectedRatings.clear();
+      } else {
+        const alreadyLong = selectedRatings.size === 1 && selectedRatings.has('kaufen') && !onlyShortCandidates;
+        onlyShortCandidates = false;
+        selectedRatings.clear();
+        if (!alreadyLong) selectedRatings.add('kaufen');
+      }
+      syncPillClasses();
+      syncToggleClasses();
+      render();
+    });
+
+    document.getElementById('kpiSafeSub').addEventListener('click', () => {
+      clearActivePreset();
+      onlySafeEntry = !onlySafeEntry;
+      syncToggleClasses();
       render();
     });
 

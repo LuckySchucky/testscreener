@@ -17,6 +17,7 @@ BATCH_SIZE = 125
 INFO_WORKERS = 6
 ENRICH_WORKERS = 5
 MAX_ENRICH_STOCKS = 80
+FUNDAMENTAL_REFRESH_HOURS = 24
 
 SEED_UNIVERSE = [
     "ORCL", "IREN", "ZENA", "VLN", "RUN", "EOSE", "DFLI", "BTU", "NVVE",
@@ -225,6 +226,31 @@ def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
     return history_map
 
 
+def load_previous_data(path: str = "data.json") -> dict | None:
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def is_previous_data_fresh(prev_data: dict | None, max_age_hours: float = FUNDAMENTAL_REFRESH_HOURS) -> bool:
+    if not prev_data or not isinstance(prev_data.get("stocks"), list) or not prev_data["stocks"]:
+        return False
+    updated_str = str(prev_data.get("updated_at") or "").replace(" UTC", "").strip()
+    if not updated_str:
+        return False
+    try:
+        dt = datetime.strptime(updated_str, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+        age_hours = (datetime.now(timezone.utc) - dt).total_seconds() / 3600.0
+        return 0 <= age_hours < max_age_hours
+    except Exception:
+        return False
+
+
 def _parse_earnings_date(raw_val) -> datetime | None:
     if raw_val is None:
         return None
@@ -333,6 +359,40 @@ def fetch_info_single(sym: str) -> tuple[str, dict]:
         return sym, info
     except Exception:
         return sym, {}
+
+
+def _cached_stock_to_info_like(old: dict) -> dict:
+    info = {}
+    if old.get("name"):
+        info["shortName"] = old["name"]
+    if old.get("currency"):
+        info["currency"] = old["currency"]
+    if old.get("sector"):
+        info["sector"] = old["sector"]
+    if old.get("country"):
+        info["country"] = old["country"]
+    if old.get("isin") and old.get("isin") != "—":
+        info["isin"] = old["isin"]
+    if isinstance(old.get("revGrowth"), (int, float)):
+        info["revenueGrowth"] = old["revGrowth"] / 100.0
+    if isinstance(old.get("roe"), (int, float)):
+        info["returnOnEquity"] = old["roe"] / 100.0
+    if isinstance(old.get("profitMargin"), (int, float)):
+        info["profitMargins"] = old["profitMargin"] / 100.0
+    if isinstance(old.get("forwardPE"), (int, float)):
+        info["forwardPE"] = old["forwardPE"]
+    if isinstance(old.get("targetMean"), (int, float)):
+        info["targetMeanPrice"] = old["targetMean"]
+    if isinstance(old.get("targetHigh"), (int, float)):
+        info["targetHighPrice"] = old["targetHigh"]
+    if isinstance(old.get("targetLow"), (int, float)):
+        info["targetLowPrice"] = old["targetLow"]
+    if old.get("analystRec") and old.get("analystRec") != "—":
+        info["recommendationKey"] = old["analystRec"]
+    info["_earningsDate"] = old.get("earningsDate")
+    info["_daysToEarnings"] = old.get("daysToEarnings")
+    info["_cachedCashBurn"] = bool(old.get("cashBurn"))
+    return info
 
 
 def _extract_recent_news_and_upgrade(sym: str) -> tuple[str, list[dict], str | None]:
@@ -516,7 +576,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, m
     earnings_date = info.get("_earningsDate") if info else None
     days_to_earnings = info.get("_daysToEarnings") if info else None
 
-    cash_burn = False
+    cash_burn = bool(info.get("_cachedCashBurn")) if info else False
     if isinstance(fcf, (int, float)) and fcf < 0:
         if isinstance(total_cash, (int, float)) and total_cash > 0 and abs(fcf) > total_cash * 0.5:
             cash_burn = True
@@ -838,30 +898,26 @@ def mark_dynamic_focus_list(
     print(f"Dynamische Fokus-Liste abgeleitet ({market_regime}): {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
 
 
-def apply_previous_scan_diff(results: list[dict], path: str = "data.json") -> None:
-    if not os.path.exists(path):
+def apply_previous_scan_diff(results: list[dict], prev_stocks: list[dict]) -> None:
+    if not prev_stocks:
         return
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            prev = json.load(f)
-        prev_stocks = prev.get("stocks") if isinstance(prev, dict) else []
-        if not isinstance(prev_stocks, list):
-            return
-        prev_map = {s.get("ticker"): s for s in prev_stocks if isinstance(s, dict) and s.get("ticker")}
-        for item in results:
-            old = prev_map.get(item["ticker"])
-            if not old:
-                continue
-            old_total = old.get("total_score")
-            if isinstance(old_total, (int, float)):
-                item["scoreDelta"] = round(float(item["total_score"]) - float(old_total), 1)
-            was_core = bool(old.get("is_core") or old.get("tag") == "Fokus-Liste")
-            item["newInFocus"] = bool(item.get("is_core") and not was_core)
-    except Exception:
-        pass
+    prev_map = {s.get("ticker"): s for s in prev_stocks if isinstance(s, dict) and s.get("ticker")}
+    for item in results:
+        old = prev_map.get(item["ticker"])
+        if not old:
+            continue
+        old_total = old.get("total_score")
+        if isinstance(old_total, (int, float)):
+            item["scoreDelta"] = round(float(item["total_score"]) - float(old_total), 1)
+        was_core = bool(old.get("is_core") or old.get("tag") == "Fokus-Liste")
+        item["newInFocus"] = bool(item.get("is_core") and not was_core)
 
 
-def enrich_top_candidates(results: list[dict]) -> None:
+def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fresh: bool) -> None:
+    prev_map = {}
+    if prev_data and isinstance(prev_data.get("stocks"), list):
+        prev_map = {s.get("ticker"): s for s in prev_data["stocks"] if isinstance(s, dict) and s.get("ticker")}
+
     prioritized = [
         r["ticker"] for r in results
         if r.get("is_core") or r.get("rating") == "kaufen"
@@ -870,28 +926,44 @@ def enrich_top_candidates(results: list[dict]) -> None:
     if not prioritized:
         return
 
-    print(f"Lade News & Analysten-Updates für {len(prioritized)} Top-/Kaufen-Werte...")
+    to_fetch = []
+    for sym in prioritized:
+        old = prev_map.get(sym)
+        if prev_fresh and old and (old.get("news") or old.get("latestUpgrade")):
+            continue
+        to_fetch.append(sym)
+
     enriched_map = {}
-    with ThreadPoolExecutor(max_workers=ENRICH_WORKERS) as executor:
-        futures = {executor.submit(_extract_recent_news_and_upgrade, sym): sym for sym in prioritized}
-        for fut in as_completed(futures):
-            sym, news_items, latest_upgrade = fut.result()
-            enriched_map[sym] = (news_items, latest_upgrade)
+    if to_fetch:
+        print(f"Lade frische News & Analysten-Updates für {len(to_fetch)} Werte...")
+        with ThreadPoolExecutor(max_workers=ENRICH_WORKERS) as executor:
+            futures = {executor.submit(_extract_recent_news_and_upgrade, sym): sym for sym in to_fetch}
+            for fut in as_completed(futures):
+                sym, news_items, latest_upgrade = fut.result()
+                enriched_map[sym] = (news_items, latest_upgrade)
 
     for item in results:
-        if item["ticker"] in enriched_map:
-            n_list, upg_str = enriched_map[item["ticker"]]
+        sym = item["ticker"]
+        if sym in enriched_map:
+            n_list, upg_str = enriched_map[sym]
             item["news"] = n_list
             item["latestUpgrade"] = upg_str
+        elif sym in prev_map:
+            item["news"] = prev_map[sym].get("news") or []
+            item["latestUpgrade"] = prev_map[sym].get("latestUpgrade")
 
 
 def main():
     tickers = build_ticker_universe()
+    prev_data = load_previous_data("data.json")
+    prev_fresh = is_previous_data_fresh(prev_data, max_age_hours=FUNDAMENTAL_REFRESH_HOURS)
+    prev_stocks = prev_data.get("stocks", []) if isinstance(prev_data, dict) else []
+    prev_map = {s.get("ticker"): s for s in prev_stocks if isinstance(s, dict) and s.get("ticker")}
 
     history_map = download_history_batches(tickers)
     print(f"Gültige Kursreihen geladen: {len(history_map)} / {len(tickers)}")
 
-    eurusd_rate = 1.08
+    eurusd_rate = float(prev_data.get("eur_usd") or 1.08) if isinstance(prev_data, dict) else 1.08
     fx_hist = history_map.get("EURUSD=X")
     if fx_hist is not None and len(fx_hist["Close"]) > 0:
         fx_val = float(fx_hist["Close"].dropna().iloc[-1])
@@ -907,13 +979,25 @@ def main():
     valid_symbols = [s for s in tickers if s in history_map]
 
     info_map = {}
-    with ThreadPoolExecutor(max_workers=INFO_WORKERS) as executor:
-        futures = {executor.submit(fetch_info_single, sym): sym for sym in valid_symbols}
-        for idx, future in enumerate(as_completed(futures), 1):
-            sym, info = future.result()
-            info_map[sym] = info
-            if idx % 100 == 0:
-                print(f"Fundamentaldaten geladen: {idx}/{len(valid_symbols)}")
+    need_live_info = []
+    for sym in valid_symbols:
+        old = prev_map.get(sym)
+        if prev_fresh and old and old.get("sector"):
+            info_map[sym] = _cached_stock_to_info_like(old)
+        else:
+            need_live_info.append(sym)
+
+    if need_live_info:
+        print(f"Lade Fundamentaldaten für {len(need_live_info)} Ticker (Cache aktiv für {len(info_map)})...")
+        with ThreadPoolExecutor(max_workers=INFO_WORKERS) as executor:
+            futures = {executor.submit(fetch_info_single, sym): sym for sym in need_live_info}
+            for idx, future in enumerate(as_completed(futures), 1):
+                sym, info = future.result()
+                info_map[sym] = info
+                if idx % 100 == 0:
+                    print(f"Fundamentaldaten geladen: {idx}/{len(need_live_info)}")
+    else:
+        print(f"Alle {len(info_map)} Fundamentaldaten aus Cache (< {FUNDAMENTAL_REFRESH_HOURS}h) übernommen.")
 
     results = []
     for sym in valid_symbols:
@@ -922,8 +1006,8 @@ def main():
             results.append(item)
 
     mark_dynamic_focus_list(results, mkt["regime"], max_focus=20, max_trend_continuation=8)
-    apply_previous_scan_diff(results, "data.json")
-    enrich_top_candidates(results)
+    apply_previous_scan_diff(results, prev_stocks)
+    enrich_top_candidates(results, prev_data, prev_fresh)
     results.sort(key=lambda x: (x["is_core"], x["total_score"]), reverse=True)
 
     payload = {

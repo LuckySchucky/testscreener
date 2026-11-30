@@ -2,6 +2,7 @@ import json
 import math
 import os
 import random
+import re
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -259,17 +260,136 @@ def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DIS
     return signal_meta, new_symbols
 
 
+SDAX_URL = "https://de.wikipedia.org/wiki/SDAX"
+RESOLVE_CACHE_FILE = "ticker_resolve_cache.json"
+LEGAL_SUFFIX_RE = re.compile(
+    r"\b(AG & Co\. KGaA|SE & Co\. KGaA|AG & Co\.|& Co\. KGaA|KGaA|AG|SE|S\.A\.|N\.V\.|NV|Group|Holding|Stiftung)\b\.?",
+    re.IGNORECASE,
+)
+
+
+def _clean_company_name(name: str) -> str:
+    name = re.sub(r"\[.*?\]|\^.*?\^", "", str(name)).strip()
+    core = LEGAL_SUFFIX_RE.sub(" ", name)
+    core = re.sub(r"\s+", " ", core).strip(" &.,-")
+    core = re.sub(r"\s*&\s*Co\.?$", "", core).strip(" &.,-")
+    return core or name
+
+
+def _load_resolve_cache() -> dict:
+    try:
+        if os.path.exists(RESOLVE_CACHE_FILE):
+            with open(RESOLVE_CACHE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except Exception as e:
+        print(f"Resolve-Cache nicht lesbar: {e}")
+    return {}
+
+
+def _save_resolve_cache(cache: dict) -> None:
+    try:
+        with open(RESOLVE_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(cache, f, ensure_ascii=False, indent=1, sort_keys=True)
+    except Exception as e:
+        print(f"Resolve-Cache nicht speicherbar: {e}")
+
+
+def _resolve_name_to_ticker(name: str, suffix: str = ".DE") -> str:
+    search_cls = getattr(yf, "Search", None)
+    if search_cls is None:
+        return ""
+    query = _clean_company_name(name)
+    first_word = re.sub(r"[^a-z0-9&]", "", query.lower().split(" ")[0]) if query else ""
+    try:
+        res = search_cls(query, max_results=10, news_count=0)
+        quotes = getattr(res, "quotes", None) or []
+    except Exception as e:
+        print(f"Ticker-Suche '{query}' fehlgeschlagen: {e}")
+        return ""
+
+    best = ""
+    for q in quotes:
+        if not isinstance(q, dict):
+            continue
+        qt = str(q.get("quoteType") or "").upper()
+        sym = str(q.get("symbol") or "").upper()
+        if qt != "EQUITY" or not sym.endswith(suffix):
+            continue
+        label = (str(q.get("shortname") or "") + " " + str(q.get("longname") or "")).lower()
+        label = re.sub(r"[^a-z0-9& ]", "", label)
+        if first_word and first_word not in label:
+            continue
+        best = sym
+        break
+    return best
+
+
+def resolve_index_by_names(url: str, label: str, suffix: str = ".DE") -> list[str]:
+    try:
+        tables = fetch_wiki_tables(url)
+    except Exception as e:
+        warn(f"{label}-Liste nicht ladbar: {e}")
+        return []
+
+    names: list[str] = []
+    for df in tables:
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = [" ".join(str(c) for c in col).strip() for col in df.columns]
+        cols = {str(c).strip().lower(): c for c in df.columns}
+        if "name" in cols and ("branche" in cols or "sitz" in cols) and len(df) >= 3:
+            for v in df[cols["name"]].dropna().astype(str).tolist():
+                v = v.strip()
+                if v and v.lower() not in ("nan", "name"):
+                    names.append(v)
+
+    names = list(dict.fromkeys(names))
+    if len(names) < 30:
+        warn(f"{label}: nur {len(names)} Namen gefunden")
+        return []
+
+    cache = _load_resolve_cache()
+    key_prefix = f"{label}|"
+    symbols: list[str] = []
+    new_hits = 0
+    misses = []
+    for name in names:
+        key = key_prefix + name
+        sym = cache.get(key)
+        if not sym:
+            sym = _resolve_name_to_ticker(name, suffix)
+            time.sleep(0.35)
+            if sym:
+                cache[key] = sym
+                new_hits += 1
+        if sym:
+            symbols.append(sym)
+        else:
+            misses.append(name)
+
+    if new_hits:
+        _save_resolve_cache(cache)
+    print(f"{label}: {len(symbols)}/{len(names)} Namen zu Tickern aufgelöst (neu: {new_hits})")
+    if misses:
+        print(f"{label}: nicht aufgelöst: {', '.join(misses[:15])}{' ...' if len(misses) > 15 else ''}")
+    if len(symbols) < 0.6 * len(names):
+        warn(f"{label}: nur {len(symbols)} von {len(names)} Werten als Ticker gefunden")
+    return symbols
+
+
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
-    nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_Nasdaq-100_companies")
+    nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")
     dax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/DAX", suffix=".DE")
     mdax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/MDAX", suffix=".DE")
+    sdax = resolve_index_by_names(SDAX_URL, "SDAX")
     cac40 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/CAC_40", suffix=".PA")
 
     base_combined = []
     seen = set()
 
-    for sym in SEED_UNIVERSE + sp500 + nasdaq100 + dax + mdax + cac40:
+    for sym in SEED_UNIVERSE + sp500 + nasdaq100 + dax + mdax + sdax + cac40:
         if sym and sym not in seen:
             seen.add(sym)
             base_combined.append(sym)

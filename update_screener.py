@@ -404,7 +404,6 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
     ref_buy1 = min(price, sma20, sma50) if price > sma50 else min(sma20, sma50)
     buy_zone_1_low = round(ref_buy1 * 0.97, 2)
     buy_zone_1_high = round(ref_buy1 * 1.01, 2)
-    dist_bz1_pct = round(((price - buy_zone_1_high) / buy_zone_1_high) * 100.0, 1) if buy_zone_1_high > 0 else 0.0
 
     ref_buy2 = min(sma200, low_60d * 1.03) if sma200 > 0 else low_60d
     if ref_buy2 >= buy_zone_1_low:
@@ -439,8 +438,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
     sector = info.get("sector") or "Sonstige"
     country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else "USA"))
     isin = info.get("isin") or "—"
-    is_core = sym in core_set
-    tag = setup_label
+    tag = "Fokus-Liste" if sym in core_set else setup_label
 
     tail_close = close.tail(60)
     tail_sma50 = sma50_s.tail(60)
@@ -454,7 +452,6 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
         "ticker": sym,
         "name": name,
         "isin": isin,
-        "is_core": is_core,
         "tag": tag,
         "setup_label": setup_label,
         "strategy": strategy,
@@ -468,7 +465,6 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
         "sma200": round(sma200, 2),
         "high52w": round(high_52w, 2),
         "distHighPct": round(dist_52w, 1),
-        "distBuyZone1Pct": dist_bz1_pct,
         "chance": chance,
         "risk": risk,
         "tech_score": tech_score,
@@ -529,7 +525,7 @@ def main():
         if item is not None:
             results.append(item)
 
-    results.sort(key=lambda x: (x["is_core"], x["total_score"]), reverse=True)
+    results.sort(key=lambda x: (x["tag"] == "Fokus-Liste", x["total_score"]), reverse=True)
 
     payload = {
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),

@@ -15,13 +15,10 @@ MAX_TICKERS = 1000
 BATCH_SIZE = 125
 INFO_WORKERS = 6
 
-CORE_UNIVERSE = [
+SEED_UNIVERSE = [
     "ORCL", "IREN", "ZENA", "VLN", "RUN", "EOSE", "DFLI", "BTU", "NVVE",
     "DELL", "INTC", "AAPL", "VRT", "CLS", "CRWD", "LLY", "NVDA", "MU",
-    "COHR", "AMBA", "ENR.DE", "RHM.DE", "SU.PA", "005930.KS", "000660.KS"
-]
-
-EXTRA_UNIVERSE = [
+    "COHR", "AMBA", "ENR.DE", "RHM.DE", "SU.PA", "005930.KS", "000660.KS",
     "NBIS", "HIMS", "RKLB", "RDW", "BTDR", "CLSK", "MARA", "RIOT", "SMCI",
     "ARM", "MRVL", "AVGO", "TSM", "ASML", "SMH", "SOXL", "PLTR", "APP",
     "SNOW", "DDOG", "NET", "MDB", "COIN", "HOOD", "DKNG", "SOFI", "UPST",
@@ -119,7 +116,7 @@ def build_ticker_universe() -> list[str]:
     combined = []
     seen = set()
 
-    for sym in CORE_UNIVERSE + sp500 + nasdaq100 + russell1000 + dax + mdax + sdax + cac40 + EXTRA_UNIVERSE:
+    for sym in sp500 + nasdaq100 + russell1000 + dax + mdax + sdax + cac40 + SEED_UNIVERSE:
         if sym and sym not in seen:
             seen.add(sym)
             combined.append(sym)
@@ -250,7 +247,7 @@ def fetch_info_single(sym: str) -> tuple[str, dict]:
         return sym, {}
 
 
-def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, core_set: set[str]) -> dict | None:
+def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float) -> dict | None:
     close = hist["Close"].dropna()
     volume = hist["Volume"].dropna() if "Volume" in hist else pd.Series(dtype=float)
 
@@ -404,6 +401,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
     ref_buy1 = min(price, sma20, sma50) if price > sma50 else min(sma20, sma50)
     buy_zone_1_low = round(ref_buy1 * 0.97, 2)
     buy_zone_1_high = round(ref_buy1 * 1.01, 2)
+    dist_bz1_pct = round(((price - buy_zone_1_high) / buy_zone_1_high) * 100.0, 1) if buy_zone_1_high > 0 else 0.0
 
     ref_buy2 = min(sma200, low_60d * 1.03) if sma200 > 0 else low_60d
     if ref_buy2 >= buy_zone_1_low:
@@ -438,7 +436,6 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
     sector = info.get("sector") or "Sonstige"
     country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else "USA"))
     isin = info.get("isin") or "—"
-    tag = "Fokus-Liste" if sym in core_set else setup_label
 
     tail_close = close.tail(60)
     tail_sma50 = sma50_s.tail(60)
@@ -452,7 +449,8 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
         "ticker": sym,
         "name": name,
         "isin": isin,
-        "tag": tag,
+        "is_core": False,
+        "tag": setup_label,
         "setup_label": setup_label,
         "strategy": strategy,
         "rating": rating,
@@ -465,6 +463,7 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
         "sma200": round(sma200, 2),
         "high52w": round(high_52w, 2),
         "distHighPct": round(dist_52w, 1),
+        "distBuyZone1Pct": dist_bz1_pct,
         "chance": chance,
         "risk": risk,
         "tech_score": tech_score,
@@ -494,9 +493,57 @@ def score_stock(sym: str, hist: pd.DataFrame, info: dict, sp500_3m_ret: float, c
     }
 
 
+def mark_dynamic_focus_list(
+    results: list[dict],
+    max_focus: int = 20,
+    max_trend_continuation: int = 8,
+) -> None:
+    candidates = []
+    for item in results:
+        if item["rating"] != "kaufen":
+            continue
+        if item["total_score"] < 68 or item["rs3m"] <= 0:
+            continue
+        if item["avgVolume"] < 750_000:
+            continue
+        if item["rsi"] > 65:
+            continue
+
+        near_entry = (item["distBuyZone1Pct"] <= 3.5 and item["rsi"] >= 35)
+        strong_leader = (item["tech_score"] >= 80 and item["funda_score"] >= 65)
+
+        if near_entry or strong_leader:
+            candidates.append(item)
+
+    candidates.sort(
+        key=lambda x: (
+            x["setup_label"] in ("Pullback-Chance", "Ausbruch-Setup"),
+            x["total_score"],
+            x["rs3m"],
+        ),
+        reverse=True,
+    )
+
+    selected = []
+    trend_count = 0
+
+    for item in candidates:
+        if len(selected) >= max_focus:
+            break
+        if item["setup_label"] == "Trend-Fortsetzung":
+            if trend_count >= max_trend_continuation:
+                continue
+            trend_count += 1
+        selected.append(item)
+
+    focus_tickers = {c["ticker"] for c in selected}
+    for item in results:
+        item["is_core"] = item["ticker"] in focus_tickers
+    print(f"Dynamische Fokus-Liste abgeleitet: {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
+
+
 def main():
     tickers = build_ticker_universe()
-    core_set = set(CORE_UNIVERSE)
 
     history_map = download_history_batches(tickers)
     print(f"Gültige Kursreihen geladen: {len(history_map)} / {len(tickers)}")
@@ -521,11 +568,12 @@ def main():
 
     results = []
     for sym in valid_symbols:
-        item = score_stock(sym, history_map[sym], info_map.get(sym, {}), sp500_3m_ret, core_set)
+        item = score_stock(sym, history_map[sym], info_map.get(sym, {}), sp500_3m_ret)
         if item is not None:
             results.append(item)
 
-    results.sort(key=lambda x: (x["tag"] == "Fokus-Liste", x["total_score"]), reverse=True)
+    mark_dynamic_focus_list(results, max_focus=20, max_trend_continuation=8)
+    results.sort(key=lambda x: (x["is_core"], x["total_score"]), reverse=True)
 
     payload = {
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),

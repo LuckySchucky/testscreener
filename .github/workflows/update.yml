@@ -2,11 +2,16 @@ name: Update Screener Data
 
 on:
   schedule:
-    - cron: '0 6 * * 1-5'
+    # Mo-Fr jeweils um :17 UTC zwischen 07:17 und 21:17 UTC (08:17 bis 22:17 Uhr MEZ)
+    - cron: '17 7-21 * * 1-5'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: screener-update
+  cancel-in-progress: false
 
 jobs:
   update-data:
@@ -33,5 +38,6 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
+          git pull --rebase
           git add data.json
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update screener data" && git push)

@@ -524,9 +524,6 @@
       color: var(--text-primary);
     }
 
-    .table-wrap::-webkit-scrollbar { height: 10px; }
-    .table-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
-
     .table-wrap {
       background: var(--bg-surface);
       border: 1px solid var(--border);
@@ -1394,6 +1391,7 @@
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
         <button class="toggle-chip" id="regimeToggle" title="Blendet Longs aus, die zum aktuellen Marktregime nicht passen">Regime-Filter</button>
+        <button class="toggle-chip" id="topPickToggle" title="Nur deine Top Picks aus extra_tickers.txt">⭐ Top Picks</button>
         <button class="toggle-chip" id="valToggle" title="Blendet Werte mit roter Bewertungs-Ampel aus (Werte ohne Einschätzung bleiben)">Nicht teuer</button>
         <button class="toggle-chip" id="smallcapToggle" title="Nur Werte aus dem Russell 2000 (Small-Cap-Scan)">Small-Caps</button>
       </div>
@@ -1543,8 +1541,9 @@
           <p>Der Button <strong>Regime-Filter</strong> blendet Longs aus, die diese Regel verfehlen. Short-Kandidaten bleiben sichtbar. Der Punkt „Regime-Check“ in der Checkliste wirkt auch ohne Button auf „Sauberer Einkauf“.</p>
         </div>
         <div class="guide-step">
-          <h3>4. Small-Caps, Journal, Backtest &amp; Alerts</h3>
+          <h3>4. Small-Caps, Top Picks, Journal, Backtest &amp; Alerts</h3>
           <p><strong>Small-Caps (SC):</strong> Aus dem Russell 2000 werden die aktivsten Werte (Volumensprung, starke Bewegung, News/Stocktwits) aufgenommen. Die Checkliste prüft hier zusätzlich mindestens 5 Mio. € Tagesumsatz. Ein <strong>Short-Float</strong> ab 15 % warnt vor Squeezes.</p>
+          <p><strong>⭐ Top Picks:</strong> Werte aus deiner Datei <code>extra_tickers.txt</code> werden immer geladen und mit ⭐ markiert. Der Button „Top Picks“ zeigt nur diese Liste, unabhängig von Signal und Fokus-Setups.</p>
           <p><strong>Journal:</strong> Trades mit Einstieg, Stopp und Stückzahl erfassen. Die App zeigt Trefferquote und R-Multiple. Die Daten bleiben nur in diesem Browser, daher regelmäßig als CSV exportieren.</p>
           <p><strong>Backtest:</strong> Wertet gespeicherte Score-Snapshots aus. Aussagekräftig erst nach mehreren Wochen Historie.</p>
           <p><strong>Alerts:</strong> Neue Fokus-Werte, Regimewechsel sowie für Watchlist-Werte Kaufzone, Earnings und Short-Setups kommen per ntfy aufs Handy (Datei <code>watchlist.json</code> im Repo nötig).</p>
@@ -1589,6 +1588,7 @@
     let onlyNearZone1 = false;
     let onlyRegimeOk = false;
     let onlyNotExpensive = false;
+    let onlyTopPick = false;
     let onlySmallcap = false;
     let marketBreadth = null;
     let onlyCore = false;
@@ -1900,6 +1900,7 @@
         ticker: String(s.ticker || ''),
         isin: String(s.isin || '—'),
         is_core: isCore,
+        topPick: Boolean(s.topPick),
         newInFocus: Boolean(s.newInFocus),
         scoreDelta: Number.isFinite(deltaNum) ? deltaNum : 0,
         stocktwitsTrending: Boolean(s.stocktwitsTrending),
@@ -2414,6 +2415,7 @@
       document.getElementById('regimeToggle').classList.toggle('active', onlyRegimeOk);
       document.getElementById('smallcapToggle').classList.toggle('active', onlySmallcap);
       document.getElementById('valToggle').classList.toggle('active', onlyNotExpensive);
+      document.getElementById('topPickToggle').classList.toggle('active', onlyTopPick);
     }
 
     function bindPillClicks(selector, targetSet) {
@@ -2477,6 +2479,7 @@
       if (onlyNearZone1) chips.push({ label: 'Nahe KZ1 (≤ +3%)', clear: () => { onlyNearZone1 = false; } });
       if (onlyRegimeOk) chips.push({ label: 'Regime-Filter', clear: () => { onlyRegimeOk = false; } });
       if (onlyNotExpensive) chips.push({ label: 'Bewertung: nicht teuer', clear: () => { onlyNotExpensive = false; } });
+      if (onlyTopPick) chips.push({ label: '⭐ Top Picks', clear: () => { onlyTopPick = false; } });
       if (onlySmallcap) chips.push({ label: 'Small-Caps (R2000)', clear: () => { onlySmallcap = false; } });
       if (selectedIndustry) chips.push({ label: `Branche: ${selectedIndustry}`, clear: () => { selectedIndustry = ''; renderSectorRadar(); } });
       if (selectedSector) chips.push({ label: `Sektor: ${selectedSector}`, clear: () => { selectedSector = ''; document.getElementById('sectorSelect').value = ''; } });
@@ -2559,6 +2562,7 @@
         if (onlyRegimeOk && !s.isShortCandidate && !regimeOk(s)) return false;
         if (onlySmallcap && !s.smallcap) return false;
         if (onlyNotExpensive && s.valScore === -1) return false;
+        if (onlyTopPick && !s.topPick) return false;
         if (tech < tMin || tech > tMax) return false;
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
@@ -2627,7 +2631,8 @@
         const earnText = s.daysToEarnings != null
           ? (s.daysToEarnings <= 7 ? `<span class="earn-badge">${s.daysToEarnings}T</span>` : `${s.daysToEarnings}T`)
           : '<span title="Earnings-Termin unbekannt – manuell prüfen" style="color:var(--hold);">?</span>';
-        const coreChip = s.is_core ? '<span class="core-badge">Fokus</span>' : '';
+        const pickChip = s.topPick ? '<span class="core-badge" title="Top Pick aus extra_tickers.txt">⭐</span>' : '';
+        const coreChip = (s.is_core ? '<span class="core-badge">Fokus</span>' : '') + pickChip;
         const shortChip = s.isShortCandidate ? `<span class="short-badge">${s.shortSetup || 'Short'}</span>` : '';
         const stChip = s.stocktwitsTrending ? `<span class="st-badge">ST${s.stocktwitsRank ? ' #' + s.stocktwitsRank : ''}</span>` : '';
         const catChip = s.newsCatalyst ? `<span class="catalyst-badge">${s.catalystTopic || 'Catalyst'}</span>` : '';
@@ -2762,7 +2767,7 @@
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
         'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
-        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Bewertung', 'Notiz'
+        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Bewertung', 'TopPick', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
@@ -2803,6 +2808,7 @@
         s.gapRiskPct ?? '',
         s.isin || '',
         s.valLabel || '',
+        s.topPick ? 'ja' : '',
         notesMap[s.ticker] || ''
       ].map(csvCell).join(';'));
 
@@ -3255,6 +3261,7 @@
       onlyNearZone1 = false;
       onlyRegimeOk = false;
       onlyNotExpensive = false;
+      onlyTopPick = false;
       onlySmallcap = false;
       onlyCore = false;
       activePreset = null;
@@ -3365,6 +3372,14 @@
       clearActivePreset();
       onlyNotExpensive = !onlyNotExpensive;
       valBtn.classList.toggle('active', onlyNotExpensive);
+      render();
+    });
+
+    const topBtn = document.getElementById('topPickToggle');
+    topBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyTopPick = !onlyTopPick;
+      topBtn.classList.toggle('active', onlyTopPick);
       render();
     });
 

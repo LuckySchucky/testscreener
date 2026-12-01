@@ -431,7 +431,7 @@ def _parse_ishares_csv(text: str) -> list[str]:
     return out
 
 
-def _yahoo_smallcap_screen(max_pages: int = 8) -> list[str]:
+def _yahoo_smallcap_screen(max_pages: int = 12) -> list[str]:
     screen_fn = getattr(yf, "screen", None)
     eq_cls = getattr(yf, "EquityQuery", None)
     if screen_fn is None or eq_cls is None:
@@ -442,7 +442,7 @@ def _yahoo_smallcap_screen(max_pages: int = 8) -> list[str]:
         query = eq_cls("and", [
             eq_cls("eq", ["region", "us"]),
             eq_cls("is-in", ["exchange", "NMS", "NYQ", "NGM", "NCM", "ASE"]),
-            eq_cls("btwn", ["intradaymarketcap", 200_000_000, 8_000_000_000]),
+            eq_cls("btwn", ["intradaymarketcap", 200_000_000, 40_000_000_000]),
             eq_cls("gt", ["intradayprice", 1.5]),
             eq_cls("gt", ["avgdailyvol3m", 300_000]),
         ])

@@ -1580,9 +1580,12 @@ def mark_dynamic_focus_list(
             trend_count += 1
         selected.append(item)
 
-    focus_tickers = {c["ticker"] for c in selected} | set(load_extra_tickers())
+    focus_tickers = {c["ticker"] for c in selected}
     for item in results:
         item["is_core"] = item["ticker"] in focus_tickers
+            picks = set(load_extra_tickers())
+    for item in results:
+        item["topPick"] = item["ticker"] in picks
     print(f"Dynamische Fokus-Liste abgeleitet ({market_regime}): {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
 
 

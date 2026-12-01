@@ -625,7 +625,7 @@ def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     base_combined = []
     seen = set()
 
-    for sym in SEED_UNIVERSE + sp500 + nasdaq100 + dax + mdax + sdax + cac40:
+        for sym in SEED_UNIVERSE + load_extra_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40:
         if sym and sym not in seen:
             seen.add(sym)
             base_combined.append(sym)
@@ -1580,7 +1580,7 @@ def mark_dynamic_focus_list(
             trend_count += 1
         selected.append(item)
 
-    focus_tickers = {c["ticker"] for c in selected}
+    focus_tickers = {c["ticker"] for c in selected} | set(load_extra_tickers())
     for item in results:
         item["is_core"] = item["ticker"] in focus_tickers
     print(f"Dynamische Fokus-Liste abgeleitet ({market_regime}): {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")

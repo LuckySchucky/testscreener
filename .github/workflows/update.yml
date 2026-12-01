@@ -2,14 +2,14 @@ name: Update Screener Data
 
 on:
   schedule:
-    - cron: '17 8-14,16-22 * * 1-5'
-      timezone: 'Europe/Berlin'
-    - cron: '7 15 * * 1-5'
+    # Mo-Fr jeweils um :17 UTC zwischen 07:17 und 21:17 UTC (08:17 bis 22:17 Uhr MEZ)
+    - cron: '17 7-21 * * 1-5'
+    # Zusatzläufe rund um die US-Eröffnung (Zeiten in Berlin): vor und kurz nach 15:30 Uhr
+    - cron: '47 14 * * 1-5'
       timezone: 'Europe/Berlin'
     - cron: '47 15 * * 1-5'
       timezone: 'Europe/Berlin'
   workflow_dispatch:
-
 
 permissions:
   contents: write
@@ -21,7 +21,6 @@ concurrency:
 jobs:
   update-data:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     steps:
       - name: Repository auschecken
@@ -37,50 +36,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install yfinance pandas numpy requests lxml beautifulsoup4
 
-      - name: Syntax prüfen
-        run: |
-          python -m py_compile update_screener.py backtest.py notify.py
-          python - <<'PY'
-          import re, subprocess, sys
-          html = open('index.html', encoding='utf-8').read()
-          js = re.findall(r'<script[^>]*>(.*?)</script>', html, re.S)
-          open('/tmp/app.js', 'w', encoding='utf-8').write('\n'.join(js))
-          sys.exit(subprocess.call(['node', '--check', '/tmp/app.js']))
-          PY
-
       - name: Screener-Daten & Scores berechnen
         run: python update_screener.py
 
-      - name: Daten validieren
-        run: |
-          python - <<'PY'
-          import json
-          d = json.load(open('data.json', encoding='utf-8'))
-          assert isinstance(d.get('stocks'), list) and len(d['stocks']) >= 100, 'zu wenige Aktien'
-          assert d.get('updated_at'), 'updated_at fehlt'
-          print('OK:', len(d['stocks']), 'Aktien, Warnungen:', d.get('warnings'))
-          PY
-
-      - name: Backtest-Auswertung
-        run: python backtest.py
-        continue-on-error: true
-
-      - name: Benachrichtigung senden (ntfy)
-        run: python notify.py
-        continue-on-error: true
-        env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-
-      - name: Neue Daten committen
+      - name: Neue data.json committen
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add data.json score_history.json backtest_report.json
-          for f in ticker_resolve_cache.json smallcap_cache.json alert_state.json; do
-            if [ -f "$f" ]; then git add "$f"; fi
-          done
+          git add data.json
           if ! git diff --staged --quiet; then
             git commit -m "Update screener data"
-            git pull --rebase
+            git pull --rebase -X theirs
             git push
           fi

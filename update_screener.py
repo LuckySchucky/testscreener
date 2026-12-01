@@ -614,6 +614,20 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
     return alerts[:30]
 
 
+def load_extra_tickers(path: str = "extra_tickers.txt") -> list[str]:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = f.read().replace(",", "\n").splitlines()
+    except FileNotFoundError:
+        return []
+    out = []
+    for line in raw:
+        sym = line.split("#")[0].strip().upper()
+        if sym:
+            out.append(sym)
+    return list(dict.fromkeys(out))
+
+
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
     nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")
@@ -625,7 +639,7 @@ def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     base_combined = []
     seen = set()
 
-        for sym in SEED_UNIVERSE + load_extra_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40:
+    for sym in SEED_UNIVERSE + load_extra_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40:
         if sym and sym not in seen:
             seen.add(sym)
             base_combined.append(sym)
@@ -1583,7 +1597,7 @@ def mark_dynamic_focus_list(
     focus_tickers = {c["ticker"] for c in selected}
     for item in results:
         item["is_core"] = item["ticker"] in focus_tickers
-            picks = set(load_extra_tickers())
+    picks = set(load_extra_tickers())
     for item in results:
         item["topPick"] = item["ticker"] in picks
     print(f"Dynamische Fokus-Liste abgeleitet ({market_regime}): {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")

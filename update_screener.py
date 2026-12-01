@@ -15,6 +15,10 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+NAME_OVERRIDES = {
+    "005930.KS": "Samsung Electronics",
+    "ENR.DE": "Siemens Energy AG",
+}
 MAX_TICKERS = 1200
 BATCH_SIZE = 125
 INFO_WORKERS = 6
@@ -1403,7 +1407,7 @@ def score_stock(
     else:
         risk = 5
 
-    name = info.get("shortName") or info.get("longName") or sym
+    name = NAME_OVERRIDES.get(sym) or info.get("shortName") or info.get("longName") or sym
     currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA", ".AS", ".MI", ".MC")) else "USD")
     sector = info.get("sector") or "Sonstige"
     industry = info.get("industry") or sector

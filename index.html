@@ -1391,6 +1391,10 @@
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
         <button class="toggle-chip" id="regimeToggle" title="Blendet Longs aus, die zum aktuellen Marktregime nicht passen">Regime-Filter</button>
+        <button class="toggle-chip swing-btn" data-swing="all" title="Alle Werte mit aktivem Swing-Setup (Tage bis Wochen)">⚡ Swing</button>
+        <button class="toggle-chip swing-btn" data-swing="Ausbruch" title="Ausbruch über das 20-Tage-Hoch mit Volumen (5–15 Tage)">Ausbruch</button>
+        <button class="toggle-chip swing-btn" data-swing="Pullback" title="Rücksetzer im Aufwärtstrend nahe SMA 20 (3–10 Tage)">Pullback</button>
+        <button class="toggle-chip swing-btn" data-swing="Rebound" title="Kurze Gegenbewegung unter SMA 50, riskant (2–5 Tage)">Rebound</button>
         <button class="toggle-chip" id="topPickToggle" title="Nur deine Top Picks aus extra_tickers.txt">⭐ Top Picks</button>
         <button class="toggle-chip" id="momToggle" title="Nur Werte mit aktuellem Kurslauf (über SMA 20, +15 % in 20 Tagen oder +8 % in 5 Tagen, erhöhtes Volumen)">🔥 Momentum</button>
         <button class="toggle-chip" id="valToggle" title="Blendet Werte mit roter Bewertungs-Ampel aus (Werte ohne Einschätzung bleiben)">Nicht teuer</button>
@@ -1425,6 +1429,7 @@
             <th data-sort="tech_score">Tech ↕</th>
             <th data-sort="funda_score">Funda ↕</th>
             <th data-sort="valScore" title="Bewertungs-Ampel (Forward-KGV vs. Sektor, Kursziel)">Bewertung ↕</th>
+            <th data-sort="swingSetup" title="Kurzfristiges Swing-Setup (Tage bis Wochen)">Swing ↕</th>
             <th data-sort="rs3m">RS 3M ↕</th>
             <th data-sort="rsi">RSI ↕</th>
           </tr>
@@ -1543,13 +1548,18 @@
           <p>Der Button <strong>Regime-Filter</strong> blendet Longs aus, die diese Regel verfehlen. Short-Kandidaten bleiben sichtbar. Der Punkt „Regime-Check“ in der Checkliste wirkt auch ohne Button auf „Sauberer Einkauf“.</p>
         </div>
         <div class="guide-step">
-          <h3>4. Small-Caps, Top Picks, Momentum, Journal, Backtest &amp; Alerts</h3>
-          <p><strong>Small-Caps (SC):</strong> Aus dem Russell 2000 werden die aktivsten Werte (Volumensprung, starke Bewegung, News/Stocktwits) aufgenommen. Die Checkliste prüft hier zusätzlich mindestens 5 Mio. € Tagesumsatz. Ein <strong>Short-Float</strong> ab 15 % warnt vor Squeezes.</p>
-          <p><strong>⭐ Top Picks:</strong> Werte aus deiner Datei <code>extra_tickers.txt</code> werden immer geladen und mit ⭐ markiert. Der Button „Top Picks“ zeigt nur diese Liste, unabhängig von Signal und Fokus-Setups.</p>
-          <p><strong>🔥 Momentum:</strong> Kurs über SMA 20, mindestens +15 % in 20 Tagen oder +8 % in 5 Tagen und erhöhtes Volumen. Das Rating bleibt trendbasiert, aber „verkaufen“ wird bei Momentum zu „halten“, damit starke Läufe nicht als Verkaufssignal erscheinen. Das ist kein Kaufsignal: Läufe weit unter SMA 50/200 sind oft nur Gegenbewegungen.</p>
-          <p><strong>Journal:</strong> Trades mit Einstieg, Stopp und Stückzahl erfassen. Die App zeigt Trefferquote und R-Multiple. Die Daten bleiben nur in diesem Browser, daher regelmäßig als CSV exportieren.</p>
-          <p><strong>Backtest:</strong> Wertet gespeicherte Score-Snapshots aus. Aussagekräftig erst nach mehreren Wochen Historie.</p>
-          <p><strong>Alerts:</strong> Neue Fokus-Werte, Regimewechsel sowie für Watchlist-Werte Kaufzone, Earnings und Short-Setups kommen per ntfy aufs Handy (Datei <code>watchlist.json</code> im Repo nötig).</p>
+          <h3>4. Swing, Momentum, Top Picks, Small-Caps &amp; Co.</h3>
+          <div class="guide-matrix">
+            <div class="matrix-card"><strong>⚡ Ausbruch (5–15 Tage)</strong>Schlusskurs über dem 20-Tage-Hoch, über SMA 50, Volumen ≥ 1,5-fach, ATR ≥ 2 % vom Kurs, höchstens 5 % über dem Ausbruchslevel. Stopp 2 ATR, Ziel 2R.</div>
+            <div class="matrix-card"><strong>⚡ Pullback (3–10 Tage)</strong>Über steigender SMA 50, höchstens 3 % von der SMA 20 entfernt, RSI 40–55, ruhiges Volumen. Stopp 1,5 ATR, Ziel 2R.</div>
+            <div class="matrix-card"><strong>⚡ Rebound (2–5 Tage)</strong>Gegenbewegung unter der SMA 50: +8 % in 5 Tagen, über SMA 20, erhöhtes Volumen. Stopp 1,2 ATR, Ziel 1,5R. Riskant, kleine Position.</div>
+            <div class="matrix-card"><strong>Hinweis</strong>Stopp und Ziel sind ATR-Richtwerte ab dem aktuellen Kurs, keine Anlageberatung. Im Risk-Off-Markt sind Ausbrüche weniger zuverlässig. Earnings-Termine vorher prüfen.</div>
+          </div>
+          <p><strong>🔥 Momentum:</strong> Kurs über SMA 20, mindestens +15 % in 20 Tagen oder +8 % in 5 Tagen und erhöhtes Volumen. „verkaufen“ wird bei Momentum zu „halten“. Das ist kein Kaufsignal: Läufe weit unter SMA 50/200 sind oft nur Gegenbewegungen.</p>
+          <p><strong>Small-Caps (SC):</strong> Aus dem Russell 2000 werden die aktivsten Werte aufgenommen. Die Checkliste prüft hier zusätzlich mindestens 5 Mio. € Tagesumsatz. Ein <strong>Short-Float</strong> ab 15 % warnt vor Squeezes.</p>
+          <p><strong>⭐ Top Picks:</strong> Werte aus deiner Datei <code>extra_tickers.txt</code> werden immer geladen und mit ⭐ markiert.</p>
+          <p><strong>Journal:</strong> Trades mit Einstieg, Stopp und Stückzahl erfassen. Die Daten bleiben nur in diesem Browser, daher regelmäßig als CSV exportieren.</p>
+          <p><strong>Backtest &amp; Alerts:</strong> Der Backtest wertet gespeicherte Score-Snapshots aus (erst nach Wochen aussagekräftig). Alerts kommen per ntfy aufs Handy.</p>
         </div>
         <div class="guide-step">
           <h3>5. Bewertungs-Ampel</h3>
@@ -1559,7 +1569,7 @@
             <div class="matrix-card"><strong>● Rot · Eher teuer</strong>Forward-KGV mindestens 40 % über dem Sektor-Median und/oder Kurs über dem mittleren Kursziel.</div>
             <div class="matrix-card"><strong>⚠ Hinweise</strong>Kursziele weit gestreut (Spanne ≥ 80 % des Mittelwerts), kein positives KGV oder Cash-Burn: dann ist die Ampel nur ein grober Anhaltspunkt.</div>
           </div>
-          <p>Die Ampel ist <strong>Kontext, kein Kaufsignal</strong>: Sie sagt, ob ein Trend-Setup auf einer teuren oder günstigen Bewertung steht, nicht wann der Kurs dorthin läuft. Analysten-Kursziele sind im Schnitt zu optimistisch. Der Filter „Nicht teuer“ blendet rote Werte aus (Werte ohne Einschätzung bleiben sichtbar).</p>
+          <p>Die Ampel ist <strong>Kontext, kein Kaufsignal</strong>. Analysten-Kursziele sind im Schnitt zu optimistisch. Der Filter „Nicht teuer“ blendet rote Werte aus (Werte ohne Einschätzung bleiben sichtbar).</p>
         </div>
       </div>
     </div>
@@ -1593,6 +1603,7 @@
     let onlyNotExpensive = false;
     let onlyTopPick = false;
     let onlyMomentum = false;
+    let swingFilter = '';
     let onlySmallcap = false;
     let marketBreadth = null;
     let onlyCore = false;
@@ -1908,6 +1919,11 @@
         momentum: Boolean(s.momentum),
         ret20d: s.ret20d != null && Number.isFinite(Number(s.ret20d)) ? Number(s.ret20d) : null,
         ret5d: s.ret5d != null && Number.isFinite(Number(s.ret5d)) ? Number(s.ret5d) : null,
+        swingSetup: String(s.swingSetup || ''),
+        swingDays: String(s.swingDays || ''),
+        swingStop: s.swingStop != null && Number.isFinite(Number(s.swingStop)) ? Number(s.swingStop) : null,
+        swingTarget: s.swingTarget != null && Number.isFinite(Number(s.swingTarget)) ? Number(s.swingTarget) : null,
+        swingRR: s.swingRR != null && Number.isFinite(Number(s.swingRR)) ? Number(s.swingRR) : null,
         newInFocus: Boolean(s.newInFocus),
         scoreDelta: Number.isFinite(deltaNum) ? deltaNum : 0,
         stocktwitsTrending: Boolean(s.stocktwitsTrending),
@@ -2135,6 +2151,19 @@
       if (s.valParts && s.valParts.length) bits.push(s.valParts.join(' · '));
       if (s.valFlags && s.valFlags.length) bits.push('⚠ ' + s.valFlags.join(' · '));
       return bits.join(' — ');
+    }
+
+    function swingText(s) {
+      if (!s.swingSetup) return 'Kein aktives Swing-Setup';
+      const f = v => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(2) : '—';
+      const warn = s.swingSetup === 'Rebound' ? ' ⚠ Gegenbewegung unter SMA 50, kleine Position' : '';
+      return `${s.swingSetup} · Einstieg ≈ ${f(s.price)} · Stopp ${f(s.swingStop)} · Ziel ${f(s.swingTarget)} (${s.swingRR || '—'}R) · ${s.swingDays || ''}${warn}`;
+    }
+
+    function swingChip(s) {
+      if (!s.swingSetup) return '<span style="color:var(--text-muted);">—</span>';
+      const col = s.swingSetup === 'Rebound' ? 'var(--hold)' : 'var(--buy)';
+      return `<span class="news-chip" style="color:${col};" title="${swingText(s).replaceAll('"', "'")}">⚡ ${s.swingSetup}</span>`;
     }
 
     function showDataWarnings(list) {
@@ -2424,6 +2453,7 @@
       document.getElementById('valToggle').classList.toggle('active', onlyNotExpensive);
       document.getElementById('topPickToggle').classList.toggle('active', onlyTopPick);
       document.getElementById('momToggle').classList.toggle('active', onlyMomentum);
+      document.querySelectorAll('.swing-btn').forEach(b => b.classList.toggle('active', b.dataset.swing === swingFilter));
     }
 
     function bindPillClicks(selector, targetSet) {
@@ -2489,6 +2519,7 @@
       if (onlyNotExpensive) chips.push({ label: 'Bewertung: nicht teuer', clear: () => { onlyNotExpensive = false; } });
       if (onlyTopPick) chips.push({ label: '⭐ Top Picks', clear: () => { onlyTopPick = false; } });
       if (onlyMomentum) chips.push({ label: '🔥 Momentum', clear: () => { onlyMomentum = false; } });
+      if (swingFilter) chips.push({ label: swingFilter === 'all' ? '⚡ Swing: alle' : '⚡ Swing: ' + swingFilter, clear: () => { swingFilter = ''; } });
       if (onlySmallcap) chips.push({ label: 'Small-Caps (R2000)', clear: () => { onlySmallcap = false; } });
       if (selectedIndustry) chips.push({ label: `Branche: ${selectedIndustry}`, clear: () => { selectedIndustry = ''; renderSectorRadar(); } });
       if (selectedSector) chips.push({ label: `Sektor: ${selectedSector}`, clear: () => { selectedSector = ''; document.getElementById('sectorSelect').value = ''; } });
@@ -2573,6 +2604,7 @@
         if (onlyNotExpensive && s.valScore === -1) return false;
         if (onlyTopPick && !s.topPick) return false;
         if (onlyMomentum && !s.momentum) return false;
+        if (swingFilter && (swingFilter === 'all' ? !s.swingSetup : s.swingSetup !== swingFilter)) return false;
         if (tech < tMin || tech > tMax) return false;
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
@@ -2679,6 +2711,7 @@
               </div>
             </td>
             <td>${valDot(s)}</td>
+            <td>${swingChip(s)}</td>
             <td><span class="${rsCls}">${rsText}</span></td>
             <td><span class="${rsiCls}">${s.rsi != null ? s.rsi : '—'}</span></td>
           </tr>
@@ -2778,7 +2811,7 @@
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
         'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
-        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Bewertung', 'TopPick', 'Momentum', 'Notiz'
+        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Bewertung', 'TopPick', 'Momentum', 'Swing', 'SwingStopp', 'SwingZiel', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
@@ -2821,6 +2854,9 @@
         s.valLabel || '',
         s.topPick ? 'ja' : '',
         s.momentum ? 'ja' : '',
+        s.swingSetup || '',
+        s.swingStop ?? '',
+        s.swingTarget ?? '',
         notesMap[s.ticker] || ''
       ].map(csvCell).join(';'));
 
@@ -3044,6 +3080,7 @@
         <div class="metric-item"><span>RSI (14) / Ø Volumen</span><strong>${s.rsi ?? '—'} / ${formatVol(s.avgVolume)}</strong></div>
         <div class="metric-item"><span>Forward KGV / Umsatz %</span><strong>${s.forwardPE} / ${s.revGrowth != null ? s.revGrowth + '%' : '—'}</strong></div>
         <div class="metric-item" style="grid-column:1/-1;"><span>Bewertung (Ampel)</span><strong><span style="color:${s.valColor};">●</span> ${valText(s)}</strong></div>
+        <div class="metric-item" style="grid-column:1/-1;"><span>⚡ Swing-Setup (Tage bis Wochen)</span><strong>${swingText(s)}</strong></div>
         <div class="metric-item"><span>Short-Float</span><strong>${s.shortFloatPct != null ? s.shortFloatPct + '%' : '—'}</strong></div>
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
       `;
@@ -3275,6 +3312,7 @@
       onlyNotExpensive = false;
       onlyTopPick = false;
       onlyMomentum = false;
+      swingFilter = '';
       onlySmallcap = false;
       onlyCore = false;
       activePreset = null;
@@ -3402,6 +3440,15 @@
       onlyMomentum = !onlyMomentum;
       momBtn.classList.toggle('active', onlyMomentum);
       render();
+    });
+
+    document.querySelectorAll('.swing-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        clearActivePreset();
+        swingFilter = (swingFilter === btn.dataset.swing) ? '' : btn.dataset.swing;
+        document.querySelectorAll('.swing-btn').forEach(b => b.classList.toggle('active', b.dataset.swing === swingFilter));
+        render();
+      });
     });
 
     const smallBtn = document.getElementById('smallcapToggle');

@@ -1259,6 +1259,44 @@ def score_stock(
         and (vol_ratio >= 1.2 or up_down_vol_ratio >= 1.2)
     )
 
+    prior_high20 = float(high.iloc[-21:-1].max()) if len(high) > 21 else high_52w
+    dist_sma20_pct = ((price - sma20) / sma20 * 100.0) if sma20 > 0 else 0.0
+    swing_setup = ""
+    swing_days = ""
+    swing_mult_stop = 1.5
+    swing_mult_rr = 2.0
+    if (
+        price > prior_high20 > 0
+        and price > sma50
+        and vol_ratio >= 1.5
+        and atr_pct >= 2.0
+        and rsi < 80
+        and ((price - prior_high20) / prior_high20) * 100.0 <= 5.0
+    ):
+        swing_setup = "Ausbruch"
+        swing_days = "5–15 Tage"
+        swing_mult_stop = 2.0
+    elif (
+        price > sma50
+        and sma50_rising
+        and abs(dist_sma20_pct) <= 3.0
+        and 40.0 <= rsi <= 55.0
+        and vol_ratio <= 1.1
+    ):
+        swing_setup = "Pullback"
+        swing_days = "3–10 Tage"
+        swing_mult_stop = 1.5
+    elif momentum and price < sma50 and ret5d >= MOMENTUM_RET5D:
+        swing_setup = "Rebound"
+        swing_days = "2–5 Tage"
+        swing_mult_stop = 1.2
+        swing_mult_rr = 1.5
+    swing_stop = swing_target = swing_rr = None
+    if swing_setup and atr14 > 0:
+        swing_stop = round(max(0.01, price - swing_mult_stop * atr14), 2)
+        swing_target = round(price + swing_mult_rr * (price - swing_stop), 2)
+        swing_rr = round(swing_mult_rr, 1)
+
     is_risk_off = (market_regime == "Risk-Off")
     is_risk_on = (market_regime == "Risk-On")
     min_score_trend = 64 if is_risk_off else 56
@@ -1483,6 +1521,11 @@ def score_stock(
         "momentum": momentum,
         "ret20d": round(ret20d, 1),
         "ret5d": round(ret5d, 1),
+        "swingSetup": swing_setup,
+        "swingDays": swing_days,
+        "swingStop": swing_stop,
+        "swingTarget": swing_target,
+        "swingRR": swing_rr,
         "upDownVolRatio": up_down_vol_ratio,
         "cashBurn": cash_burn,
         "high52w": round(high_52w, 2),

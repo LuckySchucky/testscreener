@@ -1535,7 +1535,8 @@
           <div class="guide-matrix">
             <div class="matrix-card"><strong>Risk-On</strong>S&amp;P 500 über SMA 50 &amp; 200 und 3M-Rendite ≥ 0. Der Regime-Filter schränkt nichts ein.</div>
             <div class="matrix-card"><strong>Selektiv</strong>Gemischte Signale. Longs brauchen RS 3M &gt; 0 und Kurs über SMA 200.</div>
-            <div class="matrix-card"><strong>Risk-Off</strong>S&amp;P 500 unter SMA 50 &amp; 200. Longs brauchen RS 3M &gt; 3 und Kurs über SMA 200.</div>
+            <div class="matrix-card"><strong>Erholung</strong>S&amp;P 500 noch unter SMA 50 &amp; 200, aber über SMA 20 und mit mindestens +3 % in 10 Handelstagen. Der Scanner nutzt die Schwellen von „Selektiv“, weil der Markt dreht, bevor die großen Durchschnitte folgen. Rückschlaggefahr bleibt hoch.</div>
+            <div class="matrix-card"><strong>Risk-Off</strong>S&amp;P 500 unter SMA 50 &amp; 200 ohne Erholungssignal. Longs brauchen RS 3M &gt; 3 und Kurs über SMA 200.</div>
             <div class="matrix-card"><strong>Marktbreite</strong>Anteil deiner Werte über SMA 50/200 (Regime-Karte). Liegt sie deutlich über dem Index-Signal, ist der Markt breiter als der S&amp;P 500.</div>
           </div>
           <p>Der Button <strong>Regime-Filter</strong> blendet Longs aus, die diese Regel verfehlen. Short-Kandidaten bleiben sichtbar. Der Punkt „Regime-Check“ in der Checkliste wirkt auch ohne Button auf „Sauberer Einkauf“.</p>
@@ -1663,7 +1664,7 @@
         { ok: (zones.rrRatio ?? 0) >= 1.6, label: 'CRV ≥ 1,6' },
         { ok: !(s.daysToEarnings != null && s.daysToEarnings <= 5) && !s.cashBurn, label: 'Kein Event/Cash-Burn' },
         { ok: !s.stopInsideGap, label: s.gapRiskPct ? `Stopp weiter als Gap-Risiko (${s.gapRiskPct}%)` : 'Stopp vs. Gap-Risiko' },
-        ...(marketRegimeLabel === 'Risk-Off' || marketRegimeLabel === 'Selektiv'
+        ...(marketRegimeLabel === 'Risk-Off' || marketRegimeLabel === 'Selektiv' || marketRegimeLabel === 'Erholung'
           ? [{ ok: regimeOk(s), label: `Regime-Check (${marketRegimeLabel})` }] : []),
         ...(s.smallcap
           ? [{ ok: (s.avgVolume || 0) * (s.price || 0) * currencyToEurFactor(s.currency) >= 5e6, label: 'Umsatz ≥ 5 Mio. €/Tag' }] : [])
@@ -2141,7 +2142,7 @@
     }
 
     function regimeOk(s) {
-      if (marketRegimeLabel === 'Risk-On' || (marketRegimeLabel !== 'Risk-Off' && marketRegimeLabel !== 'Selektiv')) return true;
+      if (marketRegimeLabel === 'Risk-On' || (marketRegimeLabel !== 'Risk-Off' && marketRegimeLabel !== 'Selektiv' && marketRegimeLabel !== 'Erholung')) return true;
       const sma200 = Number(s.sma200);
       const above200 = sma200 > 0 && s.price != null ? s.price > sma200 : true;
       const minRs = marketRegimeLabel === 'Risk-Off' ? 3 : 0;

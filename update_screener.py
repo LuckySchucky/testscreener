@@ -15,7 +15,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-MAX_TICKERS = 1000
+MAX_TICKERS = 1200
 BATCH_SIZE = 125
 INFO_WORKERS = 6
 ENRICH_WORKERS = 5

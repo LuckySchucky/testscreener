@@ -20,6 +20,7 @@ NAME_OVERRIDES = {
     "ENR.DE": "Siemens Energy AG",
 }
 MAX_TICKERS = 1200
+RECOVERY_MIN_RET10D = 3.0
 BATCH_SIZE = 125
 INFO_WORKERS = 6
 ENRICH_WORKERS = 5
@@ -1037,11 +1038,15 @@ def evaluate_market_regime(sp500_hist: pd.DataFrame | None) -> dict:
 
     c = sp500_hist["Close"].dropna()
     price = float(c.iloc[-1])
+    sma20_s = c.rolling(20).mean()
     sma50_s = c.rolling(50).mean()
+    sma20 = float(sma20_s.iloc[-1]) if pd.notna(sma20_s.iloc[-1]) else price
     sma50 = float(sma50_s.iloc[-1]) if pd.notna(sma50_s.iloc[-1]) else price
     sma200 = float(c.rolling(200).mean().iloc[-1]) if len(c) >= 200 and pd.notna(c.rolling(200).mean().iloc[-1]) else sma50
     mom3m = ((price - float(c.iloc[-63])) / float(c.iloc[-63])) * 100.0 if len(c) >= 63 else 0.0
+    ret10d = ((price - float(c.iloc[-11])) / float(c.iloc[-11])) * 100.0 if len(c) >= 11 else 0.0
 
+    above20 = price > sma20
     above50 = price > sma50
     above200 = price > sma200
 
@@ -1049,12 +1054,16 @@ def evaluate_market_regime(sp500_hist: pd.DataFrame | None) -> dict:
         regime = "Risk-On"
     elif (not above50) and (not above200):
         regime = "Risk-Off"
+        if above20 and ret10d >= RECOVERY_MIN_RET10D:
+            regime = "Erholung"
     else:
         regime = "Selektiv"
 
     return {
         "regime": regime,
         "mom3m": round(mom3m, 1),
+        "ret10d": round(ret10d, 1),
+        "aboveSma20": above20,
         "aboveSma50": above50,
         "aboveSma200": above200,
     }
@@ -1791,7 +1800,7 @@ def main():
             bench_rets[bsym] = r3
     mkt = evaluate_market_regime(sp500_hist)
     sp500_3m_ret = mkt["mom3m"]
-    print(f"Markt-Ampel (^GSPC): {mkt['regime']} · 3M: {sp500_3m_ret}%")
+    print(f"Markt-Ampel (^GSPC): {mkt['regime']} · 3M: {sp500_3m_ret}% · 10T: {mkt.get('ret10d')}% · über SMA20: {mkt.get('aboveSma20')}")
 
     valid_symbols = [s for s in tickers if s in history_map]
 

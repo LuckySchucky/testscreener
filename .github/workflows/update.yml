@@ -2,9 +2,14 @@ name: Update Screener Data
 
 on:
   schedule:
-    # Mo-Fr jeweils um :17 UTC zwischen 07:17 und 21:17 UTC (08:17 bis 22:17 Uhr MEZ)
-    - cron: '17 7-21 * * 1-5'
+    - cron: '17 8-14,16-22 * * 1-5'
+      timezone: 'Europe/Berlin'
+    - cron: '7 15 * * 1-5'
+      timezone: 'Europe/Berlin'
+    - cron: '47 15 * * 1-5'
+      timezone: 'Europe/Berlin'
   workflow_dispatch:
+
 
 permissions:
   contents: write

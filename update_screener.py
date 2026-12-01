@@ -20,6 +20,8 @@ NAME_OVERRIDES = {
     "ENR.DE": "Siemens Energy AG",
 }
 MAX_TICKERS = 1200
+MOMENTUM_RET20D = 15.0
+MOMENTUM_RET5D = 8.0
 RECOVERY_MIN_RET10D = 3.0
 BATCH_SIZE = 125
 INFO_WORKERS = 6
@@ -1249,6 +1251,14 @@ def score_stock(
     else:
         strategy = "Wachstum"
 
+    ret20d = ((price / float(close.iloc[-21])) - 1.0) * 100.0 if len(close) > 21 else 0.0
+    ret5d = ((price / float(close.iloc[-6])) - 1.0) * 100.0 if len(close) > 6 else 0.0
+    momentum = bool(
+        price > sma20
+        and (ret20d >= MOMENTUM_RET20D or ret5d >= MOMENTUM_RET5D)
+        and (vol_ratio >= 1.2 or up_down_vol_ratio >= 1.2)
+    )
+
     is_risk_off = (market_regime == "Risk-Off")
     is_risk_on = (market_regime == "Risk-On")
     min_score_trend = 64 if is_risk_off else 56
@@ -1287,7 +1297,7 @@ def score_stock(
 
     if is_trend_buy or is_breakout_buy or is_pullback_buy or is_bottom_buy:
         rating = "kaufen"
-    elif total_score < 38 or status == "Klarer Abwärtstrend":
+    elif (total_score < 38 or status == "Klarer Abwärtstrend") and not momentum:
         rating = "verkaufen"
     else:
         rating = "halten"
@@ -1470,6 +1480,9 @@ def score_stock(
         "sma50Rising": sma50_rising,
         "strongClose": strong_close,
         "volRatio": vol_ratio,
+        "momentum": momentum,
+        "ret20d": round(ret20d, 1),
+        "ret5d": round(ret5d, 1),
         "upDownVolRatio": up_down_vol_ratio,
         "cashBurn": cash_burn,
         "high52w": round(high_52w, 2),

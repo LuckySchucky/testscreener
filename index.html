@@ -1392,6 +1392,7 @@
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
         <button class="toggle-chip" id="regimeToggle" title="Blendet Longs aus, die zum aktuellen Marktregime nicht passen">Regime-Filter</button>
         <button class="toggle-chip" id="topPickToggle" title="Nur deine Top Picks aus extra_tickers.txt">⭐ Top Picks</button>
+        <button class="toggle-chip" id="momToggle" title="Nur Werte mit aktuellem Kurslauf (über SMA 20, +15 % in 20 Tagen oder +8 % in 5 Tagen, erhöhtes Volumen)">🔥 Momentum</button>
         <button class="toggle-chip" id="valToggle" title="Blendet Werte mit roter Bewertungs-Ampel aus (Werte ohne Einschätzung bleiben)">Nicht teuer</button>
         <button class="toggle-chip" id="smallcapToggle" title="Nur Werte aus dem Russell 2000 (Small-Cap-Scan)">Small-Caps</button>
       </div>
@@ -1542,9 +1543,10 @@
           <p>Der Button <strong>Regime-Filter</strong> blendet Longs aus, die diese Regel verfehlen. Short-Kandidaten bleiben sichtbar. Der Punkt „Regime-Check“ in der Checkliste wirkt auch ohne Button auf „Sauberer Einkauf“.</p>
         </div>
         <div class="guide-step">
-          <h3>4. Small-Caps, Top Picks, Journal, Backtest &amp; Alerts</h3>
+          <h3>4. Small-Caps, Top Picks, Momentum, Journal, Backtest &amp; Alerts</h3>
           <p><strong>Small-Caps (SC):</strong> Aus dem Russell 2000 werden die aktivsten Werte (Volumensprung, starke Bewegung, News/Stocktwits) aufgenommen. Die Checkliste prüft hier zusätzlich mindestens 5 Mio. € Tagesumsatz. Ein <strong>Short-Float</strong> ab 15 % warnt vor Squeezes.</p>
           <p><strong>⭐ Top Picks:</strong> Werte aus deiner Datei <code>extra_tickers.txt</code> werden immer geladen und mit ⭐ markiert. Der Button „Top Picks“ zeigt nur diese Liste, unabhängig von Signal und Fokus-Setups.</p>
+          <p><strong>🔥 Momentum:</strong> Kurs über SMA 20, mindestens +15 % in 20 Tagen oder +8 % in 5 Tagen und erhöhtes Volumen. Das Rating bleibt trendbasiert, aber „verkaufen“ wird bei Momentum zu „halten“, damit starke Läufe nicht als Verkaufssignal erscheinen. Das ist kein Kaufsignal: Läufe weit unter SMA 50/200 sind oft nur Gegenbewegungen.</p>
           <p><strong>Journal:</strong> Trades mit Einstieg, Stopp und Stückzahl erfassen. Die App zeigt Trefferquote und R-Multiple. Die Daten bleiben nur in diesem Browser, daher regelmäßig als CSV exportieren.</p>
           <p><strong>Backtest:</strong> Wertet gespeicherte Score-Snapshots aus. Aussagekräftig erst nach mehreren Wochen Historie.</p>
           <p><strong>Alerts:</strong> Neue Fokus-Werte, Regimewechsel sowie für Watchlist-Werte Kaufzone, Earnings und Short-Setups kommen per ntfy aufs Handy (Datei <code>watchlist.json</code> im Repo nötig).</p>
@@ -1590,6 +1592,7 @@
     let onlyRegimeOk = false;
     let onlyNotExpensive = false;
     let onlyTopPick = false;
+    let onlyMomentum = false;
     let onlySmallcap = false;
     let marketBreadth = null;
     let onlyCore = false;
@@ -1902,6 +1905,9 @@
         isin: String(s.isin || '—'),
         is_core: isCore,
         topPick: Boolean(s.topPick),
+        momentum: Boolean(s.momentum),
+        ret20d: s.ret20d != null && Number.isFinite(Number(s.ret20d)) ? Number(s.ret20d) : null,
+        ret5d: s.ret5d != null && Number.isFinite(Number(s.ret5d)) ? Number(s.ret5d) : null,
         newInFocus: Boolean(s.newInFocus),
         scoreDelta: Number.isFinite(deltaNum) ? deltaNum : 0,
         stocktwitsTrending: Boolean(s.stocktwitsTrending),
@@ -2417,6 +2423,7 @@
       document.getElementById('smallcapToggle').classList.toggle('active', onlySmallcap);
       document.getElementById('valToggle').classList.toggle('active', onlyNotExpensive);
       document.getElementById('topPickToggle').classList.toggle('active', onlyTopPick);
+      document.getElementById('momToggle').classList.toggle('active', onlyMomentum);
     }
 
     function bindPillClicks(selector, targetSet) {
@@ -2481,6 +2488,7 @@
       if (onlyRegimeOk) chips.push({ label: 'Regime-Filter', clear: () => { onlyRegimeOk = false; } });
       if (onlyNotExpensive) chips.push({ label: 'Bewertung: nicht teuer', clear: () => { onlyNotExpensive = false; } });
       if (onlyTopPick) chips.push({ label: '⭐ Top Picks', clear: () => { onlyTopPick = false; } });
+      if (onlyMomentum) chips.push({ label: '🔥 Momentum', clear: () => { onlyMomentum = false; } });
       if (onlySmallcap) chips.push({ label: 'Small-Caps (R2000)', clear: () => { onlySmallcap = false; } });
       if (selectedIndustry) chips.push({ label: `Branche: ${selectedIndustry}`, clear: () => { selectedIndustry = ''; renderSectorRadar(); } });
       if (selectedSector) chips.push({ label: `Sektor: ${selectedSector}`, clear: () => { selectedSector = ''; document.getElementById('sectorSelect').value = ''; } });
@@ -2564,6 +2572,7 @@
         if (onlySmallcap && !s.smallcap) return false;
         if (onlyNotExpensive && s.valScore === -1) return false;
         if (onlyTopPick && !s.topPick) return false;
+        if (onlyMomentum && !s.momentum) return false;
         if (tech < tMin || tech > tMax) return false;
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
@@ -2633,7 +2642,8 @@
           ? (s.daysToEarnings <= 7 ? `<span class="earn-badge">${s.daysToEarnings}T</span>` : `${s.daysToEarnings}T`)
           : '<span title="Earnings-Termin unbekannt – manuell prüfen" style="color:var(--hold);">?</span>';
         const pickChip = s.topPick ? '<span class="core-badge" title="Top Pick aus extra_tickers.txt">⭐</span>' : '';
-        const coreChip = (s.is_core ? '<span class="core-badge">Fokus</span>' : '') + pickChip;
+        const momChip = s.momentum ? `<span class="core-badge" title="Momentum: ${s.ret20d != null ? s.ret20d + ' % in 20 Tagen' : ''}${s.ret5d != null ? ', ' + s.ret5d + ' % in 5 Tagen' : ''}">🔥</span>` : '';
+        const coreChip = (s.is_core ? '<span class="core-badge">Fokus</span>' : '') + pickChip + momChip;
         const shortChip = s.isShortCandidate ? `<span class="short-badge">${s.shortSetup || 'Short'}</span>` : '';
         const stChip = s.stocktwitsTrending ? `<span class="st-badge">ST${s.stocktwitsRank ? ' #' + s.stocktwitsRank : ''}</span>` : '';
         const catChip = s.newsCatalyst ? `<span class="catalyst-badge">${s.catalystTopic || 'Catalyst'}</span>` : '';
@@ -2768,7 +2778,7 @@
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
         'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
-        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Bewertung', 'TopPick', 'Notiz'
+        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Bewertung', 'TopPick', 'Momentum', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
@@ -2810,6 +2820,7 @@
         s.isin || '',
         s.valLabel || '',
         s.topPick ? 'ja' : '',
+        s.momentum ? 'ja' : '',
         notesMap[s.ticker] || ''
       ].map(csvCell).join(';'));
 
@@ -3263,6 +3274,7 @@
       onlyRegimeOk = false;
       onlyNotExpensive = false;
       onlyTopPick = false;
+      onlyMomentum = false;
       onlySmallcap = false;
       onlyCore = false;
       activePreset = null;
@@ -3381,6 +3393,14 @@
       clearActivePreset();
       onlyTopPick = !onlyTopPick;
       topBtn.classList.toggle('active', onlyTopPick);
+      render();
+    });
+
+    const momBtn = document.getElementById('momToggle');
+    momBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyMomentum = !onlyMomentum;
+      momBtn.classList.toggle('active', onlyMomentum);
       render();
     });
 

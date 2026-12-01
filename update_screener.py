@@ -1600,6 +1600,9 @@ def mark_dynamic_focus_list(
     picks = set(load_extra_tickers())
     for item in results:
         item["topPick"] = item["ticker"] in picks
+    found = {i["ticker"] for i in results if i["topPick"]}
+    missing = sorted(picks - found)
+    print(f"Top Picks: {len(found)} von {len(picks)} gefunden. Fehlend: {', '.join(missing) or '-'}")
     print(f"Dynamische Fokus-Liste abgeleitet ({market_regime}): {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
 
 

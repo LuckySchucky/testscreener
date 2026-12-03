@@ -30,3 +30,10 @@ GOOGL    # Alphabet
 NVDA     # NVIDIA
 TSM      # Taiwan Semiconductor
 005930.KS  # Samsung Electronics
+XPEV
+LI
+TCOM
+NTES
+YUMC
+BYDDY
+TCEHY

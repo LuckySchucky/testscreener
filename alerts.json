@@ -1,35 +1,10 @@
 {
- "generated": "2026-12-03T15:58:41.895494+00:00",
+ "generated": "2026-12-03T16:09:00.400320+00:00",
  "alerts": [
   {
-   "key": "focus|TXN|2026-12-03",
+   "key": "focus|GEHC|2026-12-03",
    "prio": 3,
-   "text": "Neu in Fokus: Texas Instruments Incorporated (TXN) 292.41 USD · Score 96.4 · Zone 279.63 – 291.16 · CRV 1.7"
-  },
-  {
-   "key": "focus|CDNA|2026-12-03",
-   "prio": 3,
-   "text": "Neu in Fokus: CareDx, Inc. (CDNA) 86.61 USD · Score 96.4 · Zone 70.55 – 73.46 · CRV 2.76"
-  },
-  {
-   "key": "focus|TRGP|2026-12-03",
-   "prio": 3,
-   "text": "Neu in Fokus: Targa Resources, Inc. (TRGP) 307.48 USD · Score 93.4 · Zone 278.68 – 290.17 · CRV 2.57"
-  },
-  {
-   "key": "focus|DHR|2026-12-03",
-   "prio": 3,
-   "text": "Neu in Fokus: Danaher Corporation (DHR) 228.02 USD · Score 93.0 · Zone 220.29 – 229.38 · CRV 2.7"
-  },
-  {
-   "key": "focus|TMO|2026-12-03",
-   "prio": 3,
-   "text": "Neu in Fokus: Thermo Fisher Scientific Inc (TMO) 701.11 USD · Score 92.4 · Zone 664.44 – 691.84 · CRV 1.9"
-  },
-  {
-   "key": "focus|LUV|2026-12-03",
-   "prio": 3,
-   "text": "Neu in Fokus: Southwest Airlines Company (LUV) 46.42 USD · Score 92.0 · Zone 42.16 – 43.9 · CRV 3.65"
+   "text": "Neu in Fokus: GE HealthCare Technologies Inc. (GEHC) 82.41 USD · Score 92.4 · Zone 72.86 – 75.86 · CRV 3.51"
   }
  ]
 }

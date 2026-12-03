@@ -1333,8 +1333,16 @@ def score_stock(
         and strong_close
         and (rs_3m > (1 if is_risk_off else -5) or vol_spike)
     )
-
-    if is_trend_buy or is_breakout_buy or is_pullback_buy or is_bottom_buy:
+    is_spike_buy = (
+        momentum
+        and price > sma20
+        and strong_close
+        and (ret5d >= 20.0 or ret20d >= 40.0)
+        and vol_ratio >= 2.5
+        and avg_vol_20 >= 500_000
+        and rsi < 90
+    )
+    if is_trend_buy or is_breakout_buy or is_pullback_buy or is_bottom_buy or is_spike_buy:
         rating = "kaufen"
     elif (total_score < 38 or status == "Klarer Abwärtstrend") and not momentum:
         rating = "verkaufen"
@@ -1348,6 +1356,8 @@ def score_stock(
             setup_label = "Ausbruch-Setup"
         elif is_bottom_buy:
             setup_label = "Boden-Rebound"
+        elif is_spike_buy and not is_trend_buy:
+            setup_label = "Momentum-Spike (spekulativ)"
         else:
             setup_label = "Trend-Fortsetzung"
     elif rating == "verkaufen":

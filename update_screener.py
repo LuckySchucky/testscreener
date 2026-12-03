@@ -87,7 +87,8 @@ def warn(msg: str) -> None:
     WARNINGS.append(msg)
 
 
-BENCHMARKS = {".DE": ("^GDAXI", "DAX"), ".PA": ("^FCHI", "CAC 40"), ".KS": ("^KS11", "KOSPI")}
+BENCHMARKS = {".DE": ("^GDAXI", "DAX"), ".PA": ("^FCHI", "CAC 40"),
+              ".KS": ("^KS11", "KOSPI"), ".HK": ("^HSI", "Hang Seng")}
 DEFAULT_BENCH = ("^GSPC", "S&P 500")
 MAX_ISIN_LOOKUPS = 80
 SNAPSHOT_FILE = "score_history.json"
@@ -736,7 +737,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
-    all_tickers = list(dict.fromkeys(["^GSPC", "EURUSD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
+    all_tickers = list(dict.fromkeys(["^GSPC", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
     history_map: dict[str, pd.DataFrame] = {}
 
     for i in range(0, len(all_tickers), BATCH_SIZE):
@@ -1465,7 +1466,8 @@ def score_stock(
         risk = 5
 
     name = NAME_OVERRIDES.get(sym) or info.get("shortName") or info.get("longName") or sym
-    currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA", ".AS", ".MI", ".MC")) else "USD")
+    currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA", ".AS", ".MI", ".MC")) else ("HKD" if sym.endswith(".HK") else "USD"))
+    country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else ("Hong Kong" if sym.endswith(".HK") else "USA")))
     sector = info.get("sector") or "Sonstige"
     industry = info.get("industry") or sector
     country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else "USA"))
@@ -1845,6 +1847,13 @@ def main():
         if fx_val > 0.5:
             eurusd_rate = round(fx_val, 4)
     print(f"EUR/USD Referenzkurs: {eurusd_rate}")
+    eurhkd_rate = float(prev_data.get("eur_hkd") or 9.0) if isinstance(prev_data, dict) else 9.0
+    hk_hist = history_map.get("EURHKD=X")
+    if hk_hist is not None and len(hk_hist["Close"].dropna()) > 0:
+        hk_val = float(hk_hist["Close"].dropna().iloc[-1])
+        if hk_val > 1:
+            eurhkd_rate = round(hk_val, 4)
+    print(f"EUR/HKD Referenzkurs: {eurhkd_rate}")
 
     sp500_hist = history_map.get("^GSPC")
     if sp500_hist is None:
@@ -1919,6 +1928,7 @@ def main():
         "benchmark_mom3m": sp500_3m_ret,
         "market_regime": mkt["regime"],
         "eur_usd": eurusd_rate,
+        "eur_hkd": eurhkd_rate,
         "sector_radar": sector_radar,
         "count": len(results),
         "benchmarks": {"^GSPC": sp500_3m_ret, **bench_rets},

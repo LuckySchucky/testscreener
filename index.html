@@ -44,7 +44,7 @@
     }
 
     .container {
-      max-width: 1840px;
+      max-width: 1560px;
       margin: 0 auto;
       padding: 24px 20px;
     }
@@ -165,29 +165,6 @@
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
-
-    .kpi-click { cursor: pointer; border-bottom: 2px solid transparent; transition: border-color 0.15s ease, opacity 0.15s ease; }
-    .kpi-click:hover { opacity: 0.8; border-bottom-color: currentColor; }
-    .kpi-click.on { border-bottom-color: currentColor; }
-    .kpi-click-sub { cursor: pointer; text-decoration: underline dotted; }
-
-    .ov-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); z-index: 1000; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 30px 14px; }
-    .ov-box { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 980px; padding: 20px; }
-    .ov-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .ov-head h2 { font-size: 18px; }
-    .ov-note { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5; }
-    .ov-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 18px; }
-    .ov-table th, .ov-table td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; cursor: default; white-space: nowrap; }
-    .ov-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 14px; }
-    .ov-form input, .ov-form select { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); padding: 8px 10px; border-radius: 10px; font-size: 13px; width: 100%; }
-    .ov-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-    .ov-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 12px; color: var(--text-secondary); }
-    .ov-stat strong { display: block; font-size: 16px; color: var(--text-primary); }
-    .pos { color: var(--buy); }
-    .neg { color: var(--sell); }
-    .modal-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-    .modal-links a, .modal-links button { background: var(--bg-card); border: 1px solid var(--border); color: #67e8f9; padding: 5px 11px; border-radius: 999px; font-size: 12px; text-decoration: none; cursor: pointer; }
-    .modal-links a:hover, .modal-links button:hover { border-color: var(--accent-secondary); }
 
     .kpi-sub {
       font-size: 11.5px;
@@ -539,7 +516,7 @@
     }
 
     th {
-      padding: 13px 9px;
+      padding: 13px 12px;
       font-size: 11.5px;
       font-weight: 600;
       text-transform: uppercase;
@@ -556,7 +533,7 @@
     }
 
     td {
-      padding: 12px 9px;
+      padding: 12px 12px;
       border-bottom: 1px solid rgba(38, 51, 77, 0.5);
       white-space: nowrap;
     }
@@ -735,11 +712,11 @@
     .score-bar-wrap {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
 
     .score-bar {
-      width: 34px;
+      width: 48px;
       height: 6px;
       background: #1e293b;
       border-radius: 999px;
@@ -1245,8 +1222,6 @@
       </div>
       <div class="header-actions">
         <button class="btn-guide" id="installAppBtn" style="display:none;border-color:var(--accent);color:#6ee7b7;">+ App installieren</button>
-        <button class="btn-guide" id="openJournalBtn">📓 Journal</button>
-        <button class="btn-guide" id="openBacktestBtn">📈 Backtest</button>
         <button class="btn-guide" id="openGuideBtn">? Anleitung &amp; Score-Matrix</button>
         <div class="sync-badge">
           <span class="sync-dot"></span>
@@ -1282,7 +1257,6 @@
         <div class="kpi-label">Markt-Regime (^GSPC)</div>
         <div class="kpi-value" id="kpiRegime">—</div>
         <div class="kpi-sub" id="kpiSafeSub">Saubere Longs: 0</div>
-        <div class="kpi-sub" id="kpiBreadth"></div>
       </div>
     </section>
 
@@ -1390,15 +1364,6 @@
         <button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button>
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
-        <button class="toggle-chip" id="regimeToggle" title="Blendet Longs aus, die zum aktuellen Marktregime nicht passen">Regime-Filter</button>
-        <button class="toggle-chip swing-btn" data-swing="all" title="Alle Werte mit aktivem Swing-Setup (Tage bis Wochen)">⚡ Swing</button>
-        <button class="toggle-chip swing-btn" data-swing="Ausbruch" title="Ausbruch über das 20-Tage-Hoch mit Volumen (5–15 Tage)">Ausbruch</button>
-        <button class="toggle-chip swing-btn" data-swing="Pullback" title="Rücksetzer im Aufwärtstrend nahe SMA 20 (3–10 Tage)">Pullback</button>
-        <button class="toggle-chip swing-btn" data-swing="Rebound" title="Kurze Gegenbewegung unter SMA 50, riskant (2–5 Tage)">Rebound</button>
-        <button class="toggle-chip" id="topPickToggle" title="Nur deine Top Picks aus extra_tickers.txt">⭐ Top Picks</button>
-        <button class="toggle-chip" id="momToggle" title="Nur Werte mit aktuellem Kurslauf (über SMA 20, +15 % in 20 Tagen oder +8 % in 5 Tagen, erhöhtes Volumen)">🔥 Momentum</button>
-        <button class="toggle-chip" id="valToggle" title="Blendet Werte mit roter Bewertungs-Ampel aus (Werte ohne Einschätzung bleiben)">Nicht teuer</button>
-        <button class="toggle-chip" id="smallcapToggle" title="Nur Werte aus dem Russell 2000 (Small-Cap-Scan)">Small-Caps</button>
       </div>
       <div class="toolbar-right">
         <button class="btn-action" id="exportWatchlistJsonBtn">Watchlist JSON Export</button>
@@ -1428,8 +1393,6 @@
             <th data-sort="chance">Chance ↕</th>
             <th data-sort="tech_score">Tech ↕</th>
             <th data-sort="funda_score">Funda ↕</th>
-            <th data-sort="valScore" title="Bewertungs-Ampel (Forward-KGV vs. Sektor, Kursziel)">Bewertung ↕</th>
-            <th data-sort="swingSetup" title="Kurzfristiges Swing-Setup (Tage bis Wochen)">Swing ↕</th>
             <th data-sort="rs3m">RS 3M ↕</th>
             <th data-sort="rsi">RSI ↕</th>
           </tr>
@@ -1457,7 +1420,6 @@
         </div>
       </div>
       <div class="verdict-banner" id="mVerdict"></div>
-      <div class="modal-links" id="mLinks"></div>
       <div class="zones-grid" id="mZones"></div>
       <div class="chart-legend" id="mChartLegend"></div>
       <canvas id="priceChart" width="760" height="235"></canvas>
@@ -1524,52 +1486,17 @@
             </div>
             <div class="matrix-card">
               <strong>Breakdown-Short</strong>
-              Bruch unter SMA 50/200 mit erhöhtem Abwärtsvolumen und negativer Relativer Stärke (RS &lt; -6 %, im Risk-On-Markt &lt; -12 %).
+              Bruch unter SMA 50/200 mit erhöhtem Abwärtsvolumen und negativer Relativer Stärke (RS &lt; -6 %).
             </div>
             <div class="matrix-card">
               <strong>Short-Squeeze-Schutz</strong>
-              Aktien unter den Top-10 auf Stocktwits oder mit Earnings in ≤ 5 Tagen werden als Short blockiert. Ebenso Werte mit Short-Float ab 15 %.
+              Aktien unter den Top-10 auf Stocktwits oder mit Earnings in ≤ 5 Tagen werden als Short blockiert.
             </div>
           </div>
         </div>
         <div class="guide-step">
           <h3>2. Sektor-Radar &amp; Umschalter im Detail-Modal</h3>
           <p>Oben zeigt das <strong>Sektor-Radar</strong> anlaufende Branchen. Im Detail-Modal kannst du oben rechts jederzeit zwischen <strong>Long-Plan</strong> und <strong>Short-Plan</strong> wechseln, um beide Richtungen samt Stopp und CRV im Chart zu prüfen.</p>
-        </div>
-        <div class="guide-step">
-          <h3>3. Marktregime, Regime-Filter &amp; Marktbreite</h3>
-          <div class="guide-matrix">
-            <div class="matrix-card"><strong>Risk-On</strong>S&amp;P 500 über SMA 50 &amp; 200 und 3M-Rendite ≥ 0. Der Regime-Filter schränkt nichts ein.</div>
-            <div class="matrix-card"><strong>Selektiv</strong>Gemischte Signale. Longs brauchen RS 3M &gt; 0 und Kurs über SMA 200.</div>
-            <div class="matrix-card"><strong>Erholung</strong>S&amp;P 500 noch unter SMA 50 &amp; 200, aber über SMA 20 und mit mindestens +3 % in 10 Handelstagen. Der Scanner nutzt die Schwellen von „Selektiv“, weil der Markt dreht, bevor die großen Durchschnitte folgen. Rückschlaggefahr bleibt hoch.</div>
-            <div class="matrix-card"><strong>Risk-Off</strong>S&amp;P 500 unter SMA 50 &amp; 200 ohne Erholungssignal. Longs brauchen RS 3M &gt; 3 und Kurs über SMA 200.</div>
-            <div class="matrix-card"><strong>Marktbreite</strong>Anteil deiner Werte über SMA 50/200 (Regime-Karte). Liegt sie deutlich über dem Index-Signal, ist der Markt breiter als der S&amp;P 500.</div>
-          </div>
-          <p>Der Button <strong>Regime-Filter</strong> blendet Longs aus, die diese Regel verfehlen. Short-Kandidaten bleiben sichtbar. Der Punkt „Regime-Check“ in der Checkliste wirkt auch ohne Button auf „Sauberer Einkauf“.</p>
-        </div>
-        <div class="guide-step">
-          <h3>4. Swing, Momentum, Top Picks, Small-Caps &amp; Co.</h3>
-          <div class="guide-matrix">
-            <div class="matrix-card"><strong>⚡ Ausbruch (5–15 Tage)</strong>Schlusskurs über dem 20-Tage-Hoch, über SMA 50, Volumen ≥ 1,5-fach, ATR ≥ 2 % vom Kurs, höchstens 5 % über dem Ausbruchslevel. Stopp 2 ATR, Ziel 2R.</div>
-            <div class="matrix-card"><strong>⚡ Pullback (3–10 Tage)</strong>Über steigender SMA 50, höchstens 3 % von der SMA 20 entfernt, RSI 40–55, ruhiges Volumen. Stopp 1,5 ATR, Ziel 2R.</div>
-            <div class="matrix-card"><strong>⚡ Rebound (2–5 Tage)</strong>Gegenbewegung unter der SMA 50: +8 % in 5 Tagen, über SMA 20, erhöhtes Volumen. Stopp 1,2 ATR, Ziel 1,5R. Riskant, kleine Position.</div>
-            <div class="matrix-card"><strong>Hinweis</strong>Stopp und Ziel sind ATR-Richtwerte ab dem aktuellen Kurs, keine Anlageberatung. Im Risk-Off-Markt sind Ausbrüche weniger zuverlässig. Earnings-Termine vorher prüfen.</div>
-          </div>
-          <p><strong>🔥 Momentum:</strong> Kurs über SMA 20, mindestens +15 % in 20 Tagen oder +8 % in 5 Tagen und erhöhtes Volumen. „verkaufen“ wird bei Momentum zu „halten“. Das ist kein Kaufsignal: Läufe weit unter SMA 50/200 sind oft nur Gegenbewegungen.</p>
-          <p><strong>Small-Caps (SC):</strong> Aus dem Russell 2000 werden die aktivsten Werte aufgenommen. Die Checkliste prüft hier zusätzlich mindestens 5 Mio. € Tagesumsatz. Ein <strong>Short-Float</strong> ab 15 % warnt vor Squeezes.</p>
-          <p><strong>⭐ Top Picks:</strong> Werte aus deiner Datei <code>extra_tickers.txt</code> werden immer geladen und mit ⭐ markiert.</p>
-          <p><strong>Journal:</strong> Trades mit Einstieg, Stopp und Stückzahl erfassen. Die Daten bleiben nur in diesem Browser, daher regelmäßig als CSV exportieren.</p>
-          <p><strong>Backtest &amp; Alerts:</strong> Der Backtest wertet gespeicherte Score-Snapshots aus (erst nach Wochen aussagekräftig). Alerts kommen per ntfy aufs Handy.</p>
-        </div>
-        <div class="guide-step">
-          <h3>5. Bewertungs-Ampel</h3>
-          <div class="guide-matrix">
-            <div class="matrix-card"><strong>● Grün · Eher günstig</strong>Forward-KGV höchstens 80 % des Sektor-Medians und/oder mindestens 20 % Luft bis zum mittleren Analysten-Kursziel.</div>
-            <div class="matrix-card"><strong>● Gelb · Neutral</strong>Signale gleichen sich aus oder liegen im Mittelfeld.</div>
-            <div class="matrix-card"><strong>● Rot · Eher teuer</strong>Forward-KGV mindestens 40 % über dem Sektor-Median und/oder Kurs über dem mittleren Kursziel.</div>
-            <div class="matrix-card"><strong>⚠ Hinweise</strong>Kursziele weit gestreut (Spanne ≥ 80 % des Mittelwerts), kein positives KGV oder Cash-Burn: dann ist die Ampel nur ein grober Anhaltspunkt.</div>
-          </div>
-          <p>Die Ampel ist <strong>Kontext, kein Kaufsignal</strong>. Analysten-Kursziele sind im Schnitt zu optimistisch. Der Filter „Nicht teuer“ blendet rote Werte aus (Werte ohne Einschätzung bleiben sichtbar).</p>
         </div>
       </div>
     </div>
@@ -1586,6 +1513,7 @@
     let currentFilteredStocks = [];
     let marketRegimeLabel = '—';
     let eurUsdRate = 1.08;
+    let eurHkdRate = 9.0;
     let selectedRatings = new Set();
     let selectedStrategies = new Set();
     let selectedStatuses = new Set();
@@ -1599,13 +1527,6 @@
     let onlySafeEntry = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
-    let onlyRegimeOk = false;
-    let onlyNotExpensive = false;
-    let onlyTopPick = false;
-    let onlyMomentum = false;
-    let swingFilter = '';
-    let onlySmallcap = false;
-    let marketBreadth = null;
     let onlyCore = false;
     let activePreset = null;
     let sortKey = 'tech_score';
@@ -1657,12 +1578,13 @@
       const c = String(currency || '').toUpperCase();
       if (c === 'EUR') return 1.0;
       if (c === 'USD') return eurUsdRate > 0 ? (1.0 / eurUsdRate) : 0.92;
+      if (c === 'HKD') return eurHkdRate > 0 ? (1.0 / eurHkdRate) : 0.11;
       return 1.0;
     }
 
     function evaluateChecklist(s, zones, dir = 'long') {
       if (dir === 'short') {
-        const noSqueeze = !(s.stocktwitsTrending && s.stocktwitsRank != null && s.stocktwitsRank <= 10) && !(s.shortFloatPct != null && s.shortFloatPct >= 15);
+        const noSqueeze = !(s.stocktwitsTrending && s.stocktwitsRank != null && s.stocktwitsRank <= 10);
         return [
           { ok: (s.rs3m ?? 1) < 0, label: 'RS 3M < 0' },
           { ok: s.sma50Rising === false, label: 'SMA 50 fallend' },
@@ -1677,11 +1599,7 @@
         { ok: s.strongClose !== false, label: 'Kerze stark' },
         { ok: (zones.rrRatio ?? 0) >= 1.6, label: 'CRV ≥ 1,6' },
         { ok: !(s.daysToEarnings != null && s.daysToEarnings <= 5) && !s.cashBurn, label: 'Kein Event/Cash-Burn' },
-        { ok: !s.stopInsideGap, label: s.gapRiskPct ? `Stopp weiter als Gap-Risiko (${s.gapRiskPct}%)` : 'Stopp vs. Gap-Risiko' },
-        ...(marketRegimeLabel === 'Risk-Off' || marketRegimeLabel === 'Selektiv' || marketRegimeLabel === 'Erholung'
-          ? [{ ok: regimeOk(s), label: `Regime-Check (${marketRegimeLabel})` }] : []),
-        ...(s.smallcap
-          ? [{ ok: (s.avgVolume || 0) * (s.price || 0) * currencyToEurFactor(s.currency) >= 5e6, label: 'Umsatz ≥ 5 Mio. €/Tag' }] : [])
+        { ok: !s.stopInsideGap, label: s.gapRiskPct ? `Stopp weiter als Gap-Risiko (${s.gapRiskPct}%)` : 'Stopp vs. Gap-Risiko' }
       ];
     }
 
@@ -1699,7 +1617,7 @@
         const shortLabel = s.shortSetup || 'Short-Analyse';
         const squeezeWarn = (s.stocktwitsTrending && s.stocktwitsRank != null && s.stocktwitsRank <= 10)
           ? ` Warnung: Stocktwits Top-${s.stocktwitsRank} – erhöhtes Short-Squeeze-Risiko!`
-          : ((s.shortFloatPct != null && s.shortFloatPct >= 15) ? ` Warnung: Short-Float ${s.shortFloatPct}% – erhöhtes Short-Squeeze-Risiko!` : '');
+          : '';
         if (s.isShortCandidate) {
           return {
             cls: 'danger',
@@ -1915,15 +1833,6 @@
         ticker: String(s.ticker || ''),
         isin: String(s.isin || '—'),
         is_core: isCore,
-        topPick: Boolean(s.topPick),
-        momentum: Boolean(s.momentum),
-        ret20d: s.ret20d != null && Number.isFinite(Number(s.ret20d)) ? Number(s.ret20d) : null,
-        ret5d: s.ret5d != null && Number.isFinite(Number(s.ret5d)) ? Number(s.ret5d) : null,
-        swingSetup: String(s.swingSetup || ''),
-        swingDays: String(s.swingDays || ''),
-        swingStop: s.swingStop != null && Number.isFinite(Number(s.swingStop)) ? Number(s.swingStop) : null,
-        swingTarget: s.swingTarget != null && Number.isFinite(Number(s.swingTarget)) ? Number(s.swingTarget) : null,
-        swingRR: s.swingRR != null && Number.isFinite(Number(s.swingRR)) ? Number(s.swingRR) : null,
         newInFocus: Boolean(s.newInFocus),
         scoreDelta: Number.isFinite(deltaNum) ? deltaNum : 0,
         stocktwitsTrending: Boolean(s.stocktwitsTrending),
@@ -1975,8 +1884,6 @@
         gapRiskPct: s.gapRiskPct != null ? Number(s.gapRiskPct) : null,
         stopInsideGap: s.stopInsideGap === true,
         benchmark: s.benchmark || 'S&P 500',
-        shortFloatPct: s.shortFloatPct != null && Number.isFinite(Number(s.shortFloatPct)) ? Number(s.shortFloatPct) : null,
-        smallcap: s.smallcap === true,
         daysToEarnings: daysEarnNum != null && Number.isFinite(daysEarnNum) ? daysEarnNum : null,
         latestUpgrade: s.latestUpgrade || null,
         news: Array.isArray(s.news) ? s.news : [],
@@ -2021,8 +1928,6 @@
     function updateRegimeCard() {
       const regEl = document.getElementById('kpiRegime');
       regEl.textContent = marketRegimeLabel || '—';
-      const brEl = document.getElementById('kpiBreadth');
-      if (brEl) brEl.textContent = (marketBreadth && marketBreadth.above50 != null) ? `Breite: ${marketBreadth.above50}% > SMA50 · ${marketBreadth.above200}% > SMA200` : '';
       if (marketRegimeLabel === 'Risk-On') {
         regEl.style.color = 'var(--buy)';
       } else if (marketRegimeLabel === 'Risk-Off') {
@@ -2076,282 +1981,6 @@
       }) + ' Uhr';
     }
 
-    let sectorPe = {};
-
-    function medianOf(arr) {
-      const a = arr.slice().sort((x, y) => x - y);
-      const m = Math.floor(a.length / 2);
-      return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-    }
-
-    function valuationSignal(s) {
-      const pe = Number(s.forwardPE);
-      const hasPe = Number.isFinite(pe) && pe > 0 && pe < 200;
-      const med = sectorPe[s.sector] || null;
-      const peRatio = hasPe && med ? pe / med : null;
-      const up = s.upsidePct != null && Number.isFinite(Number(s.upsidePct)) ? Number(s.upsidePct) : null;
-      const hi = Number(s.targetHigh), lo = Number(s.targetLow), mean = Number(s.targetMean);
-      const spread = (hi > 0 && lo > 0 && mean > 0) ? (hi - lo) / mean * 100 : null;
-      const wide = spread != null && spread >= 80;
-      const flags = [];
-      let pts = 0, used = 0;
-
-      if (hasPe) {
-        used++;
-        if (peRatio != null) {
-          if (peRatio <= 0.8) pts++;
-          else if (peRatio >= 1.4) pts--;
-        } else if (pe <= 12) pts++;
-        else if (pe >= 40) pts--;
-      } else {
-        flags.push('Kein positives Forward-KGV (Verlust oder zu wenig Daten)');
-      }
-      if (up != null) {
-        if (wide) {
-          flags.push(`Analystenziele weit gestreut (Spanne ${Math.round(spread)} % des Mittelwerts) – Kursziel nur mit Vorsicht lesen`);
-        } else {
-          used++;
-          if (up >= 20) pts++;
-          else if (up <= 0) pts--;
-        }
-      }
-      if (s.cashBurn) flags.push('Cash-Burn: Bewertung über Gewinne wenig aussagekräftig');
-      if (used === 1) flags.push('Nur ein Bewertungssignal verfügbar');
-
-      let valScore = -9, valLabel = 'Keine Einschätzung', valColor = 'var(--text-muted)';
-      if (used > 0) {
-        if (pts >= 1) { valScore = 1; valLabel = 'Eher günstig'; valColor = 'var(--buy)'; }
-        else if (pts <= -1) { valScore = -1; valLabel = 'Eher teuer'; valColor = 'var(--sell)'; }
-        else { valScore = 0; valLabel = 'Neutral'; valColor = 'var(--hold)'; }
-      }
-      const parts = [];
-      if (hasPe) parts.push(peRatio != null ? `KGV ${pe.toFixed(1)} vs. Sektor-Median ${med.toFixed(1)} (${peRatio.toFixed(2)}×)` : `KGV ${pe.toFixed(1)}`);
-      if (up != null) parts.push(`Kursziel ${up > 0 ? '+' : ''}${up}%`);
-      return { valScore, valLabel, valColor, valFlags: flags, valParts: parts };
-    }
-
-    function computeValuationAll() {
-      const by = {};
-      allStocks.forEach(s => {
-        const pe = Number(s.forwardPE);
-        if (Number.isFinite(pe) && pe > 0 && pe < 200 && s.sector) (by[s.sector] = by[s.sector] || []).push(pe);
-      });
-      sectorPe = {};
-      Object.entries(by).forEach(([k, arr]) => { if (arr.length >= 8) sectorPe[k] = medianOf(arr); });
-      allStocks.forEach(s => Object.assign(s, valuationSignal(s)));
-    }
-
-    function valDot(s) {
-      const tip = [`${s.valLabel}`, ...(s.valParts || []), ...(s.valFlags || []).map(f => '⚠ ' + f)].join('\n').replaceAll('"', "'");
-      return `<span title="${tip}" style="color:${s.valColor};font-size:15px;">●</span>${(s.valFlags && s.valFlags.length && s.valScore !== -9) ? ' <span style="color:var(--hold);font-size:11px;">⚠</span>' : ''}`;
-    }
-
-    function valText(s) {
-      const bits = [s.valLabel];
-      if (s.valParts && s.valParts.length) bits.push(s.valParts.join(' · '));
-      if (s.valFlags && s.valFlags.length) bits.push('⚠ ' + s.valFlags.join(' · '));
-      return bits.join(' — ');
-    }
-
-    function swingText(s) {
-      if (!s.swingSetup) return 'Kein aktives Swing-Setup';
-      const f = v => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(2) : '—';
-      const warn = s.swingSetup === 'Rebound' ? ' ⚠ Gegenbewegung unter SMA 50, kleine Position' : '';
-      return `${s.swingSetup} · Einstieg ≈ ${f(s.price)} · Stopp ${f(s.swingStop)} · Ziel ${f(s.swingTarget)} (${s.swingRR || '—'}R) · ${s.swingDays || ''}${warn}`;
-    }
-
-    function swingChip(s) {
-      if (!s.swingSetup) return '<span style="color:var(--text-muted);">—</span>';
-      const col = s.swingSetup === 'Rebound' ? 'var(--hold)' : 'var(--buy)';
-      return `<span class="news-chip" style="color:${col};" title="${swingText(s).replaceAll('"', "'")}">⚡ ${s.swingSetup}</span>`;
-    }
-
-    function showDataWarnings(list) {
-      const el = document.getElementById('lastUpdated');
-      if (!el || !Array.isArray(list) || !list.length) return;
-      const badge = document.createElement('span');
-      badge.textContent = ' · ⚠ ' + list.length;
-      badge.title = list.join('\n');
-      badge.style.cssText = 'color:var(--hold);cursor:help;';
-      el.appendChild(badge);
-    }
-
-    function regimeOk(s) {
-      if (marketRegimeLabel === 'Risk-On' || (marketRegimeLabel !== 'Risk-Off' && marketRegimeLabel !== 'Selektiv' && marketRegimeLabel !== 'Erholung')) return true;
-      const sma200 = Number(s.sma200);
-      const above200 = sma200 > 0 && s.price != null ? s.price > sma200 : true;
-      const minRs = marketRegimeLabel === 'Risk-Off' ? 3 : 0;
-      return s.rs3m != null && s.rs3m > minRs && above200;
-    }
-
-    function tvSymbol(t) {
-      if (t.endsWith('.DE')) return 'XETR:' + t.slice(0, -3);
-      if (t.endsWith('.PA')) return 'EURONEXT:' + t.slice(0, -3);
-      if (t.endsWith('.KS')) return 'KRX:' + t.slice(0, -3);
-      return t.includes('.') ? t.split('.')[0] : t;
-    }
-
-    function renderModalLinks(s, zones) {
-      const el = document.getElementById('mLinks');
-      if (!el) return;
-      const t = String(s.ticker || '');
-      const plainUs = !t.includes('.');
-      el.innerHTML =
-        `<a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbol(t))}" target="_blank" rel="noopener">TradingView ↗</a>` +
-        `<a href="https://finance.yahoo.com/quote/${encodeURIComponent(t)}" target="_blank" rel="noopener">Yahoo ↗</a>` +
-        (plainUs ? `<a href="https://finviz.com/quote.ashx?t=${encodeURIComponent(t)}" target="_blank" rel="noopener">Finviz ↗</a>` : '') +
-        `<button type="button" id="mJournalBtn">📓 Ins Journal</button>`;
-      document.getElementById('mJournalBtn').addEventListener('click', () => {
-        const isShort = modalDirection === 'short';
-        openJournal({
-          ticker: t,
-          dir: isShort ? 'short' : 'long',
-          entry: s.price,
-          stop: isShort ? zones.shortStop : zones.stopLoss
-        });
-      });
-    }
-
-    function openOverlay(title, html) {
-      closeOverlay();
-      const bd = document.createElement('div');
-      bd.className = 'ov-backdrop';
-      bd.id = 'ovBackdrop';
-      bd.innerHTML = `<div class="ov-box"><div class="ov-head"><h2>${title}</h2><button class="modal-close" id="ovClose">✕</button></div><div id="ovBody">${html}</div></div>`;
-      document.body.appendChild(bd);
-      bd.addEventListener('click', (e) => { if (e.target === bd) closeOverlay(); });
-      document.getElementById('ovClose').addEventListener('click', closeOverlay);
-      return document.getElementById('ovBody');
-    }
-
-    function closeOverlay() {
-      const el = document.getElementById('ovBackdrop');
-      if (el) el.remove();
-    }
-
-    async function openBacktest() {
-      const body = openOverlay('Backtest · Score-Historie', '<p class="ov-note">Lade Auswertung …</p>');
-      try {
-        const res = await fetch('./backtest_report.json?t=' + Date.now(), { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const j = await res.json();
-        const days = j.tage_historie || 0;
-        let html = `<p class="ov-note">Historie: <strong>${days}</strong> Tage. ${j.hinweis || ''}</p>`;
-        const results = j.ergebnisse || {};
-        const keys = Object.keys(results);
-        if (!keys.length) {
-          html += '<p class="ov-note">Noch zu wenig Daten – die Auswertung startet ab ca. 6 Tagen Historie und wird mit jedem Lauf aussagekräftiger.</p>';
-        }
-        keys.forEach(k => {
-          const label = k.replace('_snapshots', ' Handelstage nach Signal');
-          html += `<h3 style="font-size:14px;margin:6px 0;">${label}</h3><table class="ov-table"><thead><tr><th>Gruppe</th><th>n</th><th>Ø %</th><th>Median %</th><th>Trefferquote</th></tr></thead><tbody>`;
-          Object.entries(results[k]).forEach(([g, v]) => {
-            if (v.avg_pct == null) {
-              html += `<tr><td>${g}</td><td>${v.n}</td><td colspan="3" style="color:var(--text-muted);">${v.hinweis || '—'}</td></tr>`;
-            } else {
-              const cls = v.avg_pct >= 0 ? 'pos' : 'neg';
-              html += `<tr><td>${g}</td><td>${v.n}</td><td class="${cls}">${v.avg_pct}</td><td>${v.median_pct}</td><td>${v.trefferquote_pct} %</td></tr>`;
-            }
-          });
-          html += '</tbody></table>';
-        });
-        body.innerHTML = html;
-      } catch (e) {
-        body.innerHTML = `<p class="ov-note">Auswertung nicht verfügbar (${e.message || e}). Sie entsteht nach dem ersten Workflow-Lauf mit backtest.py.</p>`;
-      }
-    }
-
-    const STORAGE_JOURNAL = 'alphapulse_journal_v1';
-
-    function journalCalc(t, curPrice) {
-      const px = t.exit != null ? t.exit : curPrice;
-      if (px == null || !Number.isFinite(px)) return { pnl: null, r: null };
-      const sign = t.dir === 'short' ? -1 : 1;
-      const pnl = (px - t.entry) * t.qty * sign;
-      const risk = Math.abs(t.entry - t.stop) * t.qty;
-      return { pnl, r: risk > 0 ? pnl / risk : null };
-    }
-
-    function openJournal(prefill) {
-      const body = openOverlay('Trade-Journal', '');
-      renderJournal(body, prefill || {});
-    }
-
-    function renderJournal(body, prefill) {
-      const list = loadJsonStorage(STORAGE_JOURNAL, []);
-      const priceOf = (tk) => { const x = allStocks.find(s => s.ticker === tk); return x ? x.price : null; };
-      const closed = list.filter(t => t.exit != null);
-      const rs = closed.map(t => journalCalc(t).r).filter(v => v != null);
-      const wins = closed.filter(t => (journalCalc(t).pnl || 0) > 0).length;
-      const sumR = rs.reduce((a, b) => a + b, 0);
-      const f = (v, d = 2) => v == null || !Number.isFinite(v) ? '—' : v.toFixed(d);
-      const p = prefill || {};
-      let html = `
-        <p class="ov-note">Deine Trades bleiben nur in diesem Browser gespeichert (localStorage). Mit „Export“ sicherst du sie als Datei. R = Gewinn/Verlust geteilt durch das Risiko bis zum Stopp.</p>
-        <div class="ov-stats">
-          <div class="ov-stat">Abgeschlossen<strong>${closed.length}</strong></div>
-          <div class="ov-stat">Trefferquote<strong>${closed.length ? Math.round(wins / closed.length * 100) + ' %' : '—'}</strong></div>
-          <div class="ov-stat">Ø R<strong>${rs.length ? f(sumR / rs.length) : '—'}</strong></div>
-          <div class="ov-stat">Σ R<strong>${rs.length ? f(sumR) : '—'}</strong></div>
-          <div class="ov-stat">Offen<strong>${list.length - closed.length}</strong></div>
-        </div>
-        <div class="ov-form">
-          <input id="jTicker" placeholder="Ticker" value="${p.ticker || ''}" />
-          <select id="jDir"><option value="long"${p.dir !== 'short' ? ' selected' : ''}>Long</option><option value="short"${p.dir === 'short' ? ' selected' : ''}>Short</option></select>
-          <input id="jEntry" type="number" step="any" placeholder="Einstieg" value="${p.entry ?? ''}" />
-          <input id="jStop" type="number" step="any" placeholder="Stopp" value="${p.stop ?? ''}" />
-          <input id="jQty" type="number" step="any" placeholder="Stück" />
-          <input id="jNote" placeholder="Notiz" />
-          <button class="btn-action" id="jAdd">Trade speichern</button>
-        </div>
-        <table class="ov-table"><thead><tr><th>Datum</th><th>Ticker</th><th>Richtung</th><th>Einstieg</th><th>Stopp</th><th>Stück</th><th>Kurs/Exit</th><th>G/V</th><th>R</th><th></th></tr></thead><tbody>`;
-      list.slice().reverse().forEach(t => {
-        const cur = t.exit != null ? t.exit : priceOf(t.ticker);
-        const c = journalCalc(t, priceOf(t.ticker));
-        const cls = c.pnl == null ? '' : (c.pnl >= 0 ? 'pos' : 'neg');
-        html += `<tr><td>${t.date}</td><td>${t.ticker}</td><td>${t.dir === 'short' ? 'Short' : 'Long'}</td><td>${t.entry}</td><td>${t.stop}</td><td>${t.qty}</td>` +
-          `<td>${cur ?? '—'}${t.exit != null ? ' (Exit)' : ''}</td><td class="${cls}">${f(c.pnl)}</td><td class="${cls}">${f(c.r)}</td>` +
-          `<td>${t.exit == null ? `<button class="btn-action" data-jclose="${t.id}">Schließen</button> ` : ''}<button class="btn-action" data-jdel="${t.id}">✕</button></td></tr>`;
-      });
-      html += `</tbody></table><button class="btn-action" id="jExport">Export CSV</button>`;
-      body.innerHTML = html;
-
-      const save = (l) => { try { localStorage.setItem(STORAGE_JOURNAL, JSON.stringify(l)); } catch {} };
-      document.getElementById('jAdd').addEventListener('click', () => {
-        const t = {
-          id: String(Date.now()),
-          date: new Date().toISOString().slice(0, 10),
-          ticker: document.getElementById('jTicker').value.trim().toUpperCase(),
-          dir: document.getElementById('jDir').value,
-          entry: Number(document.getElementById('jEntry').value),
-          stop: Number(document.getElementById('jStop').value),
-          qty: Number(document.getElementById('jQty').value),
-          note: document.getElementById('jNote').value.trim(),
-          exit: null
-        };
-        if (!t.ticker || !(t.entry > 0) || !(t.stop > 0) || !(t.qty > 0)) { alert('Bitte Ticker, Einstieg, Stopp und Stück ausfüllen.'); return; }
-        list.push(t);
-        save(list);
-        renderJournal(body, {});
-      });
-      body.querySelectorAll('[data-jclose]').forEach(b => b.addEventListener('click', () => {
-        const v = Number(String(prompt('Ausstiegskurs?') || '').replace(',', '.'));
-        if (!(v > 0)) return;
-        const t = list.find(x => x.id === b.dataset.jclose);
-        if (t) { t.exit = v; t.exitDate = new Date().toISOString().slice(0, 10); save(list); renderJournal(body, {}); }
-      }));
-      body.querySelectorAll('[data-jdel]').forEach(b => b.addEventListener('click', () => {
-        if (!confirm('Trade löschen?')) return;
-        save(list.filter(x => x.id !== b.dataset.jdel));
-        renderJournal(body, {});
-      }));
-      document.getElementById('jExport').addEventListener('click', () => {
-        const head = ['Datum', 'Ticker', 'Richtung', 'Einstieg', 'Stopp', 'Stueck', 'Exit', 'Exit_Datum', 'GV', 'R', 'Notiz'];
-        const rows = list.map(t => { const c = journalCalc(t); return [t.date, t.ticker, t.dir, t.entry, t.stop, t.qty, t.exit ?? '', t.exitDate || '', c.pnl == null ? '' : c.pnl.toFixed(2), c.r == null ? '' : c.r.toFixed(2), t.note || ''].map(csvCell).join(';'); });
-        triggerDownload('alphapulse-journal.csv', '\ufeff' + [head.map(csvCell).join(';'), ...rows].join('\n'), 'text/csv;charset=utf-8;');
-      });
-    }
-
     async function loadData() {
       const statusEl = document.getElementById('lastUpdated');
       try {
@@ -2363,18 +1992,18 @@
         const json = JSON.parse(text);
         const rawList = Array.isArray(json.stocks) ? json.stocks : (Array.isArray(json) ? json : []);
         allStocks = rawList.map(normalizeStock).filter(Boolean);
-        computeValuationAll();
         sectorRadarList = Array.isArray(json.sector_radar) ? json.sector_radar : [];
         marketRegimeLabel = json.market_regime || '—';
-        marketBreadth = json.breadth || null;
         if (Number(json.eur_usd) > 0.5) eurUsdRate = Number(json.eur_usd);
+        if (Number(json.eur_hkd) > 1) eurHkdRate = Number(json.eur_hkd);
         updateRegimeCard();
         renderSectorRadar();
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
-        const brText = (json.breadth && json.breadth.above50 != null) ? ` (Breite ${json.breadth.above50}% > SMA50)` : '';
-        const regText = json.market_regime ? ` · Markt: ${json.market_regime}${brText}` : '';
+        const regText = json.market_regime ? ` · Markt: ${json.market_regime}` : '';
         statusEl.textContent = 'Stand: ' + formatUpdatedAt(json.updated_at) + ` · ${allStocks.length} Werte` + regText + benchText;
-        showDataWarnings(json.warnings);
+        if (Array.isArray(json.warnings) && json.warnings.length) {
+          showError('⚠ Datenqualität beim letzten Update: ' + json.warnings.slice(0, 4).join(' · '));
+        }
         if (!allStocks.length) {
           showError('Die data.json wurde geladen, enthält aber aktuell keine Einträge.');
         }
@@ -2448,12 +2077,6 @@
       document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
-      document.getElementById('regimeToggle').classList.toggle('active', onlyRegimeOk);
-      document.getElementById('smallcapToggle').classList.toggle('active', onlySmallcap);
-      document.getElementById('valToggle').classList.toggle('active', onlyNotExpensive);
-      document.getElementById('topPickToggle').classList.toggle('active', onlyTopPick);
-      document.getElementById('momToggle').classList.toggle('active', onlyMomentum);
-      document.querySelectorAll('.swing-btn').forEach(b => b.classList.toggle('active', b.dataset.swing === swingFilter));
     }
 
     function bindPillClicks(selector, targetSet) {
@@ -2515,12 +2138,6 @@
       if (onlySafeEntry) chips.push({ label: 'Sauberer Einkauf', clear: () => { onlySafeEntry = false; } });
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
       if (onlyNearZone1) chips.push({ label: 'Nahe KZ1 (≤ +3%)', clear: () => { onlyNearZone1 = false; } });
-      if (onlyRegimeOk) chips.push({ label: 'Regime-Filter', clear: () => { onlyRegimeOk = false; } });
-      if (onlyNotExpensive) chips.push({ label: 'Bewertung: nicht teuer', clear: () => { onlyNotExpensive = false; } });
-      if (onlyTopPick) chips.push({ label: '⭐ Top Picks', clear: () => { onlyTopPick = false; } });
-      if (onlyMomentum) chips.push({ label: '🔥 Momentum', clear: () => { onlyMomentum = false; } });
-      if (swingFilter) chips.push({ label: swingFilter === 'all' ? '⚡ Swing: alle' : '⚡ Swing: ' + swingFilter, clear: () => { swingFilter = ''; } });
-      if (onlySmallcap) chips.push({ label: 'Small-Caps (R2000)', clear: () => { onlySmallcap = false; } });
       if (selectedIndustry) chips.push({ label: `Branche: ${selectedIndustry}`, clear: () => { selectedIndustry = ''; renderSectorRadar(); } });
       if (selectedSector) chips.push({ label: `Sektor: ${selectedSector}`, clear: () => { selectedSector = ''; document.getElementById('sectorSelect').value = ''; } });
       selectedRatings.forEach(v => chips.push({ label: `Signal: ${v}`, clear: () => { selectedRatings.delete(v); } }));
@@ -2599,12 +2216,6 @@
         if (selectedTags.size && !selectedTags.has(s.tag)) return false;
         if (onlyOutperformers && (s.rs3m == null || s.rs3m <= 0)) return false;
         if (onlyNearZone1 && (s.distBuyZone1Pct == null || s.distBuyZone1Pct > 3.0)) return false;
-        if (onlyRegimeOk && !s.isShortCandidate && !regimeOk(s)) return false;
-        if (onlySmallcap && !s.smallcap) return false;
-        if (onlyNotExpensive && s.valScore === -1) return false;
-        if (onlyTopPick && !s.topPick) return false;
-        if (onlyMomentum && !s.momentum) return false;
-        if (swingFilter && (swingFilter === 'all' ? !s.swingSetup : s.swingSetup !== swingFilter)) return false;
         if (tech < tMin || tech > tMax) return false;
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
@@ -2638,17 +2249,12 @@
       const shortCount = filtered.filter(s => s.isShortCandidate).length;
       const safeCount = filtered.filter(s => isSafeEntryStock(s, computeFallbackZones(s))).length;
       document.getElementById('kpiTotal').textContent = filtered.length;
-      const longActive = selectedRatings.size === 1 && selectedRatings.has('kaufen') && !onlyShortCandidates;
-      document.getElementById('kpiBuyShort').innerHTML =
-        `<span class="kpi-click ${longActive ? 'on' : ''}" data-kpi="long" title="Nur Kaufen-Signale anzeigen" style="color:var(--buy);">${buyCount}</span> / ` +
-        `<span class="kpi-click ${onlyShortCandidates ? 'on' : ''}" data-kpi="short" title="Nur Short-Kandidaten anzeigen" style="color:var(--sell);">${shortCount}</span>`;
+      document.getElementById('kpiBuyShort').innerHTML = `<span style="color:var(--buy);">${buyCount}</span> / <span style="color:var(--sell);">${shortCount}</span>`;
       const avgTech = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getTechScore(item), 0) / filtered.length) : 0;
       const avgFunda = filtered.length ? Math.round(filtered.reduce((acc, item) => acc + getFundaScore(item), 0) / filtered.length) : 0;
       document.getElementById('kpiTech').textContent = avgTech;
       document.getElementById('kpiFunda').textContent = avgFunda;
-      const safeSubEl = document.getElementById('kpiSafeSub');
-      safeSubEl.textContent = `Saubere Longs: ${safeCount}${onlySafeEntry ? ' ✓' : ''}`;
-      safeSubEl.classList.add('kpi-click-sub');
+      document.getElementById('kpiSafeSub').textContent = `Saubere Longs: ${safeCount}`;
 
       const tbody = document.getElementById('tableBody');
       tbody.innerHTML = filtered.slice(0, visibleRows).map((s, idx) => {
@@ -2673,9 +2279,7 @@
         const earnText = s.daysToEarnings != null
           ? (s.daysToEarnings <= 7 ? `<span class="earn-badge">${s.daysToEarnings}T</span>` : `${s.daysToEarnings}T`)
           : '<span title="Earnings-Termin unbekannt – manuell prüfen" style="color:var(--hold);">?</span>';
-        const pickChip = s.topPick ? '<span class="core-badge" title="Top Pick aus extra_tickers.txt">⭐</span>' : '';
-        const momChip = s.momentum ? `<span class="core-badge" title="Momentum: ${s.ret20d != null ? s.ret20d + ' % in 20 Tagen' : ''}${s.ret5d != null ? ', ' + s.ret5d + ' % in 5 Tagen' : ''}">🔥</span>` : '';
-        const coreChip = (s.is_core ? '<span class="core-badge">Fokus</span>' : '') + pickChip + momChip;
+        const coreChip = s.is_core ? '<span class="core-badge">Fokus</span>' : '';
         const shortChip = s.isShortCandidate ? `<span class="short-badge">${s.shortSetup || 'Short'}</span>` : '';
         const stChip = s.stocktwitsTrending ? `<span class="st-badge">ST${s.stocktwitsRank ? ' #' + s.stocktwitsRank : ''}</span>` : '';
         const catChip = s.newsCatalyst ? `<span class="catalyst-badge">${s.catalystTopic || 'Catalyst'}</span>` : '';
@@ -2688,7 +2292,7 @@
           <tr data-idx="${idx}">
             <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button></td>
             <td>
-              <div class="stock-name">${s.name}${coreChip}${shortChip}${s.smallcap ? '<span class="news-chip" title="Russell-2000-Small-Cap">SC</span>' : ''}${stChip}${catChip}${newChip}${newsBadge}</div>
+              <div class="stock-name">${s.name}${coreChip}${shortChip}${stChip}${catChip}${newChip}${newsBadge}</div>
               <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}${deltaMark}${noteMark}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
@@ -2710,8 +2314,6 @@
                 <strong>${funda}</strong>
               </div>
             </td>
-            <td>${valDot(s)}</td>
-            <td>${swingChip(s)}</td>
             <td><span class="${rsCls}">${rsText}</span></td>
             <td><span class="${rsiCls}">${s.rsi != null ? s.rsi : '—'}</span></td>
           </tr>
@@ -2811,7 +2413,7 @@
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
         'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
-        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Bewertung', 'TopPick', 'Momentum', 'Swing', 'SwingStopp', 'SwingZiel', 'Notiz'
+        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
@@ -2851,12 +2453,6 @@
         s.rsi ?? '',
         s.gapRiskPct ?? '',
         s.isin || '',
-        s.valLabel || '',
-        s.topPick ? 'ja' : '',
-        s.momentum ? 'ja' : '',
-        s.swingSetup || '',
-        s.swingStop ?? '',
-        s.swingTarget ?? '',
         notesMap[s.ticker] || ''
       ].map(csvCell).join(';'));
 
@@ -2997,7 +2593,6 @@
       const verdictEl = document.getElementById('mVerdict');
       verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
       verdictEl.textContent = verdict.text;
-      renderModalLinks(s, zones);
 
       if (modalDirection === 'short') {
         document.getElementById('mZones').innerHTML = `
@@ -3079,9 +2674,6 @@
         <div class="metric-item"><span>SMA 50 / SMA 200</span><strong>${s.sma50} / ${s.sma200}</strong></div>
         <div class="metric-item"><span>RSI (14) / Ø Volumen</span><strong>${s.rsi ?? '—'} / ${formatVol(s.avgVolume)}</strong></div>
         <div class="metric-item"><span>Forward KGV / Umsatz %</span><strong>${s.forwardPE} / ${s.revGrowth != null ? s.revGrowth + '%' : '—'}</strong></div>
-        <div class="metric-item" style="grid-column:1/-1;"><span>Bewertung (Ampel)</span><strong><span style="color:${s.valColor};">●</span> ${valText(s)}</strong></div>
-        <div class="metric-item" style="grid-column:1/-1;"><span>⚡ Swing-Setup (Tage bis Wochen)</span><strong>${swingText(s)}</strong></div>
-        <div class="metric-item"><span>Short-Float</span><strong>${s.shortFloatPct != null ? s.shortFloatPct + '%' : '—'}</strong></div>
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
       `;
 
@@ -3308,12 +2900,6 @@
       onlySafeEntry = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;
-      onlyRegimeOk = false;
-      onlyNotExpensive = false;
-      onlyTopPick = false;
-      onlyMomentum = false;
-      swingFilter = '';
-      onlySmallcap = false;
       onlyCore = false;
       activePreset = null;
       sortKey = 'tech_score';
@@ -3409,84 +2995,6 @@
       outBtn.classList.toggle('active', onlyOutperformers);
       render();
     });
-
-    const regimeBtn = document.getElementById('regimeToggle');
-    regimeBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlyRegimeOk = !onlyRegimeOk;
-      regimeBtn.classList.toggle('active', onlyRegimeOk);
-      render();
-    });
-
-    const valBtn = document.getElementById('valToggle');
-    valBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlyNotExpensive = !onlyNotExpensive;
-      valBtn.classList.toggle('active', onlyNotExpensive);
-      render();
-    });
-
-    const topBtn = document.getElementById('topPickToggle');
-    topBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlyTopPick = !onlyTopPick;
-      topBtn.classList.toggle('active', onlyTopPick);
-      render();
-    });
-
-    const momBtn = document.getElementById('momToggle');
-    momBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlyMomentum = !onlyMomentum;
-      momBtn.classList.toggle('active', onlyMomentum);
-      render();
-    });
-
-    document.querySelectorAll('.swing-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        clearActivePreset();
-        swingFilter = (swingFilter === btn.dataset.swing) ? '' : btn.dataset.swing;
-        document.querySelectorAll('.swing-btn').forEach(b => b.classList.toggle('active', b.dataset.swing === swingFilter));
-        render();
-      });
-    });
-
-    const smallBtn = document.getElementById('smallcapToggle');
-    smallBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlySmallcap = !onlySmallcap;
-      smallBtn.classList.toggle('active', onlySmallcap);
-      render();
-    });
-
-    document.getElementById('kpiBuyShort').addEventListener('click', (e) => {
-      const t = e.target.closest('[data-kpi]');
-      if (!t) return;
-      clearActivePreset();
-      if (t.dataset.kpi === 'short') {
-        onlyShortCandidates = !onlyShortCandidates;
-        if (onlyShortCandidates) selectedRatings.clear();
-      } else {
-        const alreadyLong = selectedRatings.size === 1 && selectedRatings.has('kaufen') && !onlyShortCandidates;
-        onlyShortCandidates = false;
-        selectedRatings.clear();
-        if (!alreadyLong) selectedRatings.add('kaufen');
-      }
-      syncPillClasses();
-      syncToggleClasses();
-      render();
-    });
-
-    document.getElementById('kpiSafeSub').addEventListener('click', () => {
-      clearActivePreset();
-      onlySafeEntry = !onlySafeEntry;
-      syncToggleClasses();
-      render();
-    });
-
-    document.getElementById('openBacktestBtn').addEventListener('click', openBacktest);
-    document.getElementById('openJournalBtn').addEventListener('click', () => openJournal({}));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlay(); });
 
     const nearBtn = document.getElementById('nearZoneToggle');
     nearBtn.addEventListener('click', () => {

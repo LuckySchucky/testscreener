@@ -1840,6 +1840,9 @@
         newsCatalyst: Boolean(s.newsCatalyst),
         anomalyLevel: String(s.anomalyLevel || ''),
         anomalyReasons: Array.isArray(s.anomalyReasons) ? s.anomalyReasons : [],
+        buildupLevel: String(s.buildupLevel || ''),
+        buildupReasons: Array.isArray(s.buildupReasons) ? s.buildupReasons : [],
+        buildupPivot: s.buildupPivot ?? null,
         catalystTopic: s.catalystTopic ? String(s.catalystTopic) : null,
         isShortCandidate: Boolean(s.isShortCandidate),
         shortSetup: s.shortSetup ? String(s.shortSetup) : null,
@@ -2207,7 +2210,7 @@
         if (onlyWatchlist && !watchlistSet.has(s.ticker)) return false;
         if (onlyShortCandidates && !s.isShortCandidate) return false;
         if (onlyStocktwits && !s.stocktwitsTrending) return false;
-        if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel)) return false;
+        if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen')) return false;
         if (onlySafeEntry && !safe) return false;
         if (onlyCore && !s.is_core) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
@@ -2286,6 +2289,7 @@
         const stChip = s.stocktwitsTrending ? `<span class="st-badge">ST${s.stocktwitsRank ? ' #' + s.stocktwitsRank : ''}</span>` : '';
         const catChip = s.newsCatalyst ? `<span class="catalyst-badge">${s.catalystTopic || 'Catalyst'}</span>` : '';
         const anoChip = s.anomalyLevel ? `<span class="catalyst-badge" title="${s.anomalyReasons.join(', ')}">${s.anomalyLevel}</span>` : '';
+        const buChip = s.buildupLevel ? `<span class="st-badge" title="${s.buildupReasons.join(', ')}${s.buildupPivot ? ' · Pivot ' + s.buildupPivot : ''}">${s.buildupLevel}</span>` : '';
         const newChip = s.newInFocus ? '<span class="new-badge">Neu</span>' : '';
         const newsBadge = hasNewsOrUpgrade(s) ? '<span class="news-chip">News</span>' : '';
         const noteMark = hasNote ? ' · 📝' : '';
@@ -2295,7 +2299,7 @@
           <tr data-idx="${idx}">
             <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button></td>
             <td>
-              <div class="stock-name">${s.name}${coreChip}${shortChip}${stChip}${catChip}${anoChip}${newChip}${newsBadge}</div>
+              <div class="stock-name">${s.name}${coreChip}${shortChip}${stChip}${catChip}${anoChip}${buChip}${newChip}${newsBadge}</div>
               <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}${deltaMark}${noteMark}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>

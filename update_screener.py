@@ -675,6 +675,29 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
             "text": f"{r['anomalyLevel']}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · " + ", ".join(r.get("anomalyReasons", [])),
         })
 
+    prev_levels = {}
+    if isinstance(prev_data, dict) and isinstance(prev_data.get("stocks"), list):
+        prev_levels = {s.get("ticker"): s.get("buildupLevel") for s in prev_data["stocks"] if isinstance(s, dict)}
+    for r in results:
+        if prev_levels.get(r["ticker"]) and r.get("anomalyLevel") in ("Alarm", "Anomalie"):
+            alerts.append({
+                "key": f"breakout|{r['ticker']}|{today}", "prio": 5,
+                "text": f"Ausbruch nach Aufbau: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · " + ", ".join(r.get("anomalyReasons", [])),
+            })
+
+    charged = [
+        r for r in results
+        if r.get("buildupLevel") == "Aufgeladen"
+        and isinstance(r.get("buildupDistPivotPct"), (int, float))
+        and r["buildupDistPivotPct"] <= 3.0
+    ]
+    charged.sort(key=lambda r: -r.get("buildupScore", 0))
+    for r in charged[:8]:
+        alerts.append({
+            "key": f"charged|{r['ticker']}|{today}", "prio": 3,
+            "text": f"Aufgeladen nahe Pivot {r.get('buildupPivot')}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · seit {r.get('buildupDays')} Tagen eng",
+        })
+
     alerts.sort(key=lambda a: -a["prio"])
     return alerts[:30]
 
@@ -818,6 +841,115 @@ def build_anomaly_list(results, top_n=15):
             "ticker": r["ticker"], "name": r["name"], "price": r["price"], "currency": r["currency"],
             "level": r["anomalyLevel"], "score": r["anomalyScore"],
             "reasons": r.get("anomalyReasons", []),
+        }
+        for r in items[:top_n]
+    ]
+
+
+def detect_buildup(price, close, high, low, volume, up_down_vol_ratio):
+    out = {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
+    try:
+        n = len(close)
+        if n < 80 or price <= 0:
+            return out
+        avg_vol_50 = float(volume.tail(50).mean())
+        if avg_vol_50 <= 0 or price * avg_vol_50 < ANOMALY_MIN_TURNOVER:
+            return out
+
+        sma20 = close.rolling(20).mean()
+        std20 = close.rolling(20).std()
+        bw = (4.0 * std20 / sma20).dropna()
+        if len(bw) < 60:
+            return out
+        window = bw.tail(120)
+        cur_bw = float(bw.iloc[-1])
+        pct_rank = float((window <= cur_bw).mean())
+        thr = float(window.quantile(0.25))
+        days = 0
+        for v in reversed(bw.tolist()):
+            if v <= thr:
+                days += 1
+            else:
+                break
+
+        tr = high - low
+        r50 = float(tr.tail(50).mean())
+        range_ratio = float(tr.tail(5).mean()) / r50 if r50 > 0 else 1.0
+        vol10_ratio = float(volume.tail(10).mean()) / avg_vol_50
+        ret10 = ((price / float(close.iloc[-11])) - 1.0) * 100.0
+
+        if ret10 > 25.0:
+            return out
+
+        obv = (np.sign(close.diff().fillna(0.0)) * volume).cumsum()
+        obv_chg = float(obv.iloc[-1] - obv.iloc[-21])
+        vol20_sum = float(volume.tail(20).sum())
+        rng = (high - low).replace(0, np.nan)
+        mfm = (((close - low) - (high - close)) / rng).fillna(0.0)
+        cmf = float((mfm * volume).tail(20).sum() / vol20_sum) if vol20_sum > 0 else 0.0
+        high60 = float(high.tail(60).max())
+        dist60 = ((price / high60) - 1.0) * 100.0 if high60 > 0 else -100.0
+        higher_lows = float(low.tail(10).min()) >= float(low.iloc[-20:-10].min())
+        pivot = float(high.tail(20).max())
+
+        compressed = pct_rank <= 0.35
+        score = 0
+        reasons = []
+        if pct_rank <= 0.20:
+            score += 2
+            reasons.append(f"Bollinger-Kompression (unteres {pct_rank * 100:.0f} %)")
+        elif compressed:
+            score += 1
+            reasons.append(f"leichte Kompression ({pct_rank * 100:.0f} %)")
+        if days >= 3:
+            score += 1
+            reasons.append(f"seit {days} Tagen eng")
+        if range_ratio <= 0.6:
+            score += 1
+            reasons.append("Tagesspanne schrumpft")
+        if obv_chg > 0 and abs(ret10) <= 8.0:
+            score += 1
+            reasons.append("OBV steigt bei flachem Kurs")
+        if cmf >= 0.10:
+            score += 1
+            reasons.append(f"Geldzufluss (CMF {cmf:.2f})")
+        if up_down_vol_ratio >= 1.3:
+            score += 1
+            reasons.append(f"Up/Down-Volumen {up_down_vol_ratio:.1f}")
+        if vol10_ratio <= 0.7:
+            score += 1
+            reasons.append("Volumen trocknet aus")
+        if dist60 >= -15.0:
+            score += 1
+            reasons.append("nahe 60T-Hoch")
+        if higher_lows:
+            score += 1
+            reasons.append("höhere Tiefs")
+
+        out["score"] = score
+        out["reasons"] = reasons
+        out["pivot"] = round(pivot, 2)
+        out["distPivotPct"] = round(((pivot / price) - 1.0) * 100.0, 1)
+        out["days"] = days
+        if pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.7 and score >= 6:
+            out["level"] = "Aufgeladen"
+        elif compressed and range_ratio <= 0.85 and score >= 5:
+            out["level"] = "Aufbau"
+    except Exception:
+        return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
+    return out
+
+
+def build_buildup_list(results, top_n=15):
+    items = [r for r in results if r.get("buildupLevel")]
+    order = {"Aufgeladen": 0, "Aufbau": 1}
+    items.sort(key=lambda r: (order.get(r["buildupLevel"], 9), -r.get("buildupScore", 0)))
+    return [
+        {
+            "ticker": r["ticker"], "name": r["name"], "price": r["price"], "currency": r["currency"],
+            "level": r["buildupLevel"], "score": r["buildupScore"], "pivot": r.get("buildupPivot"),
+            "distPivotPct": r.get("buildupDistPivotPct"), "days": r.get("buildupDays"),
+            "reasons": r.get("buildupReasons", []),
         }
         for r in items[:top_n]
     ]
@@ -1642,6 +1774,7 @@ def score_stock(
     rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in tail_rsi.tolist()]
 
     anomaly = detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200)
+    buildup = detect_buildup(price, close, high, low, volume, up_down_vol_ratio)
     is_catalyst = bool((sig_meta.get("stocktwits") or sig_meta.get("yahooMover") or sig_meta.get("newsHit")) and avg_vol_20 >= 300_000)
 
     return {
@@ -1685,6 +1818,12 @@ def score_stock(
         "anomalyLevel": anomaly["level"],
         "anomalyScore": anomaly["score"],
         "anomalyReasons": anomaly["reasons"],
+        "buildupLevel": buildup["level"],
+        "buildupScore": buildup["score"],
+        "buildupReasons": buildup["reasons"],
+        "buildupPivot": buildup["pivot"],
+        "buildupDistPivotPct": buildup["distPivotPct"],
+        "buildupDays": buildup["days"],
         "ret20d": round(ret20d, 1),
         "ret5d": round(ret5d, 1),
         "swingSetup": swing_setup,
@@ -1870,6 +2009,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
             or r.get("stocktwitsTrending")
             or r.get("newsCatalyst")
             or r.get("anomalyLevel")
+            or r.get("buildupLevel") == "Aufgeladen"
             or r.get("rating") == "kaufen"
         ):
             if r["ticker"] not in seen:
@@ -2096,6 +2236,7 @@ def main():
         "eur_hkd": eurhkd_rate,
         "sector_radar": sector_radar,
         "anomalies": build_anomaly_list(results),
+        "buildups": build_buildup_list(results),
         "count": len(results),
         "benchmarks": {"^GSPC": sp500_3m_ret, **bench_rets},
         "breadth": breadth,

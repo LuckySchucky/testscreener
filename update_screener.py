@@ -2258,6 +2258,12 @@ def main():
         print(f"Alerts nicht erzeugt: {e!r}")
 
     short_cnt = sum(1 for r in results if r.get("isShortCandidate"))
+    print(
+        f"Anomalien: {sum(1 for r in results if r.get('anomalyLevel'))} "
+        f"(Alarm: {sum(1 for r in results if r.get('anomalyLevel') == 'Alarm')}) · "
+        f"Aufgeladen: {sum(1 for r in results if r.get('buildupLevel') == 'Aufgeladen')} · "
+        f"Aufbau: {sum(1 for r in results if r.get('buildupLevel') == 'Aufbau')}"
+    )
     print(f"Fertig! {len(results)} Aktien ({short_cnt} Short-Kandidaten) in data.json gespeichert.")
 
 

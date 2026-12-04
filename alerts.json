@@ -1,15 +1,50 @@
 {
- "generated": "2026-12-04T09:01:15.110569+00:00",
+ "generated": "2026-12-04T11:18:30.353439+00:00",
  "alerts": [
   {
-   "key": "focus|VLTO|2026-12-04",
-   "prio": 3,
-   "text": "Neu in Fokus: Veralto Corp (VLTO) 119.74 USD · Score 94.8 · Zone 104.84 – 109.16 · CRV 3.25"
+   "key": "anomaly|BIIB|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: Biogen Inc. (BIIB) 308.25 USD · Volumen 4.4x, Tag +19 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "focus|NXPI|2026-12-04",
+   "key": "anomaly|SAIC|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: Science Applications Internatio (SAIC) 169.18 USD · Volumen 3.6x, Tag +13 %, neues 52W-Hoch, Range > 2,5x ATR"
+  },
+  {
+   "key": "anomaly|NTSK|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: Netskope, Inc. (NTSK) 37.03 USD · Volumen 3.5x, Tag +31 %, neues 52W-Hoch"
+  },
+  {
+   "key": "anomaly|LAES|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: SEALSQ Corp (LAES) 3.53 USD · Volumen 6.7x, Tag +17 %, Range > 2,5x ATR"
+  },
+  {
+   "key": "anomaly|ARQQ|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: Arqit Quantum Inc. (ARQQ) 26.05 USD · Volumen 8.8x, Tag +39 %, Range > 2,5x ATR"
+  },
+  {
+   "key": "anomaly|FFIV|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: F5, Inc. (FFIV) 391.9 USD · Volumen 3.1x, Tag +18 %, Range > 2,5x ATR"
+  },
+  {
+   "key": "focus|V|2026-12-04",
    "prio": 3,
-   "text": "Neu in Fokus: NXP Semiconductors N.V. (NXPI) 286.82 USD · Score 92.4 · Zone 239.54 – 249.42 · CRV 3.3"
+   "text": "Neu in Fokus: Visa Inc. (V) 430.33 USD · Score 90.0 · Zone 390.94 – 407.06 · CRV 2.62"
+  },
+  {
+   "key": "anomaly|RKT|2026-12-04",
+   "prio": 3,
+   "text": "Früh: Rocket Companies, Inc. (RKT) 14.9 USD · Volumen 5.4x, stiller Aufbau (3T-Vol 3.0x)"
+  },
+  {
+   "key": "anomaly|RBRK|2026-12-04",
+   "prio": 3,
+   "text": "Früh: RBRK (RBRK) 118.74 USD · Tag +16 %, stiller Aufbau (3T-Vol 2.3x)"
   }
  ]
 }

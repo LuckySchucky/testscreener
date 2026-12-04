@@ -2230,7 +2230,7 @@
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''}`.toLowerCase();
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''}`.toLowerCase(); ${s.buildupLevel || ''} ${s.anomalyLevel || ''}
           if (!hay.includes(q)) return false;
         }
         return true;

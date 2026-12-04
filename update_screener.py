@@ -489,6 +489,36 @@ def _yahoo_smallcap_screen(max_pages: int = 12) -> list[str]:
     return out
 
 
+def _yahoo_german_screen(max_pages: int = 3, keep: int = 250) -> list[str]:
+    screen_fn = getattr(yf, "screen", None)
+    eq_cls = getattr(yf, "EquityQuery", None)
+    if screen_fn is None or eq_cls is None:
+        return []
+    out: list[str] = []
+    try:
+        query = eq_cls("and", [
+            eq_cls("eq", ["region", "de"]),
+            eq_cls("btwn", ["intradaymarketcap", 20_000_000, 3_000_000_000]),
+            eq_cls("gt", ["intradayprice", 0.3]),
+            eq_cls("gt", ["avgdailyvol3m", 20_000]),
+        ])
+        for page in range(max_pages):
+            res = screen_fn(query, offset=page * 250, size=250, sortField="avgdailyvol3m", sortAsc=False)
+            quotes = res.get("quotes") if isinstance(res, dict) else []
+            if not quotes:
+                break
+            for q in quotes:
+                sym = _extract_ticker_from_quote(q)
+                if sym and sym.endswith(".DE"):
+                    out.append(sym)
+            time.sleep(0.5)
+    except Exception as e:
+        print(f"Yahoo-Deutschland-Screener fehlgeschlagen: {e!r}")
+    out = list(dict.fromkeys(out))[:keep]
+    print(f"Yahoo-Deutschland-Screener: {len(out)} Ticker")
+    return out
+
+
 def fetch_russell2000_list() -> list[str]:
     cache = _load_json_file(SMALLCAP_CACHE_FILE)
     try:
@@ -674,7 +704,8 @@ def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     base_combined = []
     seen = set()
 
-    for sym in SEED_UNIVERSE + load_extra_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40:
+    de_small = _yahoo_german_screen()
+    for sym in SEED_UNIVERSE + load_extra_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40 + de_small:
         if sym and sym not in seen and sym not in BLOCKED_TICKERS:
             seen.add(sym)
             base_combined.append(sym)

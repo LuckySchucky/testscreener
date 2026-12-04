@@ -1,45 +1,75 @@
 {
- "generated": "2026-12-04T14:20:01.571141+00:00",
+ "generated": "2026-12-04T18:04:37.205742+00:00",
  "alerts": [
   {
-   "key": "anomaly|BIIB|2026-12-04",
-   "prio": 4,
-   "text": "Alarm: Biogen Inc. (BIIB) 308.25 USD · Volumen 4.4x, Tag +19 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "key": "regime|Risk-Off|2026-12-04",
+   "prio": 5,
+   "text": "Marktregime: Selektiv -> Risk-Off (Breite: 55.5 % über SMA50, 50.4 % über SMA200)"
   },
   {
-   "key": "anomaly|SAIC|2026-12-04",
+   "key": "anomaly|CHPT|2026-12-04",
    "prio": 4,
-   "text": "Alarm: Science Applications Internatio (SAIC) 169.18 USD · Volumen 3.6x, Tag +13 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: CHPT (CHPT) 10.17 USD · Volumen 6.9x, Tag +20 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|NTSK|2026-12-04",
+   "key": "anomaly|DOCU|2026-12-04",
    "prio": 4,
-   "text": "Alarm: Netskope, Inc. (NTSK) 37.03 USD · Volumen 3.5x, Tag +31 %, neues 52W-Hoch"
+   "text": "Alarm: DocuSign, Inc. (DOCU) 89.15 USD · Volumen 2.5x, Tag +16 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|LAES|2026-12-04",
+   "key": "anomaly|SNG.DE|2026-12-04",
    "prio": 4,
-   "text": "Alarm: SEALSQ Corp (LAES) 3.53 USD · Volumen 6.7x, Tag +17 %, Range > 2,5x ATR"
+   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|ARQQ|2026-12-04",
-   "prio": 4,
-   "text": "Alarm: Arqit Quantum Inc. (ARQQ) 26.05 USD · Volumen 8.8x, Tag +39 %, Range > 2,5x ATR"
+   "key": "focus|DUOL|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: Duolingo, Inc. (DUOL) 165.46 USD · Score 85.2 · Zone 143.87 – 149.8 · CRV 3.83"
   },
   {
-   "key": "anomaly|FFIV|2026-12-04",
-   "prio": 4,
-   "text": "Alarm: F5, Inc. (FFIV) 391.9 USD · Volumen 3.1x, Tag +18 %, Range > 2,5x ATR"
+   "key": "focus|A|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: Agilent Technologies, Inc. (A) 183.23 USD · Score 93.6 · Zone 169.75 – 176.75 · CRV 2.29"
+  },
+  {
+   "key": "focus|AMGN|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: Amgen Inc. (AMGN) 484.75 USD · Score 93.6 · Zone 429.73 – 447.45 · CRV 1.73"
+  },
+  {
+   "key": "focus|HAS|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 112.95 USD · Score 93.6 · Zone 104.74 – 109.06 · CRV 2.5"
+  },
+  {
+   "key": "focus|LLY|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1421.51 USD · Score 92.8 · Zone 1269.87 – 1322.24 · CRV 2.12"
+  },
+  {
+   "key": "focus|TRGP|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: Targa Resources, Inc. (TRGP) 309.16 USD · Score 92.8 · Zone 280.28 – 291.84 · CRV 2.42"
+  },
+  {
+   "key": "focus|APA|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: APA Corporation (APA) 45.04 USD · Score 74.2 · Zone 44.6 – 46.44 · CRV 2.25"
+  },
+  {
+   "key": "anomaly|CEC.DE|2026-12-04",
+   "prio": 3,
+   "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.6 EUR · Volumen 4.0x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.2x)"
   },
   {
    "key": "anomaly|RKT|2026-12-04",
    "prio": 3,
-   "text": "Früh: Rocket Companies, Inc. (RKT) 14.9 USD · Volumen 5.4x, stiller Aufbau (3T-Vol 3.0x)"
+   "text": "Früh: Rocket Companies, Inc. (RKT) 15.07 USD · stiller Aufbau (3T-Vol 2.8x)"
   },
   {
-   "key": "anomaly|RBRK|2026-12-04",
+   "key": "charged|FDS|2026-12-04",
    "prio": 3,
-   "text": "Früh: RBRK (RBRK) 118.74 USD · Tag +16 %, stiller Aufbau (3T-Vol 2.3x)"
+   "text": "Aufgeladen nahe Pivot 338.06: FactSet Research Systems Inc. (FDS) 331.65 USD · seit 16 Tagen eng"
   }
  ]
 }

@@ -1,6 +1,11 @@
 {
- "generated": "2026-12-04T11:23:53.145033+00:00",
+ "generated": "2026-12-04T11:32:43.194297+00:00",
  "alerts": [
+  {
+   "key": "breakout|CEC.DE|2026-12-04",
+   "prio": 5,
+   "text": "Ausbruch nach Aufbau: CECONOMY AG                   I (CEC.DE) 4.61 EUR · Volumen 5.8x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.5x)"
+  },
   {
    "key": "anomaly|BIIB|2026-12-04",
    "prio": 4,
@@ -59,7 +64,7 @@
   {
    "key": "charged|SY1.DE|2026-12-04",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 99.54: Symrise AG                    I (SY1.DE) 99.08 EUR · seit 8 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 99.54: Symrise AG                    I (SY1.DE) 99.02 EUR · seit 8 Tagen eng"
   },
   {
    "key": "charged|ICE|2026-12-04",

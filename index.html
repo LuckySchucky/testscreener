@@ -1361,6 +1361,7 @@
         <button class="toggle-chip short-chip" id="shortToggle">Short-Chancen</button>
         <button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button>
         <button class="toggle-chip" id="catalystToggle">Katalysator</button>
+        <button class="toggle-chip" id="buildupToggle">Aufgeladen</button>
         <button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button>
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
@@ -1524,6 +1525,7 @@
     let onlyShortCandidates = false;
     let onlyStocktwits = false;
     let onlyCatalyst = false;
+    let onlyBuildup = false;
     let onlySafeEntry = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
@@ -1843,6 +1845,7 @@
         buildupLevel: String(s.buildupLevel || ''),
         buildupReasons: Array.isArray(s.buildupReasons) ? s.buildupReasons : [],
         buildupPivot: s.buildupPivot ?? null,
+        buildupScore: Number(s.buildupScore || 0),
         catalystTopic: s.catalystTopic ? String(s.catalystTopic) : null,
         isShortCandidate: Boolean(s.isShortCandidate),
         shortSetup: s.shortSetup ? String(s.shortSetup) : null,
@@ -2079,6 +2082,7 @@
       document.getElementById('shortToggle').classList.toggle('active', onlyShortCandidates);
       document.getElementById('stocktwitsToggle').classList.toggle('active', onlyStocktwits);
       document.getElementById('catalystToggle').classList.toggle('active', onlyCatalyst);
+      document.getElementById('buildupToggle').classList.toggle('active', onlyBuildup);
       document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
@@ -2139,6 +2143,7 @@
       if (onlyShortCandidates) chips.push({ label: 'Short-Chancen', clear: () => { onlyShortCandidates = false; } });
       if (onlyStocktwits) chips.push({ label: 'Stocktwits Trending', clear: () => { onlyStocktwits = false; } });
       if (onlyCatalyst) chips.push({ label: 'Katalysator / Hype', clear: () => { onlyCatalyst = false; } });
+      if (onlyBuildup) chips.push({ label: 'Aufgeladen', clear: () => { onlyBuildup = false; } });
       if (onlyWatchlist) chips.push({ label: 'Watchlist ★', clear: () => { onlyWatchlist = false; } });
       if (onlySafeEntry) chips.push({ label: 'Sauberer Einkauf', clear: () => { onlySafeEntry = false; } });
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
@@ -2211,6 +2216,7 @@
         if (onlyShortCandidates && !s.isShortCandidate) return false;
         if (onlyStocktwits && !s.stocktwitsTrending) return false;
         if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen')) return false;
+        if (onlyBuildup && s.buildupLevel !== 'Aufgeladen') return false;
         if (onlySafeEntry && !safe) return false;
         if (onlyCore && !s.is_core) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
@@ -2230,7 +2236,7 @@
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''}`.toLowerCase(); ${s.buildupLevel || ''} ${s.anomalyLevel || ''}
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''} ${s.buildupLevel || ''} ${s.anomalyLevel || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2904,6 +2910,7 @@
       onlyShortCandidates = false;
       onlyStocktwits = false;
       onlyCatalyst = false;
+      onlyBuildup = false;
       onlySafeEntry = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;
@@ -2984,6 +2991,14 @@
       clearActivePreset();
       onlyCatalyst = !onlyCatalyst;
       catBtn.classList.toggle('active', onlyCatalyst);
+      render();
+    });
+
+    const buildupBtn = document.getElementById('buildupToggle');
+    buildupBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyBuildup = !onlyBuildup;
+      buildupBtn.classList.toggle('active', onlyBuildup);
       render();
     });
 

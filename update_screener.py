@@ -933,7 +933,7 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio):
         out["days"] = days
         if pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.7 and score >= 6:
             out["level"] = "Aufgeladen"
-        elif compressed and range_ratio <= 0.85 and score >= 5:
+        elif compressed and range_ratio <= 0.85 and score >= 6:
             out["level"] = "Aufbau"
     except Exception:
         return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}

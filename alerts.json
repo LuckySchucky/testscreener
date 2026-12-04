@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T21:42:10.580936+00:00",
+ "generated": "2026-12-04T22:16:11.964043+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-04",
@@ -32,9 +32,14 @@
    "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|CBOE|2026-12-04",
+   "key": "focus|TRGP|2026-12-04",
    "prio": 3,
-   "text": "Neu in Fokus: Cboe Global Markets, Inc. (CBOE) 371.25 USD · Score 93.6 · Zone 318.15 – 331.27 · CRV 2.4"
+   "text": "Neu in Fokus: Targa Resources, Inc. (TRGP) 312.09 USD · Score 93.4 · Zone 280.42 – 291.98 · CRV 2.38"
+  },
+  {
+   "key": "focus|LLY|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1424.07 USD · Score 92.8 · Zone 1269.92 – 1322.29 · CRV 2.12"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-04",

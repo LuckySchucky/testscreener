@@ -1,11 +1,6 @@
 {
- "generated": "2026-12-04T11:47:35.769864+00:00",
+ "generated": "2026-12-04T14:20:01.571141+00:00",
  "alerts": [
-  {
-   "key": "breakout|CEC.DE|2026-12-04",
-   "prio": 5,
-   "text": "Ausbruch nach Aufbau: CECONOMY AG                   I (CEC.DE) 4.61 EUR · Volumen 5.8x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.5x)"
-  },
   {
    "key": "anomaly|BIIB|2026-12-04",
    "prio": 4,
@@ -37,11 +32,6 @@
    "text": "Alarm: F5, Inc. (FFIV) 391.9 USD · Volumen 3.1x, Tag +18 %, Range > 2,5x ATR"
   },
   {
-   "key": "focus|BBY|2026-12-04",
-   "prio": 3,
-   "text": "Neu in Fokus: Best Buy Co., Inc. (BBY) 104.43 USD · Score 85.6 · Zone 93.24 – 97.08 · CRV 1.59"
-  },
-  {
    "key": "anomaly|RKT|2026-12-04",
    "prio": 3,
    "text": "Früh: Rocket Companies, Inc. (RKT) 14.9 USD · Volumen 5.4x, stiller Aufbau (3T-Vol 3.0x)"
@@ -50,36 +40,6 @@
    "key": "anomaly|RBRK|2026-12-04",
    "prio": 3,
    "text": "Früh: RBRK (RBRK) 118.74 USD · Tag +16 %, stiller Aufbau (3T-Vol 2.3x)"
-  },
-  {
-   "key": "charged|CEC.DE|2026-12-04",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 4.7: CECONOMY AG                   I (CEC.DE) 4.61 EUR · seit 7 Tagen eng"
-  },
-  {
-   "key": "charged|PTC|2026-12-04",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 197.08: PTC Inc. (PTC) 196.6 USD · seit 24 Tagen eng"
-  },
-  {
-   "key": "charged|QIA.DE|2026-12-04",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 45.44: Qiagen N.V.                   A (QIA.DE) 45.28 EUR · seit 15 Tagen eng"
-  },
-  {
-   "key": "charged|SY1.DE|2026-12-04",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 99.54: Symrise AG                    I (SY1.DE) 99.04 EUR · seit 8 Tagen eng"
-  },
-  {
-   "key": "charged|ICE|2026-12-04",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 181.57: Intercontinental Exchange Inc. (ICE) 176.66 USD · seit 4 Tagen eng"
-  },
-  {
-   "key": "charged|LNT|2026-12-04",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 75.12: Alliant Energy Corporation (LNT) 73.86 USD · seit 6 Tagen eng"
   }
  ]
 }

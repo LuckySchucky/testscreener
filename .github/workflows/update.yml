@@ -4,7 +4,7 @@ on:
   schedule:
     # Mo-Fr jeweils um :17 UTC zwischen 07:17 und 21:17 UTC (08:17 bis 22:17 Uhr MEZ)
     - cron: '17 7-21 * * 1-5'
-    # Zusatzläufe rund um die US-Eröffnung (Zeiten in Berlin): vor und kurz nach 15:30 Uhr
+    # Zusatzläufe rund um die US-Eröffnung (Zeiten in Berlin)
     - cron: '47 14 * * 1-5'
       timezone: 'Europe/Berlin'
     - cron: '47 15 * * 1-5'

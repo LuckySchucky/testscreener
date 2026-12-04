@@ -846,7 +846,7 @@ def build_anomaly_list(results, top_n=15):
     ]
 
 
-def detect_buildup(price, close, high, low, volume, up_down_vol_ratio):
+def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
     out = {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
     try:
         n = len(close)
@@ -875,11 +875,73 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio):
         tr = high - low
         r50 = float(tr.tail(50).mean())
         range_ratio = float(tr.tail(5).mean()) / r50 if r50 > 0 else 1.0
+        avg_range_pct = (r50 / price) * 100.0
         vol10_ratio = float(volume.tail(10).mean()) / avg_vol_50
         ret10 = ((price / float(close.iloc[-11])) - 1.0) * 100.0
 
         if ret10 > 25.0:
             return out
+
+        obv = (np.sign(close.diff().fillna(0.0)) * volume).cumsum()
+        obv_chg = float(obv.iloc[-1] - obv.iloc[-21])
+        vol20_sum = float(volume.tail(20).sum())
+        rng = (high - low).replace(0, np.nan)
+        mfm = (((close - low) - (high - close)) / rng).fillna(0.0)
+        cmf = float((mfm * volume).tail(20).sum() / vol20_sum) if vol20_sum > 0 else 0.0
+        high60 = float(high.tail(60).max())
+        dist60 = ((price / high60) - 1.0) * 100.0 if high60 > 0 else -100.0
+        higher_lows = float(low.tail(10).min()) >= float(low.iloc[-20:-10].min())
+        pivot = float(high.tail(20).max())
+
+        compressed = pct_rank <= 0.35
+        score = 0
+        reasons = []
+        if pct_rank <= 0.20:
+            score += 2
+            reasons.append(f"Bollinger-Kompression (unteres {pct_rank * 100:.0f} %)")
+        elif compressed:
+            score += 1
+            reasons.append(f"leichte Kompression ({pct_rank * 100:.0f} %)")
+        if days >= 3:
+            score += 1
+            reasons.append(f"seit {days} Tagen eng")
+        if range_ratio <= 0.6:
+            score += 1
+            reasons.append("Tagesspanne schrumpft")
+        if obv_chg > 0 and abs(ret10) <= 8.0:
+            score += 1
+            reasons.append("OBV steigt bei flachem Kurs")
+        if cmf >= 0.10:
+            score += 1
+            reasons.append(f"Geldzufluss (CMF {cmf:.2f})")
+        if up_down_vol_ratio >= 1.3:
+            score += 1
+            reasons.append(f"Up/Down-Volumen {up_down_vol_ratio:.1f}")
+        if vol10_ratio <= 0.7:
+            score += 1
+            reasons.append("Volumen trocknet aus")
+        if dist60 >= -15.0:
+            score += 1
+            reasons.append("nahe 60T-Hoch")
+        if higher_lows:
+            score += 1
+            reasons.append("höhere Tiefs")
+
+        out["score"] = score
+        out["reasons"] = reasons
+        out["pivot"] = round(pivot, 2)
+        out["distPivotPct"] = round(((pivot / price) - 1.0) * 100.0, 1)
+        out["days"] = days
+
+        uptrend_ok = price > sma50 and dist60 >= -15.0
+        explosive_ok = avg_range_pct >= 3.0
+        if uptrend_ok and explosive_ok and pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.7 and score >= 6:
+            out["level"] = "Aufgeladen"
+        elif uptrend_ok and compressed and range_ratio <= 0.85 and score >= 6:
+            out["level"] = "Aufbau"
+    except Exception:
+        return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
+    return out
 
         obv = (np.sign(close.diff().fillna(0.0)) * volume).cumsum()
         obv_chg = float(obv.iloc[-1] - obv.iloc[-21])

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T11:32:43.194297+00:00",
+ "generated": "2026-12-04T11:47:35.769864+00:00",
  "alerts": [
   {
    "key": "breakout|CEC.DE|2026-12-04",
@@ -37,6 +37,11 @@
    "text": "Alarm: F5, Inc. (FFIV) 391.9 USD · Volumen 3.1x, Tag +18 %, Range > 2,5x ATR"
   },
   {
+   "key": "focus|BBY|2026-12-04",
+   "prio": 3,
+   "text": "Neu in Fokus: Best Buy Co., Inc. (BBY) 104.43 USD · Score 85.6 · Zone 93.24 – 97.08 · CRV 1.59"
+  },
+  {
    "key": "anomaly|RKT|2026-12-04",
    "prio": 3,
    "text": "Früh: Rocket Companies, Inc. (RKT) 14.9 USD · Volumen 5.4x, stiller Aufbau (3T-Vol 3.0x)"
@@ -59,12 +64,12 @@
   {
    "key": "charged|QIA.DE|2026-12-04",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 45.44: Qiagen N.V.                   A (QIA.DE) 45.29 EUR · seit 15 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 45.44: Qiagen N.V.                   A (QIA.DE) 45.28 EUR · seit 15 Tagen eng"
   },
   {
    "key": "charged|SY1.DE|2026-12-04",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 99.54: Symrise AG                    I (SY1.DE) 99.02 EUR · seit 8 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 99.54: Symrise AG                    I (SY1.DE) 99.04 EUR · seit 8 Tagen eng"
   },
   {
    "key": "charged|ICE|2026-12-04",

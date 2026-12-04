@@ -227,6 +227,20 @@ def fetch_yahoo_movers() -> set[str]:
     return movers
 
 
+NAME_TO_TICKER = {"ROBINHOOD": "HOOD", "BLOOM": "BE", "CIPHER": "CIFR", "BROADCOM": "AVGO"}
+VALID_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
+BLOCKED_TICKERS = {"ECV.DE"}
+
+
+def sanitize_symbol(sym: str) -> str:
+    sym = NAME_TO_TICKER.get(sym, sym)
+    if sym in BLOCKED_TICKERS:
+        return ""
+    if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
+        return sym
+    return sym if VALID_TICKER_RE.match(sym) else ""
+
+
 def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DISCOVERED_TICKERS) -> tuple[dict[str, dict], set[str]]:
     existing_set = set(existing_tickers)
     st_trending = fetch_stocktwits_trending()
@@ -246,6 +260,10 @@ def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DIS
             except Exception as e:
                 print(f"News-Suche '{query}' übersprungen: {e}")
             time.sleep(0.35)
+
+    st_trending = {sanitize_symbol(k): v for k, v in st_trending.items() if sanitize_symbol(k)}
+    yh_movers = {s for s in map(sanitize_symbol, yh_movers) if s}
+    news_hits = {s for s in map(sanitize_symbol, news_hits) if s}
 
     combined_priority = list(st_trending.keys()) + list(yh_movers) + list(news_hits)
     new_symbols: set[str] = set()
@@ -618,6 +636,15 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
                     "text": f"Short-Kandidat (Watchlist): {r['name']} ({r['ticker']}) {r.get('shortSetup') or ''} · Zone {r['shortZone1']} · Stopp {r['shortStop']}",
                 })
 
+    anomalies = [r for r in results if r.get("anomalyLevel") in ("Alarm", "Früh")]
+    anomalies.sort(key=lambda r: (r["anomalyLevel"] != "Alarm", -r.get("anomalyScore", 0)))
+    for r in anomalies[:8]:
+        alerts.append({
+            "key": f"anomaly|{r['ticker']}|{today}",
+            "prio": 4 if r["anomalyLevel"] == "Alarm" else 3,
+            "text": f"{r['anomalyLevel']}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · " + ", ".join(r.get("anomalyReasons", [])),
+        })
+
     alerts.sort(key=lambda a: -a["prio"])
     return alerts[:30]
 
@@ -648,7 +675,7 @@ def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     seen = set()
 
     for sym in SEED_UNIVERSE + load_extra_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40:
-        if sym and sym not in seen:
+        if sym and sym not in seen and sym not in BLOCKED_TICKERS:
             seen.add(sym)
             base_combined.append(sym)
 
@@ -673,6 +700,96 @@ def compute_rsi_series(series: pd.Series, period: int = 14) -> pd.Series:
     loss = (-delta.clip(upper=0)).ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
     rs = gain / loss.replace(0, np.nan)
     return 100 - (100 / (1 + rs))
+
+
+ANOMALY_MIN_TURNOVER = 150_000.0
+
+
+def detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200):
+    out = {"level": "", "score": 0, "reasons": []}
+    try:
+        n = len(close)
+        if n < 30 or price <= 0 or avg_vol_20 <= 0:
+            return out
+        if price * avg_vol_20 < ANOMALY_MIN_TURNOVER:
+            return out
+
+        prev_close = float(close.iloc[-2])
+        day_ret = ((price / prev_close) - 1.0) * 100.0 if prev_close > 0 else 0.0
+        ret3d = ((price / float(close.iloc[-4])) - 1.0) * 100.0 if n > 4 else 0.0
+        vol3 = float(volume.tail(3).mean())
+        vol3_ratio = vol3 / avg_vol_20
+        prior_high = float(high.iloc[-253:-1].max()) if n > 30 else 0.0
+        day_range = float(high.iloc[-1]) - float(low.iloc[-1])
+
+        score = 0
+        reasons = []
+
+        if vol_ratio >= 5:
+            score += 3
+            reasons.append(f"Volumen {vol_ratio:.1f}x")
+        elif vol_ratio >= 3:
+            score += 2
+            reasons.append(f"Volumen {vol_ratio:.1f}x")
+        elif vol_ratio >= 2:
+            score += 1
+            reasons.append(f"Volumen {vol_ratio:.1f}x")
+
+        if day_ret >= 15:
+            score += 3
+            reasons.append(f"Tag +{day_ret:.0f} %")
+        elif day_ret >= 8:
+            score += 2
+            reasons.append(f"Tag +{day_ret:.0f} %")
+        elif day_ret >= 4:
+            score += 1
+            reasons.append(f"Tag +{day_ret:.0f} %")
+
+        if prior_high > 0 and price >= prior_high:
+            score += 2
+            reasons.append("neues 52W-Hoch")
+        elif prior_high > 0 and price >= prior_high * 0.95:
+            score += 1
+            reasons.append("nahe 52W-Hoch")
+
+        if atr14 > 0 and day_range >= 2.5 * atr14 and day_ret > 0:
+            score += 1
+            reasons.append("Range > 2,5x ATR")
+
+        quiet_build = bool(
+            vol3_ratio >= 2.0
+            and abs(ret3d) <= 6.0
+            and price > sma50
+            and price > sma200 * 0.9
+        )
+        if quiet_build:
+            reasons.append(f"stiller Aufbau (3T-Vol {vol3_ratio:.1f}x)")
+
+        out["score"] = score
+        out["reasons"] = reasons
+        if score >= 6:
+            out["level"] = "Alarm"
+        elif score >= 4:
+            out["level"] = "Anomalie"
+        elif quiet_build:
+            out["level"] = "Früh"
+    except Exception:
+        return {"level": "", "score": 0, "reasons": []}
+    return out
+
+
+def build_anomaly_list(results, top_n=15):
+    items = [r for r in results if r.get("anomalyLevel")]
+    order = {"Alarm": 0, "Anomalie": 1, "Früh": 2}
+    items.sort(key=lambda r: (order.get(r["anomalyLevel"], 9), -r.get("anomalyScore", 0)))
+    return [
+        {
+            "ticker": r["ticker"], "name": r["name"], "price": r["price"], "currency": r["currency"],
+            "level": r["anomalyLevel"], "score": r["anomalyScore"],
+            "reasons": r.get("anomalyReasons", []),
+        }
+        for r in items[:top_n]
+    ]
 
 
 def _pick_field_series(block: pd.DataFrame, field: str, fallback_series: pd.Series | None = None) -> pd.Series:
@@ -1333,6 +1450,7 @@ def score_stock(
         and strong_close
         and (rs_3m > (1 if is_risk_off else -5) or vol_spike)
     )
+
     is_spike_buy = (
         momentum
         and price > sma20
@@ -1342,6 +1460,7 @@ def score_stock(
         and avg_vol_20 >= 500_000
         and rsi < 90
     )
+
     if is_trend_buy or is_breakout_buy or is_pullback_buy or is_bottom_buy or is_spike_buy:
         rating = "kaufen"
     elif (total_score < 38 or status == "Klarer Abwärtstrend") and not momentum:
@@ -1491,6 +1610,7 @@ def score_stock(
     sma50_pts = [round(float(x), 2) if pd.notna(x) else None for x in tail_sma50.tolist()]
     rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in tail_rsi.tolist()]
 
+    anomaly = detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200)
     is_catalyst = bool((sig_meta.get("stocktwits") or sig_meta.get("yahooMover") or sig_meta.get("newsHit")) and avg_vol_20 >= 300_000)
 
     return {
@@ -1531,6 +1651,9 @@ def score_stock(
         "strongClose": strong_close,
         "volRatio": vol_ratio,
         "momentum": momentum,
+        "anomalyLevel": anomaly["level"],
+        "anomalyScore": anomaly["score"],
+        "anomalyReasons": anomaly["reasons"],
         "ret20d": round(ret20d, 1),
         "ret5d": round(ret5d, 1),
         "swingSetup": swing_setup,
@@ -1715,6 +1838,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
             or r.get("isShortCandidate")
             or r.get("stocktwitsTrending")
             or r.get("newsCatalyst")
+            or r.get("anomalyLevel")
             or r.get("rating") == "kaufen"
         ):
             if r["ticker"] not in seen:
@@ -1940,6 +2064,7 @@ def main():
         "eur_usd": eurusd_rate,
         "eur_hkd": eurhkd_rate,
         "sector_radar": sector_radar,
+        "anomalies": build_anomaly_list(results),
         "count": len(results),
         "benchmarks": {"^GSPC": sp500_3m_ret, **bench_rets},
         "breadth": breadth,

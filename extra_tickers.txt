@@ -1,35 +1,4 @@
-# Oracle, Robinhood, Bloom, Cipher, IREN, ASML, Broadcom
-ORCL
-HOOD
-BE
-CIFR
-IREN
-ASML
-AVGO
-
-# Aus dem Screenshot
-CLS      # Celestica
-CRDO     # Credo Technology
-CIEN     # Ciena
-TER      # Teradyne
-ENR.DE   # Siemens Energy
-COHR     # Coherent
-VIAV     # Viavi Solutions
-MU       # Micron
-VRT      # Vertiv
-AEHR     # Aehr Test Systems
-GE       # GE Aerospace
-LLY      # Eli Lilly
-AXON     # Axon Enterprise
-CRWD     # CrowdStrike
-META     # Meta Platforms
-GEV      # GE Vernova
-PLTR     # Palantir
-AMZN     # Amazon
-GOOGL    # Alphabet
-NVDA     # NVIDIA
-TSM      # Taiwan Semiconductor
-005930.KS  # Samsung Electronics
+# China
 XPEV
 LI
 TCOM
@@ -37,3 +6,7 @@ NTES
 YUMC
 BYDDY
 TCEHY
+# Spekulativ / Momentum
+BTQ
+# Deutsche Nebenwerte
+SNG.DE

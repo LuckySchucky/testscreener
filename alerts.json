@@ -1,20 +1,20 @@
 {
- "generated": "2026-12-04T18:04:37.205742+00:00",
+ "generated": "2026-12-04T21:42:10.580936+00:00",
  "alerts": [
   {
-   "key": "regime|Risk-Off|2026-12-04",
-   "prio": 5,
-   "text": "Marktregime: Selektiv -> Risk-Off (Breite: 55.5 % über SMA50, 50.4 % über SMA200)"
-  },
-  {
-   "key": "anomaly|CHPT|2026-12-04",
+   "key": "anomaly|ATRC|2026-12-04",
    "prio": 4,
-   "text": "Alarm: CHPT (CHPT) 10.17 USD · Volumen 6.9x, Tag +20 %, Range > 2,5x ATR"
+   "text": "Alarm: AtriCure, Inc. (ATRC) 66.02 USD · Volumen 3.2x, Tag +24 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
    "key": "anomaly|DOCU|2026-12-04",
    "prio": 4,
-   "text": "Alarm: DocuSign, Inc. (DOCU) 89.15 USD · Volumen 2.5x, Tag +16 %, neues 52W-Hoch"
+   "text": "Alarm: DocuSign, Inc. (DOCU) 88.28 USD · Volumen 3.5x, Tag +15 %, neues 52W-Hoch"
+  },
+  {
+   "key": "anomaly|S|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: S (S) 31.89 USD · Volumen 3.2x, Tag +20 %, neues 52W-Hoch"
   },
   {
    "key": "anomaly|SNG.DE|2026-12-04",
@@ -22,39 +22,19 @@
    "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
   },
   {
-   "key": "focus|DUOL|2026-12-04",
-   "prio": 3,
-   "text": "Neu in Fokus: Duolingo, Inc. (DUOL) 165.46 USD · Score 85.2 · Zone 143.87 – 149.8 · CRV 3.83"
+   "key": "anomaly|CHPT|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: CHPT (CHPT) 9.4 USD · Volumen 7.7x, Tag +11 %, Range > 2,5x ATR, stiller Aufbau (3T-Vol 3.3x)"
   },
   {
-   "key": "focus|A|2026-12-04",
-   "prio": 3,
-   "text": "Neu in Fokus: Agilent Technologies, Inc. (A) 183.23 USD · Score 93.6 · Zone 169.75 – 176.75 · CRV 2.29"
+   "key": "anomaly|ALVO|2026-12-04",
+   "prio": 4,
+   "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|AMGN|2026-12-04",
+   "key": "focus|CBOE|2026-12-04",
    "prio": 3,
-   "text": "Neu in Fokus: Amgen Inc. (AMGN) 484.75 USD · Score 93.6 · Zone 429.73 – 447.45 · CRV 1.73"
-  },
-  {
-   "key": "focus|HAS|2026-12-04",
-   "prio": 3,
-   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 112.95 USD · Score 93.6 · Zone 104.74 – 109.06 · CRV 2.5"
-  },
-  {
-   "key": "focus|LLY|2026-12-04",
-   "prio": 3,
-   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1421.51 USD · Score 92.8 · Zone 1269.87 – 1322.24 · CRV 2.12"
-  },
-  {
-   "key": "focus|TRGP|2026-12-04",
-   "prio": 3,
-   "text": "Neu in Fokus: Targa Resources, Inc. (TRGP) 309.16 USD · Score 92.8 · Zone 280.28 – 291.84 · CRV 2.42"
-  },
-  {
-   "key": "focus|APA|2026-12-04",
-   "prio": 3,
-   "text": "Neu in Fokus: APA Corporation (APA) 45.04 USD · Score 74.2 · Zone 44.6 – 46.44 · CRV 2.25"
+   "text": "Neu in Fokus: Cboe Global Markets, Inc. (CBOE) 371.25 USD · Score 93.6 · Zone 318.15 – 331.27 · CRV 2.4"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-04",
@@ -62,14 +42,9 @@
    "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.6 EUR · Volumen 4.0x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.2x)"
   },
   {
-   "key": "anomaly|RKT|2026-12-04",
+   "key": "anomaly|REF|2026-12-04",
    "prio": 3,
-   "text": "Früh: Rocket Companies, Inc. (RKT) 15.07 USD · stiller Aufbau (3T-Vol 2.8x)"
-  },
-  {
-   "key": "charged|FDS|2026-12-04",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 338.06: FactSet Research Systems Inc. (FDS) 331.65 USD · seit 16 Tagen eng"
+   "text": "Früh: Reformation Inc. (REF) 18.2 USD · stiller Aufbau (3T-Vol 2.8x)"
   }
  ]
 }

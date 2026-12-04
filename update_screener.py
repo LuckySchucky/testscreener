@@ -943,64 +943,6 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
         return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
     return out
 
-        obv = (np.sign(close.diff().fillna(0.0)) * volume).cumsum()
-        obv_chg = float(obv.iloc[-1] - obv.iloc[-21])
-        vol20_sum = float(volume.tail(20).sum())
-        rng = (high - low).replace(0, np.nan)
-        mfm = (((close - low) - (high - close)) / rng).fillna(0.0)
-        cmf = float((mfm * volume).tail(20).sum() / vol20_sum) if vol20_sum > 0 else 0.0
-        high60 = float(high.tail(60).max())
-        dist60 = ((price / high60) - 1.0) * 100.0 if high60 > 0 else -100.0
-        higher_lows = float(low.tail(10).min()) >= float(low.iloc[-20:-10].min())
-        pivot = float(high.tail(20).max())
-
-        compressed = pct_rank <= 0.35
-        score = 0
-        reasons = []
-        if pct_rank <= 0.20:
-            score += 2
-            reasons.append(f"Bollinger-Kompression (unteres {pct_rank * 100:.0f} %)")
-        elif compressed:
-            score += 1
-            reasons.append(f"leichte Kompression ({pct_rank * 100:.0f} %)")
-        if days >= 3:
-            score += 1
-            reasons.append(f"seit {days} Tagen eng")
-        if range_ratio <= 0.6:
-            score += 1
-            reasons.append("Tagesspanne schrumpft")
-        if obv_chg > 0 and abs(ret10) <= 8.0:
-            score += 1
-            reasons.append("OBV steigt bei flachem Kurs")
-        if cmf >= 0.10:
-            score += 1
-            reasons.append(f"Geldzufluss (CMF {cmf:.2f})")
-        if up_down_vol_ratio >= 1.3:
-            score += 1
-            reasons.append(f"Up/Down-Volumen {up_down_vol_ratio:.1f}")
-        if vol10_ratio <= 0.7:
-            score += 1
-            reasons.append("Volumen trocknet aus")
-        if dist60 >= -15.0:
-            score += 1
-            reasons.append("nahe 60T-Hoch")
-        if higher_lows:
-            score += 1
-            reasons.append("höhere Tiefs")
-
-        out["score"] = score
-        out["reasons"] = reasons
-        out["pivot"] = round(pivot, 2)
-        out["distPivotPct"] = round(((pivot / price) - 1.0) * 100.0, 1)
-        out["days"] = days
-        if pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.7 and score >= 6:
-            out["level"] = "Aufgeladen"
-        elif compressed and range_ratio <= 0.85 and score >= 6:
-            out["level"] = "Aufbau"
-    except Exception:
-        return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
-    return out
-
 
 def build_buildup_list(results, top_n=15):
     items = [r for r in results if r.get("buildupLevel")]
@@ -1836,7 +1778,7 @@ def score_stock(
     rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in tail_rsi.tolist()]
 
     anomaly = detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200)
-    buildup = detect_buildup(price, close, high, low, volume, up_down_vol_ratio)
+    buildup = detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50)
     is_catalyst = bool((sig_meta.get("stocktwits") or sig_meta.get("yahooMover") or sig_meta.get("newsHit")) and avg_vol_20 >= 300_000)
 
     return {

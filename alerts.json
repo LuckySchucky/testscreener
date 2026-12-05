@@ -1,55 +1,70 @@
 {
- "generated": "2026-12-04T22:16:11.964043+00:00",
+ "generated": "2026-12-05T01:03:55.716019+00:00",
  "alerts": [
   {
-   "key": "anomaly|ATRC|2026-12-04",
-   "prio": 4,
-   "text": "Alarm: AtriCure, Inc. (ATRC) 66.02 USD · Volumen 3.2x, Tag +24 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "key": "breakout|CEC.DE|2026-12-05",
+   "prio": 5,
+   "text": "Ausbruch nach Aufbau: CECONOMY AG                   I (CEC.DE) 4.62 EUR · Volumen 5.6x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.8x)"
   },
   {
-   "key": "anomaly|DOCU|2026-12-04",
+   "key": "anomaly|SAIC|2026-12-05",
    "prio": 4,
-   "text": "Alarm: DocuSign, Inc. (DOCU) 88.28 USD · Volumen 3.5x, Tag +15 %, neues 52W-Hoch"
+   "text": "Alarm: Science Applications Internatio (SAIC) 169.18 USD · Volumen 3.6x, Tag +13 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|S|2026-12-04",
+   "key": "anomaly|NTSK|2026-12-05",
    "prio": 4,
-   "text": "Alarm: S (S) 31.89 USD · Volumen 3.2x, Tag +20 %, neues 52W-Hoch"
+   "text": "Alarm: Netskope, Inc. (NTSK) 37.03 USD · Volumen 3.5x, Tag +31 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|SNG.DE|2026-12-04",
+   "key": "anomaly|YSN.DE|2026-12-05",
    "prio": 4,
-   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
+   "text": "Alarm: SECUNET SECURITY NETWORKS AG  I (YSN.DE) 230.0 EUR · Volumen 3.2x, Tag +15 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|CHPT|2026-12-04",
+   "key": "anomaly|FFIV|2026-12-05",
    "prio": 4,
-   "text": "Alarm: CHPT (CHPT) 9.4 USD · Volumen 7.7x, Tag +11 %, Range > 2,5x ATR, stiller Aufbau (3T-Vol 3.3x)"
+   "text": "Alarm: F5, Inc. (FFIV) 391.9 USD · Volumen 3.1x, Tag +18 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|ALVO|2026-12-04",
-   "prio": 4,
-   "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
-  },
-  {
-   "key": "focus|TRGP|2026-12-04",
+   "key": "focus|TXN|2026-12-05",
    "prio": 3,
-   "text": "Neu in Fokus: Targa Resources, Inc. (TRGP) 312.09 USD · Score 93.4 · Zone 280.42 – 291.98 · CRV 2.38"
+   "text": "Neu in Fokus: Texas Instruments Incorporated (TXN) 294.63 USD · Score 96.4 · Zone 279.68 – 291.21 · CRV 1.67"
   },
   {
-   "key": "focus|LLY|2026-12-04",
+   "key": "focus|VLTO|2026-12-05",
    "prio": 3,
-   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1424.07 USD · Score 92.8 · Zone 1269.92 – 1322.29 · CRV 2.12"
+   "text": "Neu in Fokus: Veralto Corp (VLTO) 119.74 USD · Score 94.8 · Zone 104.84 – 109.16 · CRV 3.25"
   },
   {
-   "key": "anomaly|CEC.DE|2026-12-04",
+   "key": "focus|DHR|2026-12-05",
    "prio": 3,
-   "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.6 EUR · Volumen 4.0x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.2x)"
+   "text": "Neu in Fokus: Danaher Corporation (DHR) 228.38 USD · Score 93.6 · Zone 220.3 – 229.38 · CRV 2.7"
   },
   {
-   "key": "anomaly|REF|2026-12-04",
+   "key": "focus|RCL|2026-12-05",
    "prio": 3,
-   "text": "Früh: Reformation Inc. (REF) 18.2 USD · stiller Aufbau (3T-Vol 2.8x)"
+   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 333.1 USD · Score 93.6 · Zone 289.19 – 301.11 · CRV 2.54"
+  },
+  {
+   "key": "anomaly|RBRK|2026-12-05",
+   "prio": 3,
+   "text": "Früh: Rubrik, Inc. (RBRK) 118.74 USD · Tag +16 %, stiller Aufbau (3T-Vol 2.3x)"
+  },
+  {
+   "key": "anomaly|LIND|2026-12-05",
+   "prio": 3,
+   "text": "Früh: LIND (LIND) 40.41 USD · Volumen 2.4x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.4x)"
+  },
+  {
+   "key": "anomaly|VOR|2026-12-05",
+   "prio": 3,
+   "text": "Früh: VOR (VOR) 21.64 USD · Volumen 3.2x, stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|LFST|2026-12-05",
+   "prio": 3,
+   "text": "Früh: LifeStance Health Group, Inc. (LFST) 13.78 USD · Tag +7 %, stiller Aufbau (3T-Vol 2.1x)"
   }
  ]
 }

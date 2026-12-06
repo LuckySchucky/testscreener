@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AlphaPulse — Aktien-Scanner</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0b1120" />
@@ -1221,6 +1221,63 @@
 .act-chip.act-base{background:rgba(56,189,248,.18);color:#38bdf8;}
 .act-chip.act-hold{background:rgba(99,102,241,.18);color:#a5b4fc;}
 .act-chip.act-avoid{background:rgba(239,68,68,.18);color:#f87171;}
+.container{max-width:1900px;padding:24px 14px;}
+table{font-size:13px;}
+th{padding:11px 8px;font-size:11px;letter-spacing:.03em;}
+td{padding:10px 8px;}
+.status-chip{padding:3px 8px;font-size:11.5px;}
+.score-bar{width:34px;}
+.score-bar-wrap{gap:6px;}
+table.compact th:nth-child(10),table.compact td:nth-child(10){display:none;}
+body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-area-inset-bottom));}
+.container{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));}
+.mobile-filter-btn{display:none;width:100%;margin:0 0 12px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-primary);font-size:14px;font-weight:600;text-align:left;cursor:pointer;}
+.mobile-filter-btn.open{border-color:var(--accent);}
+.mobile-filter-btn #mobileFilterCount:not(:empty){display:inline-block;margin-left:8px;padding:0 8px;border-radius:999px;background:var(--accent);color:#06251b;font-size:12px;}
+@media (max-width:900px){
+  .mobile-filter-btn{display:block;}
+  .preset-bar.mcollapsed,.filter-panel.mcollapsed{display:none;}
+}
+@media (max-width:760px){
+  .container{padding-top:12px;}
+  .toolbar-left{gap:8px;}
+  #themeChips{flex-wrap:nowrap !important;overflow-x:auto;padding-bottom:4px;max-width:100%;}
+  #themeChips .theme-chip{flex:0 0 auto;}
+  .table-wrap{overflow:visible;background:none;border:none;border-radius:0;}
+  table,tbody{display:block;width:100%;}
+  thead{display:none;}
+  tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:12px;margin-bottom:10px;background:var(--bg-surface);border:1px solid var(--border);border-radius:14px;}
+  tbody tr:hover{background:var(--bg-surface);}
+  td,table.compact td:nth-child(10){display:block;padding:0;border:none;white-space:normal;min-width:0;}
+  td::before{display:block;font-size:9.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:1px;}
+  td:nth-child(1){grid-column:1;grid-row:1;}
+  td:nth-child(2){grid-column:2 / 4;grid-row:1;}
+  td:nth-child(3){grid-column:1;grid-row:2;font-size:15px;}
+  td:nth-child(9){grid-column:2;grid-row:2;}
+  td:nth-child(8){grid-column:3;grid-row:2;}
+  td:nth-child(6){grid-column:1;grid-row:3;}
+  td:nth-child(4){grid-column:2;grid-row:3;}
+  td:nth-child(5){grid-column:3;grid-row:3;}
+  td:nth-child(12){grid-column:1;grid-row:4;}
+  td:nth-child(13){grid-column:2;grid-row:4;}
+  td:nth-child(7){grid-column:3;grid-row:4;}
+  td:nth-child(11){grid-column:1;grid-row:5;}
+  td:nth-child(14){grid-column:2;grid-row:5;}
+  td:nth-child(15){grid-column:3;grid-row:5;}
+  td:nth-child(10){grid-column:1 / 4;grid-row:6;}
+  td:nth-child(3)::before{content:'Kurs';}
+  td:nth-child(4)::before{content:'Abst. Zone';}
+  td:nth-child(5)::before{content:'CRV';}
+  td:nth-child(6)::before{content:'Ziele 1 / 2';}
+  td:nth-child(7)::before{content:'Earnings';}
+  td:nth-child(10)::before{content:'Chart-Phase';}
+  td:nth-child(11)::before{content:'Chance';}
+  td:nth-child(12)::before{content:'Tech';}
+  td:nth-child(13)::before{content:'Funda';}
+  td:nth-child(14)::before{content:'RS 3M';}
+  td:nth-child(15)::before{content:'RSI';}
+  td:nth-child(2) .stock-name{white-space:normal;}
+}
 </style>
 </head>
 <body>
@@ -1275,7 +1332,9 @@
 
     <section class="radar-bar" id="sectorRadarBar"></section>
 
-    <section class="preset-bar">
+    <button class="mobile-filter-btn" id="mobileFilterBtn">⚙ Filter &amp; Presets <span id="mobileFilterCount"></span></button>
+
+    <section class="preset-bar mcollapsed">
       <div class="preset-label">Setup-Presets (Long &amp; Short)</div>
       <div class="preset-buttons">
         <button class="preset-btn" data-preset="trend_swing">Trend-Swing (Long)</button>
@@ -1287,7 +1346,7 @@
       </div>
     </section>
 
-    <section class="filter-panel">
+    <section class="filter-panel mcollapsed">
       <div>
         <div class="filter-group">
           <div class="filter-title">Handelssignal</div>
@@ -1497,7 +1556,7 @@
       <div class="modal-head">
         <div>
           <h2>Kurzanleitung &amp; Score-Matrix</h2>
-          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Kursziele, Sektor-Radar und Tranchen</p>
+          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Kursziele, Handyansicht, Sektor-Radar und Tranchen</p>
         </div>
         <button class="modal-close" id="guideClose">✕</button>
       </div>
@@ -1537,7 +1596,7 @@
             <div class="matrix-card"><strong>Rücksetzer abwarten</strong>Kaufsignal, aber der Kurs ist weit von Kaufzone 1 entfernt. Nicht hinterherlaufen.</div>
             <div class="matrix-card"><strong>Bodenbildung</strong>Phase „Boden-Check“. Erst nach Bestätigung im Chart handeln.</div>
             <div class="matrix-card"><strong>Position halten / verwalten</strong>Aufwärtstrend ohne neues Signal bzw. abkühlender Trend. Stopp nachziehen.</div>
-            <div class="matrix-card"><strong>Boden abwarten / Abwarten / Meiden</strong>Abwärtstrend, Seitwärtsphase oder Verkaufssignal. Die Stufe wird aus Signal, Chart-Phase und Abstand zur Kaufzone abgeleitet und ist keine eigene Analyse.</div>
+            <div class="matrix-card"><strong>Boden abwarten / Abwarten / Meiden</strong>Abwärtstrend, Seitwärtsphase oder Verkaufssignal. Die Stufe wird aus Signal, Chart-Phase und Abstand zur Kaufzone abgeleitet und ist keine eigene Analyse. Bei schmalem Fenster blendet die Tabelle die Spalte „Chart-Phase“ aus, die Phase steht dann im Hinweis der Handlungsstufe.</div>
           </div>
         </div>
         <div class="guide-step">
@@ -1551,6 +1610,10 @@
         <div class="guide-step">
           <h3>6. Kursziele, Seltenheit &amp; Chart</h3>
           <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. Sie beruht meist auf Analystenzielen. Bei einem Aufschlag über 40 % steht ein ⚠, dann hängt das Ziel stark an optimistischen Schätzungen. <strong>Ziel 2</strong> liegt auf halbem Weg zwischen Ziel 1 und dem höchsten Analystenziel, ersatzweise bei Ziel 1 + 2× ATR. Die Basis steht im Detail-Modal. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Im Chart zeigt Fahren oder Tippen mit dem Finger über die Kurve Kurs, SMA 50 und RSI des jeweiligen Tages.</p>
+        </div>
+        <div class="guide-step">
+          <h3>7. Handyansicht</h3>
+          <p>Auf dem Handy zeigt jede Aktie eine Karte statt einer Tabellenzeile. Tippe auf die Karte für das Detail-Modal. Filter und Presets sind hinter dem Knopf „Filter &amp; Presets“ eingeklappt, die Zahl daran zeigt die aktiven Filter. Themen-Chips lassen sich seitlich wischen.</p>
         </div>
       </div>
     </div>
@@ -1690,6 +1753,15 @@
         Object.assign(s, computeTargets(s));
       });
     }
+
+    function fitTable() {
+      const wrap = document.querySelector('.table-wrap');
+      const tbl = wrap ? wrap.querySelector('table') : null;
+      if (!tbl) return;
+      tbl.classList.remove('compact');
+      if (tbl.scrollWidth > wrap.clientWidth + 2) tbl.classList.add('compact');
+    }
+    window.addEventListener('resize', () => fitTable());
 
     function updateToggleCounts() {
       if (!allStocks.length) return;
@@ -2356,6 +2428,8 @@
       selectedStatuses.forEach(v => chips.push({ label: `Phase: ${v}`, clear: () => { selectedStatuses.delete(v); } }));
       selectedTags.forEach(v => chips.push({ label: `Setup: ${v}`, clear: () => { selectedTags.delete(v); } }));
 
+      const mfc = document.getElementById('mobileFilterCount');
+      if (mfc) mfc.textContent = chips.length ? String(chips.length) : '';
       const bar = document.getElementById('activeFiltersBar');
       bar.innerHTML = chips.map((c, i) => `<button class="active-chip" data-ci="${i}">${c.label} ✕</button>`).join('');
       bar.querySelectorAll('.active-chip').forEach(btn => {
@@ -2520,7 +2594,7 @@
             <td title="${s.t1 != null ? 'Ziel 1: ' + s.t1 + ' ' + s.currency + ' (' + s.t1Basis + ') · Ziel 2: ' + s.t2 + ' ' + s.currency + ' (' + s.t2Basis + ')' + (s.t1Pct > 40 ? ' · Ziel stark von Analystenzielen getrieben' : '') : ''}">${s.t1Pct != null ? `<span class="pos-val">+${s.t1Pct}%${s.t1Pct > 40 ? ' ⚠' : ''}</span> <span class="stock-sub">/ +${s.t2Pct}%</span>` : '—'}</td>
             <td>${earnText}</td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
-            <td><span class="act-chip ${aktionMeta(s.aktion).cls}" title="${aktionMeta(s.aktion).hint}">${s.aktion}</span></td>
+            <td><span class="act-chip ${aktionMeta(s.aktion).cls}" title="${aktionMeta(s.aktion).hint} · Phase: ${s.status}">${s.aktion}</span></td>
             <td><span class="status-chip">${s.status}</span></td>
             <td><div class="chance-dots">${dots}</div><span class="rarity ${s.rarityTop <= 10 ? 'hot' : ''}" title="Anteil der Aktien mit besserem Gesamtscore: Top ${s.rarityTop} %">Top ${s.rarityTop} %</span></td>
             <td>
@@ -2550,6 +2624,8 @@
         if (mb) mb.addEventListener('click', () => { visibleRows += 100; render(); });
       }
       renderClusterBox();
+
+      fitTable();
 
       tbody.querySelectorAll('.depot-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -3441,6 +3517,12 @@
       onlyDepot = !onlyDepot;
       depotBtn.classList.toggle('active', onlyDepot);
       render();
+    });
+
+    const mobileFilterBtn = document.getElementById('mobileFilterBtn');
+    mobileFilterBtn.addEventListener('click', () => {
+      const open = mobileFilterBtn.classList.toggle('open');
+      document.querySelectorAll('.preset-bar, .filter-panel').forEach(el => el.classList.toggle('mcollapsed', !open));
     });
 
     function themeMatch(ticker) {

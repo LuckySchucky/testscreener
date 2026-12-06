@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T17:57:32.843165+00:00",
+ "generated": "2026-12-06T18:32:32.703013+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-06",
@@ -17,14 +17,14 @@
    "text": "Alarm: SentinelOne, Inc. (S) 31.89 USD · Volumen 3.2x, Tag +20 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|SNG.DE|2026-12-06",
-   "prio": 4,
-   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
-  },
-  {
    "key": "anomaly|CHPT|2026-12-06",
    "prio": 4,
    "text": "Alarm: ChargePoint Holdings, Inc. (CHPT) 9.4 USD · Volumen 7.7x, Tag +11 %, Range > 2,5x ATR, stiller Aufbau (3T-Vol 3.3x)"
+  },
+  {
+   "key": "anomaly|SNG.DE|2026-12-06",
+   "prio": 4,
+   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
   },
   {
    "key": "anomaly|ALVO|2026-12-06",
@@ -32,9 +32,9 @@
    "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|AMGN|2026-12-06",
+   "key": "focus|LMT|2026-12-06",
    "prio": 3,
-   "text": "Neu in Fokus: Amgen Inc. (AMGN) 485.35 USD · Score 93.6 · Zone 429.74 – 447.46 · CRV 1.73"
+   "text": "Neu in Fokus: Lockheed Martin Corporation (LMT) 627.11 USD · Score 91.2 · Zone 551.38 – 574.12 · CRV 3.51"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-06",

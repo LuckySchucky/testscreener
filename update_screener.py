@@ -7,7 +7,7 @@ import unicodedata
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import StringIO
 
 import numpy as np
@@ -2018,6 +2018,234 @@ def apply_previous_scan_diff(results: list[dict], prev_stocks: list[dict]) -> No
         item["newInFocus"] = bool(item.get("is_core") and not was_core)
 
 
+# ---------------------------------------------------------------------------
+# Zusatz-News: Finnhub (US-Firmennews) und SEC EDGAR (8-K-Ereignisse)
+# ---------------------------------------------------------------------------
+FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
+SEC_CONTACT = os.environ.get("SEC_CONTACT", "").strip() or "alphapulse-screener@users.noreply.github.com"
+SEC_HEADERS = {"User-Agent": f"AlphaPulse Screener {SEC_CONTACT}", "Accept-Encoding": "gzip, deflate"}
+FINNHUB_DAYS = 7
+FINNHUB_MAX_CALLS = 100
+FINNHUB_PER_STOCK = 4
+FINNHUB_TIME_BUDGET_S = 200
+EDGAR_DAYS = 14
+EDGAR_TIME_BUDGET_S = 150
+EXTRA_NEWS_REFRESH_HOURS = 6
+MAX_NEWS_PER_STOCK = 6
+SEC_PUBLISHER = "SEC EDGAR"
+US_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
+
+SEC_ITEM_LABELS = {
+    "1.01": "Wesentlicher Vertrag",
+    "1.02": "Vertrag beendet",
+    "1.03": "Insolvenz / Gläubigerschutz",
+    "1.05": "Cyber-Vorfall",
+    "2.01": "Übernahme / Verkauf abgeschlossen",
+    "2.02": "Quartalszahlen",
+    "2.03": "Neue Schulden",
+    "2.04": "Kreditklausel ausgelöst",
+    "2.05": "Restrukturierung",
+    "2.06": "Wertminderung",
+    "3.01": "Delisting-Hinweis",
+    "3.02": "Aktienausgabe (Verwässerung)",
+    "3.03": "Änderung Aktionärsrechte",
+    "4.01": "Wechsel Wirtschaftsprüfer",
+    "4.02": "Bilanz nicht verlässlich",
+    "5.01": "Kontrollwechsel",
+    "5.02": "Wechsel Management / Vorstand",
+    "5.03": "Satzungsänderung",
+    "5.07": "Abstimmung Hauptversammlung",
+    "7.01": "Mitteilung (Reg FD)",
+    "8.01": "Sonstige Ereignisse",
+}
+SEC_WARN_ITEMS = {"1.03", "1.05", "2.04", "2.06", "3.01", "3.02", "4.02"}
+
+
+def _is_us_ticker(sym: str) -> bool:
+    return bool(US_TICKER_RE.match(sym or ""))
+
+
+def _parse_iso_ts(val) -> datetime | None:
+    try:
+        dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
+    """Firmennews je US-Ticker. Gratis-Limit 60 Abrufe/Minute, daher ca. 1,1 s Pause."""
+    out: dict[str, list[dict]] = {}
+    if not FINNHUB_KEY:
+        warn("FINNHUB_API_KEY fehlt, Finnhub-News übersprungen")
+        return out
+    today = datetime.now(timezone.utc).date()
+    start = (today - timedelta(days=FINNHUB_DAYS)).isoformat()
+    t0 = time.time()
+    calls = 0
+    for sym in symbols[:FINNHUB_MAX_CALLS]:
+        if time.time() - t0 > FINNHUB_TIME_BUDGET_S:
+            print("Finnhub: Zeitbudget erreicht, Rest im nächsten Lauf")
+            break
+        params = {"symbol": sym.replace("-", "."), "from": start, "to": today.isoformat(), "token": FINNHUB_KEY}
+        data = None
+        for attempt in range(2):
+            try:
+                resp = requests.get("https://finnhub.io/api/v1/company-news", params=params, timeout=15)
+                calls += 1
+                if resp.status_code == 429:
+                    time.sleep(12)
+                    continue
+                if resp.status_code == 401 or resp.status_code == 403:
+                    warn(f"Finnhub: Zugriff verweigert (HTTP {resp.status_code}), Schlüssel prüfen")
+                    return out
+                resp.raise_for_status()
+                data = resp.json()
+                break
+            except Exception as e:
+                print(f"Finnhub {sym}: {e}")
+                break
+        time.sleep(1.1)
+        if not isinstance(data, list):
+            continue
+        items = []
+        for n in sorted((x for x in data if isinstance(x, dict)), key=lambda x: x.get("datetime") or 0, reverse=True):
+            title = str(n.get("headline") or "").strip()
+            ts = n.get("datetime")
+            if not title or not isinstance(ts, (int, float)) or ts <= 0:
+                continue
+            items.append({
+                "title": title,
+                "publisher": str(n.get("source") or "Finnhub").strip(),
+                "date": datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d"),
+                "url": str(n.get("url") or "").strip(),
+            })
+            if len(items) >= FINNHUB_PER_STOCK:
+                break
+        out[sym] = items
+    print(f"Finnhub-News: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen ({calls} Abrufe)")
+    return out
+
+
+def _load_sec_cik_map() -> dict[str, int]:
+    try:
+        resp = requests.get("https://www.sec.gov/files/company_tickers.json", headers=SEC_HEADERS, timeout=30)
+        resp.raise_for_status()
+        raw = resp.json()
+        return {str(v.get("ticker", "")).upper(): int(v["cik_str"]) for v in raw.values() if isinstance(v, dict) and v.get("cik_str")}
+    except Exception as e:
+        warn(f"SEC-Tickerliste nicht ladbar: {e}")
+        return {}
+
+
+def _sec_event_from_filing(cik: int, form: str, date_str: str, items_str: str, acc: str, doc: str) -> dict | None:
+    codes = [c.strip() for c in str(items_str or "").split(",") if c.strip()]
+    shown = [c for c in codes if c != "9.01"]
+    if not shown and codes:
+        return None
+    labels = [SEC_ITEM_LABELS.get(c, f"Punkt {c}") for c in shown[:3]]
+    warn_flag = any(c in SEC_WARN_ITEMS for c in shown)
+    title = ("8-K ⚠ " if warn_flag else "8-K: ") + (", ".join(labels) if labels else "Mitteilung")
+    if form == "8-K/A":
+        title += " (Änderung)"
+    url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{str(acc).replace('-', '')}/{doc}" if acc and doc else ""
+    return {"title": title, "publisher": SEC_PUBLISHER, "date": date_str, "url": url, "warn": warn_flag}
+
+
+def fetch_edgar_events(symbols: list[str]) -> dict[str, list[dict]]:
+    """8-K-Meldungen der letzten Tage je US-Ticker. Kein Schlüssel nötig, SEC erlaubt bis 10 Abrufe/Sekunde."""
+    out: dict[str, list[dict]] = {}
+    cik_map = _load_sec_cik_map()
+    if not cik_map:
+        return out
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=EDGAR_DAYS)).strftime("%Y-%m-%d")
+    t0 = time.time()
+    for sym in symbols:
+        if time.time() - t0 > EDGAR_TIME_BUDGET_S:
+            print("EDGAR: Zeitbudget erreicht, Rest im nächsten Lauf")
+            break
+        cik = cik_map.get(sym.upper())
+        if not cik:
+            continue
+        time.sleep(0.2)
+        try:
+            resp = requests.get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", headers=SEC_HEADERS, timeout=20)
+            if resp.status_code in (403, 429):
+                warn(f"EDGAR: HTTP {resp.status_code}, Abruf gestoppt (SEC_CONTACT gesetzt?)")
+                break
+            resp.raise_for_status()
+            rec = (resp.json().get("filings") or {}).get("recent") or {}
+        except Exception as e:
+            print(f"EDGAR {sym}: {e}")
+            continue
+        forms = rec.get("form") or []
+        dates = rec.get("filingDate") or []
+        items = rec.get("items") or []
+        accs = rec.get("accessionNumber") or []
+        docs = rec.get("primaryDocument") or []
+        events = []
+        for i, form in enumerate(forms):
+            d = dates[i] if i < len(dates) else ""
+            if not d or d < cutoff:
+                break
+            if form not in ("8-K", "8-K/A"):
+                continue
+            ev = _sec_event_from_filing(
+                cik, form, d,
+                items[i] if i < len(items) else "",
+                accs[i] if i < len(accs) else "",
+                docs[i] if i < len(docs) else "",
+            )
+            if ev:
+                events.append(ev)
+            if len(events) >= 2:
+                break
+        out[sym] = events
+    print(f"EDGAR 8-K: {sum(len(v) for v in out.values())} Meldungen bei {sum(1 for v in out.values() if v)} Werten ({len(out)} geprüft)")
+    return out
+
+
+def _norm_title(t: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(t).lower())[:60]
+
+
+def merge_news(base: list[dict], finnhub: list[dict], edgar: list[dict]) -> list[dict]:
+    """8-K zuerst, danach alle übrigen Meldungen nach Datum, ohne Doppelte."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=EDGAR_DAYS)).strftime("%Y-%m-%d")
+    fresh_edgar = list(edgar or [])
+    old_edgar = [n for n in (base or []) if n.get("publisher") == SEC_PUBLISHER and str(n.get("date", "")) >= cutoff]
+    others = [n for n in (base or []) if n.get("publisher") != SEC_PUBLISHER] + list(finnhub or [])
+    others.sort(key=lambda n: str(n.get("date", "")), reverse=True)
+    seen, merged = set(), []
+    for n in fresh_edgar + old_edgar + others:
+        key = _norm_title(n.get("title", ""))
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        merged.append(n)
+        if len(merged) >= MAX_NEWS_PER_STOCK:
+            break
+    return merged
+
+
+def apply_news_flags(item: dict) -> None:
+    today = datetime.now(timezone.utc).date()
+    recent = warn_flag = False
+    for n in item.get("news") or []:
+        if n.get("publisher") != SEC_PUBLISHER:
+            continue
+        try:
+            age = (today - datetime.strptime(str(n.get("date")), "%Y-%m-%d").date()).days
+        except Exception:
+            continue
+        if age <= 3:
+            recent = True
+            warn_flag = warn_flag or bool(n.get("warn"))
+    item["sec8kRecent"] = recent
+    item["sec8kWarn"] = recent and warn_flag
+
+
+
 def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fresh: bool) -> None:
     prev_map = {}
     if prev_data and isinstance(prev_data.get("stocks"), list):
@@ -2062,6 +2290,36 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
                 sym, news_items, latest_upgrade = fut.result()
                 enriched_map[sym] = (news_items, latest_upgrade)
 
+    now_utc = datetime.now(timezone.utc)
+
+    def _extra_stale(old: dict | None) -> bool:
+        ts = _parse_iso_ts((old or {}).get("extraNewsAt"))
+        return ts is None or (now_utc - ts).total_seconds() > EXTRA_NEWS_REFRESH_HOURS * 3600.0
+
+    extra_syms = []
+    for item in prioritized:
+        sym = item["ticker"]
+        if not _is_us_ticker(sym):
+            continue
+        hot = item.get("stocktwitsTrending") or item.get("newsCatalyst")
+        if hot or _extra_stale(prev_map.get(sym)):
+            extra_syms.append(sym)
+    extra_done = set()
+    if extra_syms:
+        print(f"Zusatz-News (Finnhub, SEC EDGAR) für {len(extra_syms)} US-Werte...")
+        fh_map = fetch_finnhub_news(extra_syms)
+        ed_map = fetch_edgar_events(extra_syms)
+        for sym in extra_syms:
+            if sym not in fh_map and sym not in ed_map:
+                continue
+            if sym in enriched_map:
+                base_news, upg = enriched_map[sym]
+            else:
+                old = prev_map.get(sym) or {}
+                base_news, upg = old.get("news") or [], old.get("latestUpgrade")
+            enriched_map[sym] = (merge_news(base_news, fh_map.get(sym) or [], ed_map.get(sym) or []), upg)
+            extra_done.add(sym)
+
     for item in results:
         sym = item["ticker"]
         if sym in enriched_map:
@@ -2071,6 +2329,11 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
         elif sym in prev_map:
             item["news"] = prev_map[sym].get("news") or []
             item["latestUpgrade"] = prev_map[sym].get("latestUpgrade")
+        if sym in extra_done:
+            item["extraNewsAt"] = now_utc.isoformat()
+        elif sym in prev_map and prev_map[sym].get("extraNewsAt"):
+            item["extraNewsAt"] = prev_map[sym]["extraNewsAt"]
+        apply_news_flags(item)
 
         topic = infer_narrative_from_news(item.get("news") or [], item.get("latestUpgrade"))
         if not topic and item.get("industry") and item["industry"] != "Sonstige":
@@ -2156,6 +2419,10 @@ def _signal_types(r: dict) -> list[str]:
             out.append("Kaufzone aktiv")
     if r.get("isShortCandidate"):
         out.append("Short-Kandidat")
+    if r.get("sec8kWarn"):
+        out.append("8-K-Warnung")
+    elif r.get("sec8kRecent"):
+        out.append("8-K-Ereignis")
     return out
 
 

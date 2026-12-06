@@ -1330,6 +1330,11 @@ tbody tr.row-active td{background:rgba(16,185,129,.10);}
   tbody tr.row-active{border-color:var(--accent);}
 }
 .search-input{min-width:240px;flex:1 1 240px;}
+.fold-bar{display:flex;gap:8px;margin:0 0 12px;}
+.fold-btn{background:var(--bg-surface);border:1px solid var(--border);color:var(--text-secondary);border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer;}
+.fold-btn:hover{border-color:var(--accent);color:var(--text-primary);}
+body.hide-kpi .kpi-grid{display:none;}
+body.hide-radar #sectorRadarBar{display:none !important;}
 </style>
 </head>
 <body>
@@ -1353,6 +1358,8 @@ tbody tr.row-active td{background:rgba(16,185,129,.10);}
     </header>
 
     <div class="error-box" id="errorBox"></div>
+
+    <div class="fold-bar"><button class="fold-btn" id="foldKpi" type="button">▾ Kennzahlen</button><button class="fold-btn" id="foldRadar" type="button">▾ Sektor-Radar</button></div>
 
     <section class="kpi-grid">
       <div class="kpi-card">
@@ -3027,7 +3034,7 @@ tbody tr.row-active td{background:rgba(16,185,129,.10);}
           <div class="zone-card stop1">
             <span>ATR-Stopp · CRV</span>
             <strong>${zones.stopLoss ?? '—'} ${s.currency}</strong>
-            <small>CRV ${zones.rrRatio > 0 ? '1:' + zones.rrRatio : '—'} · Max. ${zones.maxLev}x</small>
+            <small title="Das CRV rechnet vom Einstieg in der Kaufzone 1 bis zur Mitte der Zielzone, nicht vom aktuellen Kurs.">CRV ${zones.rrRatio > 0 ? '1:' + zones.rrRatio : '—'} (ab Kaufzone) · Max. ${zones.maxLev}x</small>
           </div>
         `;
         document.getElementById('mChartLegend').innerHTML = `
@@ -3243,6 +3250,7 @@ tbody tr.row-active td{background:rgba(16,185,129,.10);}
 
       let stackTop = 0;
       let stackBottom = 0;
+      const labelYs = [];
       const hLine = (val, color, dash, label, lw = 1.3) => {
         if (!Number.isFinite(val)) return;
         const off = !inRange(val);
@@ -3259,7 +3267,9 @@ tbody tr.row-active td{background:rgba(16,185,129,.10);}
         if (label) {
           ctx.fillStyle = color;
           ctx.textAlign = 'right';
-          ctx.fillText(`${label} ${chartFmt(val)}${off ? (val > max ? ' ↑' : ' ↓') : ''}`, padL + w - 4, y - 7 + (off ? (val > max ? 12 * stackTop++ : -12 * stackBottom++) : 0));
+          const ly = y - 7 + (off ? (val > max ? 12 * stackTop++ : -12 * stackBottom++) : 0);
+          labelYs.push(ly);
+          ctx.fillText(`${label} ${chartFmt(val)}${off ? (val > max ? ' ↑' : ' ↓') : ''}`, padL + w - 4, ly);
         }
       };
 
@@ -3324,7 +3334,8 @@ tbody tr.row-active td{background:rgba(16,185,129,.10);}
         ctx.stroke();
         ctx.fillStyle = '#94a3b8';
         ctx.textAlign = x > padL + w - 50 ? 'right' : (x < padL + 50 ? 'left' : 'center');
-        ctx.fillText(chartFmt(v), x, y + dy);
+        const clash = x > padL + w - 150 && labelYs.some(ly => Math.abs(ly - (y + dy)) < 11);
+        if (!clash) ctx.fillText(chartFmt(v), x, y + dy);
       });
 
       const lastY = yForPrice(pts[n - 1]);
@@ -3685,6 +3696,27 @@ tbody tr.row-active td{background:rgba(16,185,129,.10);}
     });
     buildColMenu();
     applyCols();
+
+    const STORAGE_FOLD = 'alphapulse_fold_v1';
+    let foldState = loadJsonStorage(STORAGE_FOLD, {});
+    if (!foldState || typeof foldState !== 'object' || Array.isArray(foldState)) foldState = {};
+
+    function applyFold() {
+      document.body.classList.toggle('hide-kpi', !!foldState.kpi);
+      document.body.classList.toggle('hide-radar', !!foldState.radar);
+      document.getElementById('foldKpi').textContent = (foldState.kpi ? '▸ ' : '▾ ') + 'Kennzahlen';
+      document.getElementById('foldRadar').textContent = (foldState.radar ? '▸ ' : '▾ ') + 'Sektor-Radar';
+    }
+
+    [['foldKpi', 'kpi'], ['foldRadar', 'radar']].forEach(([id, key]) => {
+      document.getElementById(id).addEventListener('click', () => {
+        foldState[key] = !foldState[key];
+        try { localStorage.setItem(STORAGE_FOLD, JSON.stringify(foldState)); } catch {}
+        applyFold();
+        fitTable();
+      });
+    });
+    applyFold();
 
     const layoutEl = document.getElementById('layout');
     const sideBtn = document.getElementById('sidebarToggle');

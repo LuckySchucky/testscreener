@@ -716,6 +716,21 @@ def load_extra_tickers(path: str = "extra_tickers.txt") -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def load_theme_tickers(path: str = "themes.json") -> list[str]:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return []
+    out = []
+    for th in data.get("themes", []):
+        for sym in th.get("tickers", []):
+            sym = str(sym).strip().upper()
+            if sym:
+                out.append(sym)
+    return list(dict.fromkeys(out))
+
+
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
     nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")
@@ -728,7 +743,7 @@ def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     seen = set()
 
     de_small = _yahoo_german_screen()
-    for sym in SEED_UNIVERSE + load_extra_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40 + de_small:
+    for sym in SEED_UNIVERSE + load_extra_tickers() + load_theme_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40 + de_small:
         if sym and sym not in seen and sym not in BLOCKED_TICKERS:
             seen.add(sym)
             base_combined.append(sym)

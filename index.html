@@ -1208,7 +1208,8 @@
       font-size: 12.5px;
       color: #fde68a;
     }
-  </style>
+  .theme-chip .cnt{opacity:.6;margin-left:6px;font-size:.85em;}
+</style>
 </head>
 <body>
   <div class="container">
@@ -1350,6 +1351,13 @@
         </div>
       </div>
     </section>
+
+    <div class="toolbar" id="themeBar" style="display:none;">
+      <div class="toolbar-left" style="align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="opacity:.7;font-size:.85em;">Themen:</span>
+        <span id="themeChips" style="display:flex;gap:8px;flex-wrap:wrap;"></span>
+      </div>
+    </div>
 
     <div class="toolbar">
       <div class="toolbar-left">
@@ -1526,6 +1534,9 @@
     let onlyStocktwits = false;
     let onlyCatalyst = false;
     let onlyBuildup = false;
+    let themes = [];
+    let themeMap = new Map();
+    const selectedThemes = new Set();
     let onlySafeEntry = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
@@ -2004,6 +2015,7 @@
         marketRegimeLabel = json.market_regime || '—';
         if (Number(json.eur_usd) > 0.5) eurUsdRate = Number(json.eur_usd);
         if (Number(json.eur_hkd) > 1) eurHkdRate = Number(json.eur_hkd);
+        loadThemes();
         updateRegimeCard();
         renderSectorRadar();
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
@@ -2083,6 +2095,7 @@
       document.getElementById('stocktwitsToggle').classList.toggle('active', onlyStocktwits);
       document.getElementById('catalystToggle').classList.toggle('active', onlyCatalyst);
       document.getElementById('buildupToggle').classList.toggle('active', onlyBuildup);
+      syncThemeChips();
       document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
@@ -2144,6 +2157,7 @@
       if (onlyStocktwits) chips.push({ label: 'Stocktwits Trending', clear: () => { onlyStocktwits = false; } });
       if (onlyCatalyst) chips.push({ label: 'Katalysator / Hype', clear: () => { onlyCatalyst = false; } });
       if (onlyBuildup) chips.push({ label: 'Aufgeladen', clear: () => { onlyBuildup = false; } });
+      selectedThemes.forEach(n => chips.push({ label: 'Thema: ' + n, clear: () => { selectedThemes.delete(n); } }));
       if (onlyWatchlist) chips.push({ label: 'Watchlist ★', clear: () => { onlyWatchlist = false; } });
       if (onlySafeEntry) chips.push({ label: 'Sauberer Einkauf', clear: () => { onlySafeEntry = false; } });
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
@@ -2217,6 +2231,7 @@
         if (onlyStocktwits && !s.stocktwitsTrending) return false;
         if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen')) return false;
         if (onlyBuildup && s.buildupLevel !== 'Aufgeladen') return false;
+        if (selectedThemes.size && !themeMatch(s.ticker)) return false;
         if (onlySafeEntry && !safe) return false;
         if (onlyCore && !s.is_core) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
@@ -2911,6 +2926,7 @@
       onlyStocktwits = false;
       onlyCatalyst = false;
       onlyBuildup = false;
+      selectedThemes.clear();
       onlySafeEntry = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;
@@ -3001,6 +3017,58 @@
       buildupBtn.classList.toggle('active', onlyBuildup);
       render();
     });
+
+    function themeMatch(ticker) {
+      for (const name of selectedThemes) {
+        const set = themeMap.get(name);
+        if (set && set.has(ticker)) return true;
+      }
+      return false;
+    }
+
+    function syncThemeChips() {
+      document.querySelectorAll('#themeChips .theme-chip').forEach(btn => {
+        btn.classList.toggle('active', selectedThemes.has(btn.dataset.theme));
+      });
+    }
+
+    function renderThemeChips() {
+      const box = document.getElementById('themeChips');
+      const bar = document.getElementById('themeBar');
+      if (!box || !bar) return;
+      const have = new Set(allStocks.map(s => s.ticker));
+      box.innerHTML = '';
+      themes.forEach(t => {
+        const n = (t.tickers || []).filter(x => have.has(x)).length;
+        const btn = document.createElement('button');
+        btn.className = 'toggle-chip theme-chip';
+        btn.dataset.theme = t.name;
+        btn.title = t.description || '';
+        btn.innerHTML = `${t.name}<span class="cnt">${n}</span>`;
+        btn.addEventListener('click', () => {
+          clearActivePreset();
+          if (selectedThemes.has(t.name)) selectedThemes.delete(t.name); else selectedThemes.add(t.name);
+          syncThemeChips();
+          render();
+        });
+        box.appendChild(btn);
+      });
+      bar.style.display = themes.length ? '' : 'none';
+      syncThemeChips();
+    }
+
+    async function loadThemes() {
+      try {
+        const res = await fetch('./themes.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const json = await res.json();
+        themes = Array.isArray(json.themes) ? json.themes : [];
+        themeMap = new Map(themes.map(t => [t.name, new Set((t.tickers || []).map(x => String(x).toUpperCase()))]));
+        renderThemeChips();
+      } catch (e) {
+        console.warn('themes.json nicht ladbar', e);
+      }
+    }
 
     const safeBtn = document.getElementById('safeEntryToggle');
     safeBtn.addEventListener('click', () => {

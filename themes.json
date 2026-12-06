@@ -1,0 +1,178 @@
+{
+ "themes": [
+  {
+   "name": "KI & Rechenzentren",
+   "description": "Chips, Server, Netzwerk, Strom und Kühlung für KI",
+   "tickers": [
+    "NVDA",
+    "AVGO",
+    "AMD",
+    "MU",
+    "SMCI",
+    "VRT",
+    "ORCL",
+    "DELL",
+    "ANET",
+    "TSM",
+    "ASML",
+    "ARM",
+    "MRVL",
+    "CRDO",
+    "ALAB",
+    "NBIS",
+    "IREN",
+    "CLS",
+    "COHR",
+    "SNDK"
+   ]
+  },
+  {
+   "name": "Quanten",
+   "description": "Quantencomputing und Post-Quanten-Sicherheit",
+   "tickers": [
+    "IONQ",
+    "RGTI",
+    "QBTS",
+    "QUBT",
+    "ARQQ",
+    "LAES",
+    "BTQ"
+   ]
+  },
+  {
+   "name": "Nuklear & Uran",
+   "description": "Uran, kleine Reaktoren, Atomstrom",
+   "tickers": [
+    "OKLO",
+    "SMR",
+    "CCJ",
+    "UEC",
+    "UUUU",
+    "LEU",
+    "CEG",
+    "VST",
+    "TLN",
+    "BWXT",
+    "NNE"
+   ]
+  },
+  {
+   "name": "Software unter Druck",
+   "description": "Software-Werte, die unter KI-Sorgen gelitten haben",
+   "tickers": [
+    "CRM",
+    "NOW",
+    "ADBE",
+    "WDAY",
+    "INTU",
+    "TEAM",
+    "HUBS",
+    "SNOW",
+    "DDOG",
+    "MDB",
+    "ZM"
+   ]
+  },
+  {
+   "name": "Raumfahrt & Rüstung",
+   "description": "Raumfahrt, Drohnen, Verteidigung",
+   "tickers": [
+    "RKLB",
+    "RDW",
+    "ASTS",
+    "LUNR",
+    "KTOS",
+    "AXON",
+    "LMT",
+    "NOC",
+    "RTX",
+    "GD",
+    "RHM.DE",
+    "HAG.DE"
+   ]
+  },
+  {
+   "name": "China",
+   "description": "Chinesische Aktien (US-ADR)",
+   "tickers": [
+    "BABA",
+    "PDD",
+    "JD",
+    "BIDU",
+    "NIO",
+    "XPEV",
+    "LI",
+    "TCOM",
+    "NTES",
+    "BYDDY",
+    "TCEHY",
+    "YUMC",
+    "BEKE",
+    "TME",
+    "FUTU",
+    "ZTO",
+    "MNSO"
+   ]
+  },
+  {
+   "name": "Krypto & Miner",
+   "description": "Börsen, Broker und Bitcoin-Miner",
+   "tickers": [
+    "COIN",
+    "HOOD",
+    "MSTR",
+    "MARA",
+    "RIOT",
+    "CLSK",
+    "BTDR",
+    "CIFR",
+    "WULF",
+    "HUT",
+    "IREN"
+   ]
+  },
+  {
+   "name": "Solar & Speicher",
+   "description": "Solar, Batterien, Energiespeicher",
+   "tickers": [
+    "SNG.DE",
+    "ENPH",
+    "FSLR",
+    "RUN",
+    "SEDG",
+    "NXT",
+    "EOSE",
+    "BE",
+    "ENR.DE"
+   ]
+  },
+  {
+   "name": "Biotech & Abnehmen",
+   "description": "Pharma und Biotech mit Abnehm-Bezug",
+   "tickers": [
+    "LLY",
+    "NVO",
+    "VKTX",
+    "HIMS",
+    "MLTX",
+    "BBIO",
+    "VRTX"
+   ]
+  },
+  {
+   "name": "Öl & Gas",
+   "description": "Energie-Konzerne und Dienstleister",
+   "tickers": [
+    "XOM",
+    "CVX",
+    "OXY",
+    "SHEL",
+    "TTE",
+    "BP",
+    "EQNR",
+    "SLB",
+    "HAL"
+   ]
+  }
+ ]
+}

@@ -2136,6 +2136,15 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       };
     }
 
+    function effectiveBuildup(s) {
+      const lvl = String(s.buildupLevel || '');
+      if (lvl !== 'Aufgeladen') return lvl;
+      const price = Number(s.price);
+      const sma50 = Number(s.sma50);
+      const aboveSma = Number.isFinite(sma50) ? price > sma50 : true;
+      return (aboveSma && getTechScore(s) >= 70) ? lvl : 'Aufbau';
+    }
+
     function normalizeStock(s) {
       if (!s || typeof s !== 'object') return null;
       const chance = Number(s.chance ?? 3);
@@ -2164,7 +2173,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         newsCatalyst: Boolean(s.newsCatalyst),
         anomalyLevel: String(s.anomalyLevel || ''),
         anomalyReasons: Array.isArray(s.anomalyReasons) ? s.anomalyReasons : [],
-        buildupLevel: String(s.buildupLevel || ''),
+        buildupLevel: effectiveBuildup(s),
         buildupReasons: Array.isArray(s.buildupReasons) ? s.buildupReasons : [],
         buildupPivot: s.buildupPivot ?? null,
         buildupScore: Number(s.buildupScore || 0),

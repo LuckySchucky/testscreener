@@ -1240,6 +1240,10 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
 .col-menu input{margin-right:8px;}
 .col-menu .btn-action{margin-top:8px;width:100%;}
 .side-toggle{display:none;}
+.modal-nav{display:inline-flex;gap:4px;}
+.modal-nav button{background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;}
+.modal-nav button:hover{border-color:var(--accent);}
+tbody tr.row-active td{background:rgba(16,185,129,.10);}
 @media (min-width:1400px){
   .container{max-width:2200px;}
   .side-toggle{display:inline-block;}
@@ -1249,6 +1253,12 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
   .sidebar{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;padding-right:4px;scrollbar-width:thin;}
   .sidebar .filter-panel{grid-template-columns:1fr;gap:6px;padding:16px;margin-bottom:12px;}
   .sidebar .preset-bar{margin-bottom:12px;}
+  /* Detail als Seitenpanel */
+  #modalBackdrop{background:none;backdrop-filter:none;pointer-events:none;justify-content:flex-end;align-items:stretch;padding:0;z-index:90;}
+  #modalBackdrop .modal{pointer-events:auto;width:min(640px,42vw);max-width:none;height:100vh;max-height:100vh;border-radius:0;border-width:0 0 0 1px;box-shadow:-18px 0 40px rgba(0,0,0,.45);}
+  body.detail-open .container{margin-left:0;margin-right:min(640px,42vw);max-width:none;}
+  body.detail-open .layout{grid-template-columns:minmax(0,1fr);}
+  body.detail-open .sidebar{display:none;}
 }
 @media (min-width:761px){
   table{border-collapse:separate;border-spacing:0;}
@@ -1258,6 +1268,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
   th:nth-child(2),td:nth-child(2){position:sticky;left:62px;z-index:4;background:var(--bg-surface);box-shadow:2px 0 0 rgba(38,51,77,.6);}
   thead th:nth-child(1),thead th:nth-child(2){z-index:7;}
   tbody tr:hover td:nth-child(1),tbody tr:hover td:nth-child(2){background:var(--bg-hover);}
+  tbody tr.row-active td:nth-child(1),tbody tr.row-active td:nth-child(2){background:#12332b;}
   table.hide-c3 th:nth-child(3),table.hide-c3 td:nth-child(3),
   table.hide-c4 th:nth-child(4),table.hide-c4 td:nth-child(4),
   table.hide-c5 th:nth-child(5),table.hide-c5 td:nth-child(5),
@@ -1316,6 +1327,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
   td:nth-child(14)::before{content:'RS 3M';}
   td:nth-child(15)::before{content:'RSI';}
   td:nth-child(2) .stock-name{white-space:normal;}
+  tbody tr.row-active{border-color:var(--accent);}
 }
 </style>
 </head>
@@ -1554,6 +1566,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
             <button class="mode-btn" id="modeLongBtn">Long-Plan</button>
             <button class="mode-btn" id="modeShortBtn">Short-Plan</button>
           </div>
+          <div class="modal-nav"><button id="modalPrev" type="button" title="Vorheriger Treffer (←)">◀</button><button id="modalNext" type="button" title="Nächster Treffer (→)">▶</button></div>
           <button class="modal-close" id="modalClose">✕</button>
         </div>
       </div>
@@ -1639,7 +1652,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
         <div class="guide-step">
           <h3>3. Handlung: was bedeutet die Stufe?</h3>
           <div class="guide-matrix">
-            <div class="matrix-card"><strong>Kaufzone aktiv</strong>Kaufsignal, Kurs höchstens 3 % über Kaufzone 1. Erst Checkliste, Stopp und CRV im Detail-Modal prüfen.</div>
+            <div class="matrix-card"><strong>Kaufzone aktiv</strong>Kaufsignal, Kurs höchstens 3 % über Kaufzone 1. Erst Checkliste, Stopp und CRV im Detail prüfen.</div>
             <div class="matrix-card"><strong>Rücksetzer abwarten</strong>Kaufsignal, aber der Kurs ist weit von Kaufzone 1 entfernt. Nicht hinterherlaufen.</div>
             <div class="matrix-card"><strong>Bodenbildung</strong>Phase „Boden-Check“. Erst nach Bestätigung im Chart handeln.</div>
             <div class="matrix-card"><strong>Position halten / verwalten</strong>Aufwärtstrend ohne neues Signal bzw. abkühlender Trend. Stopp nachziehen.</div>
@@ -1656,11 +1669,12 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
         </div>
         <div class="guide-step">
           <h3>6. Kursziele, Seltenheit &amp; Chart</h3>
-          <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. Sie beruht meist auf Analystenzielen. Bei einem Aufschlag über 40 % steht ein ⚠, dann hängt das Ziel stark an optimistischen Schätzungen. <strong>Ziel 2</strong> liegt auf halbem Weg zwischen Ziel 1 und dem höchsten Analystenziel, ersatzweise bei Ziel 1 + 2× ATR. Die Basis steht im Detail-Modal. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Im Chart zeigt Fahren oder Tippen mit dem Finger über die Kurve Kurs, SMA 50 und RSI des jeweiligen Tages.</p>
+          <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. Sie beruht meist auf Analystenzielen. Bei einem Aufschlag über 40 % steht ein ⚠, dann hängt das Ziel stark an optimistischen Schätzungen. <strong>Ziel 2</strong> liegt auf halbem Weg zwischen Ziel 1 und dem höchsten Analystenziel, ersatzweise bei Ziel 1 + 2× ATR. Die Basis steht im Detail. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Im Chart zeigt Fahren oder Tippen mit dem Finger über die Kurve Kurs, SMA 50 und RSI des jeweiligen Tages.</p>
         </div>
         <div class="guide-step">
           <h3>7. Handy- und Desktopansicht</h3>
           <p><strong>Handy:</strong> Jede Aktie ist eine Karte, Filter und Presets sind hinter dem Knopf „Filter &amp; Presets“ eingeklappt, die Zahl daran zeigt die aktiven Filter. <strong>Desktop:</strong> Ab etwa 1400 Pixel Breite stehen die Filter in einer festen Seitenleiste links, mit „Filter-Leiste“ in der Werkzeugzeile blendest du sie aus. Tabellenkopf und die Spalten Stern und Unternehmen bleiben beim Scrollen stehen. Über „Spalten“ blendest du einzelne Spalten ein oder aus, die Auswahl bleibt im Browser gespeichert. Bei zu wenig Platz blendet die Tabelle zusätzlich die Chart-Phase automatisch aus, die Phase steht dann im Hinweis der Handlungsstufe.</p>
+          <p><strong>Detail als Seitenpanel:</strong> Ab 1400 Pixel öffnet ein Klick auf eine Aktie das Detail rechts neben der Liste. Die Liste bleibt bedienbar, die aktive Zeile ist markiert und ein Klick auf eine andere Zeile wechselt das Detail. Mit den Pfeilknöpfen im Panel oder den Tasten ← → (alternativ J und K) blätterst du durch die Treffer, Esc schließt. Solange das Panel offen ist, ist die Filter-Leiste ausgeblendet. Unter 1400 Pixel bleibt das Detail ein Overlay.</p>
         </div>
       </div>
     </div>
@@ -2699,6 +2713,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
       tbody.querySelectorAll('tr').forEach(tr => {
         tr.addEventListener('click', () => openModal(filtered[+tr.dataset.idx]));
       });
+      markActiveRow(false);
     }
 
     function triggerDownload(filename, content, mimeType) {
@@ -3056,6 +3071,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
       document.getElementById('tickerNoteInput').value = notesMap[s.ticker] || '';
       document.getElementById('modalBackdrop').classList.add('open');
       renderModalContent();
+      markActiveRow(true);
     }
 
     const CHART_PAD_L = 10;
@@ -3397,6 +3413,50 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
         });
       }
     }
+
+    function markActiveRow(scroll) {
+      const tb = document.getElementById('tableBody');
+      if (!tb) return;
+      tb.querySelectorAll('tr.row-active').forEach(r => r.classList.remove('row-active'));
+      const open = document.getElementById('modalBackdrop').classList.contains('open');
+      if (!open || !currentModalStock) return;
+      const idx = currentFilteredStocks.findIndex(x => x.ticker === currentModalStock.ticker);
+      if (idx < 0) return;
+      const tr = tb.querySelector(`tr[data-idx="${idx}"]`);
+      if (tr) {
+        tr.classList.add('row-active');
+        if (scroll) tr.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function stepModal(delta) {
+      if (!currentModalStock) return;
+      const idx = currentFilteredStocks.findIndex(x => x.ticker === currentModalStock.ticker);
+      const next = currentFilteredStocks[idx + delta];
+      if (idx >= 0 && next) openModal(next);
+    }
+
+    document.getElementById('modalPrev').addEventListener('click', () => stepModal(-1));
+    document.getElementById('modalNext').addEventListener('click', () => stepModal(1));
+    document.addEventListener('keydown', (e) => {
+      const mb = document.getElementById('modalBackdrop');
+      if (!mb.classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight' || e.key === 'j') { stepModal(1); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'k') { stepModal(-1); e.preventDefault(); }
+    });
+
+    (function watchDetailPanel() {
+      const mb = document.getElementById('modalBackdrop');
+      new MutationObserver(() => {
+        const open = mb.classList.contains('open');
+        document.body.classList.toggle('detail-open', open);
+        markActiveRow(false);
+        fitTable();
+        if (open && chartState) drawEnhancedChart(chartState.s, chartState.zones, chartState.dir, null);
+      }).observe(mb, { attributes: true, attributeFilter: ['class'] });
+    })();
 
     document.getElementById('modeLongBtn').addEventListener('click', () => {
       modalDirection = 'long';

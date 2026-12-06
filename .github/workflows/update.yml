@@ -37,6 +37,9 @@ jobs:
           pip install yfinance pandas numpy requests lxml beautifulsoup4
 
       - name: Screener-Daten & Scores berechnen
+        env:
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python update_screener.py
 
       - name: Neue data.json committen

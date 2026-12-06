@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T18:32:32.703013+00:00",
+ "generated": "2026-12-06T20:59:39.324387+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-06",
@@ -32,9 +32,9 @@
    "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|LMT|2026-12-06",
+   "key": "focus|LLY|2026-12-06",
    "prio": 3,
-   "text": "Neu in Fokus: Lockheed Martin Corporation (LMT) 627.11 USD · Score 91.2 · Zone 551.38 – 574.12 · CRV 3.51"
+   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1424.07 USD · Score 92.8 · Zone 1269.92 – 1322.29 · CRV 2.27"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-06",

@@ -1794,6 +1794,9 @@ def score_stock(
 
     anomaly = detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200)
     buildup = detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50)
+    if buildup["level"] == "Aufgeladen" and tech_score < 70:
+        buildup["level"] = "Aufbau"
+        buildup["reasons"] = list(buildup["reasons"]) + ["Tech-Score unter 70"]
     is_catalyst = bool((sig_meta.get("stocktwits") or sig_meta.get("yahooMover") or sig_meta.get("newsHit")) and avg_vol_20 >= 300_000)
 
     return {

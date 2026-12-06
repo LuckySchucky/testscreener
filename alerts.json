@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T10:54:49.631283+00:00",
+ "generated": "2026-12-06T11:32:26.272866+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-06",
@@ -32,29 +32,14 @@
    "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|DOCU|2026-12-06",
+   "key": "focus|KO|2026-12-06",
    "prio": 3,
-   "text": "Neu in Fokus: DocuSign, Inc. (DOCU) 88.28 USD · Score 93.2 · Zone 74.64 – 77.72 · CRV 2.06"
+   "text": "Neu in Fokus: Coca-Cola Company (The) (KO) 95.72 USD · Score 85.8 · Zone 89.94 – 93.65 · CRV 1.82"
   },
   {
-   "key": "focus|HRB|2026-12-06",
+   "key": "focus|AMGN|2026-12-06",
    "prio": 3,
-   "text": "Neu in Fokus: H&R Block, Inc. (HRB) 49.08 USD · Score 90.6 · Zone 45.41 – 47.28 · CRV 2.94"
-  },
-  {
-   "key": "focus|LFST|2026-12-06",
-   "prio": 3,
-   "text": "Neu in Fokus: LifeStance Health Group, Inc. (LFST) 14.43 USD · Score 83.6 · Zone 12.77 – 13.29 · CRV 2.43"
-  },
-  {
-   "key": "focus|HAS|2026-12-06",
-   "prio": 3,
-   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 112.62 USD · Score 95.2 · Zone 104.73 – 109.05 · CRV 3.13"
-  },
-  {
-   "key": "focus|LLY|2026-12-06",
-   "prio": 3,
-   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1424.07 USD · Score 94.8 · Zone 1269.92 – 1322.29 · CRV 2.27"
+   "text": "Neu in Fokus: Amgen Inc. (AMGN) 485.35 USD · Score 93.6 · Zone 429.74 – 447.46 · CRV 1.73"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-06",
@@ -65,6 +50,21 @@
    "key": "anomaly|REF|2026-12-06",
    "prio": 3,
    "text": "Früh: Reformation Inc. (REF) 18.2 USD · stiller Aufbau (3T-Vol 2.8x)"
+  },
+  {
+   "key": "charged|CBOE|2026-12-06",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 378.83: Cboe Global Markets, Inc. (CBOE) 371.25 USD · seit 6 Tagen eng"
+  },
+  {
+   "key": "charged|LUV|2026-12-06",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 47.7: Southwest Airlines Company (LUV) 47.23 USD · seit 9 Tagen eng"
+  },
+  {
+   "key": "charged|FDS|2026-12-06",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 338.07: FactSet Research Systems Inc. (FDS) 332.06 USD · seit 16 Tagen eng"
   }
  ]
 }

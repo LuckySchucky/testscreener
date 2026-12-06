@@ -1,15 +1,15 @@
 {
- "updated_at": "2026-12-06 21:04 UTC",
+ "updated_at": "2026-12-06 21:09 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 489,
+ "entries": 491,
  "signals": {
   "Kaufsignal": {
-   "n": 301,
+   "n": 302,
    "first": "2026-12-04",
    "last": "2026-12-04",
    "dir": 1,
@@ -39,7 +39,7 @@
    }
   },
   "Aufgeladen": {
-   "n": 4,
+   "n": 5,
    "first": "2026-12-04",
    "last": "2026-12-04",
    "dir": 1,

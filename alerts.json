@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T21:04:01.229527+00:00",
+ "generated": "2026-12-06T21:09:45.255175+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-06",
@@ -40,6 +40,11 @@
    "key": "anomaly|REF|2026-12-06",
    "prio": 3,
    "text": "Früh: Reformation Inc. (REF) 18.2 USD · stiller Aufbau (3T-Vol 2.8x)"
+  },
+  {
+   "key": "charged|SPOT|2026-12-06",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 641.79: Spotify Technology S.A. (SPOT) 630.52 USD · seit 7 Tagen eng"
   },
   {
    "key": "charged|CBOE|2026-12-06",

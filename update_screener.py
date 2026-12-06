@@ -2268,6 +2268,7 @@ def _parse_gnews_rss(xml_text: str, name: str) -> list[dict]:
 
 
 def fetch_google_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
+    """Inoffizieller Feed. Drosselung ist normal und wird nur im Log vermerkt, nicht als Datenwarnung."""
     out: dict[str, list[dict]] = {}
     t0 = time.time()
     for sym, name in items[:GNEWS_MAX_CALLS]:
@@ -2281,7 +2282,7 @@ def fetch_google_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
         try:
             resp = requests.get(_gnews_query_url(core, ed), headers={"User-Agent": HEADERS["User-Agent"]}, timeout=15)
             if resp.status_code in (403, 429, 503):
-                warn(f"Google News: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
+                print(f"Google News: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
                 break
             resp.raise_for_status()
             out[sym] = _parse_gnews_rss(resp.text, core)
@@ -2315,7 +2316,7 @@ def _parse_gdelt_articles(data: dict, name: str) -> list[dict]:
 
 
 def fetch_gdelt_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
-    """GDELT DOC 2.0: kostenlos, ohne Schlüssel. Kein Limit veröffentlicht, daher lange Pause und Abbruch bei Drosselung."""
+    """GDELT DOC 2.0: kostenlos, ohne Schlüssel. Drosselung wird nur im Log vermerkt."""
     out: dict[str, list[dict]] = {}
     t0 = time.time()
     for sym, name in items[:GDELT_MAX_CALLS]:
@@ -2334,7 +2335,7 @@ def fetch_gdelt_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
         try:
             resp = requests.get(GDELT_URL, params=params, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=25)
             if resp.status_code in (403, 429, 503):
-                warn(f"GDELT: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
+                print(f"GDELT: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
                 break
             resp.raise_for_status()
             body = (resp.text or "").strip()
@@ -2343,7 +2344,7 @@ def fetch_gdelt_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
             elif body.startswith("{"):
                 out[sym] = _parse_gdelt_articles(json.loads(body), core)
             else:
-                warn(f"GDELT: unerwartete Antwort ({body[:60]!r}), vermutlich gedrosselt, Abrufe gestoppt")
+                print(f"GDELT: unerwartete Antwort ({body[:60]!r}), vermutlich gedrosselt, Abrufe gestoppt")
                 break
         except Exception as e:
             print(f"GDELT {sym}: {e}")
@@ -2399,6 +2400,13 @@ def _reddit_norm(sym) -> str:
     return str(sym or "").strip().upper().replace(".", "-")
 
 
+def _to_int(v):
+    try:
+        return int(float(v))
+    except Exception:
+        return None
+
+
 def fetch_apewisdom() -> dict[str, dict]:
     out: dict[str, dict] = {}
     for page in range(1, APEWISDOM_PAGES + 1):
@@ -2408,7 +2416,7 @@ def fetch_apewisdom() -> dict[str, dict]:
             resp.raise_for_status()
             rows = resp.json().get("results") or []
         except Exception as e:
-            warn(f"ApeWisdom nicht ladbar (Seite {page}): {e}")
+            print(f"ApeWisdom nicht ladbar (Seite {page}): {e}")
             break
         for r in rows:
             if not isinstance(r, dict):
@@ -2416,18 +2424,12 @@ def fetch_apewisdom() -> dict[str, dict]:
             sym = _reddit_norm(r.get("ticker"))
             if not sym or sym in out:
                 continue
-
-            def _int(v):
-                try:
-                    return int(float(v))
-                except Exception:
-                    return None
             out[sym] = {
-                "rank": _int(r.get("rank")),
-                "mentions": _int(r.get("mentions")),
-                "upvotes": _int(r.get("upvotes")),
-                "rank24h": _int(r.get("rank_24h_ago")),
-                "mentions24h": _int(r.get("mentions_24h_ago")),
+                "rank": _to_int(r.get("rank")),
+                "mentions": _to_int(r.get("mentions")),
+                "upvotes": _to_int(r.get("upvotes")),
+                "rank24h": _to_int(r.get("rank_24h_ago")),
+                "mentions24h": _to_int(r.get("mentions_24h_ago")),
             }
         time.sleep(0.5)
     print(f"ApeWisdom: {len(out)} Aktien mit Reddit-Erwähnungen")
@@ -2441,7 +2443,7 @@ def fetch_tradestie() -> dict[str, dict]:
         resp.raise_for_status()
         rows = resp.json()
     except Exception as e:
-        warn(f"Tradestie nicht ladbar: {e}")
+        print(f"Tradestie nicht ladbar: {e}")
         return out
     if not isinstance(rows, list):
         return out
@@ -2467,7 +2469,7 @@ def apply_reddit_signals(results: list[dict]) -> None:
         ape = fetch_apewisdom()
         tra = fetch_tradestie()
     except Exception as e:
-        warn(f"Reddit-Signale übersprungen: {e}")
+        print(f"Reddit-Signale übersprungen: {e}")
         return
     flagged = 0
     for item in results:
@@ -2477,9 +2479,6 @@ def apply_reddit_signals(results: list[dict]) -> None:
             item.pop(k, None)
         sym = _reddit_norm(item.get("ticker"))
         a, t = ape.get(sym), tra.get(sym)
-        if not a and not t:
-            item["news"] = news
-            continue
         top = bool(a and a.get("rank") is not None and a["rank"] <= WSB_TOP_RANK)
         if not (top or t):
             item["news"] = news

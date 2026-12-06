@@ -1234,6 +1234,44 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
 .mobile-filter-btn{display:none;width:100%;margin:0 0 12px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-primary);font-size:14px;font-weight:600;text-align:left;cursor:pointer;}
 .mobile-filter-btn.open{border-color:var(--accent);}
 .mobile-filter-btn #mobileFilterCount:not(:empty){display:inline-block;margin-left:8px;padding:0 8px;border-radius:999px;background:var(--accent);color:#06251b;font-size:12px;}
+.col-wrap{position:relative;display:inline-block;}
+.col-menu{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:190px;background:var(--bg-surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.45);}
+.col-menu label{display:block;padding:4px 0;font-size:13px;color:var(--text-primary);cursor:pointer;white-space:nowrap;}
+.col-menu input{margin-right:8px;}
+.col-menu .btn-action{margin-top:8px;width:100%;}
+.side-toggle{display:none;}
+@media (min-width:1400px){
+  .container{max-width:2200px;}
+  .side-toggle{display:inline-block;}
+  .layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start;}
+  .layout.no-side{grid-template-columns:minmax(0,1fr);}
+  .layout.no-side .sidebar{display:none;}
+  .sidebar{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;padding-right:4px;scrollbar-width:thin;}
+  .sidebar .filter-panel{grid-template-columns:1fr;gap:6px;padding:16px;margin-bottom:12px;}
+  .sidebar .preset-bar{margin-bottom:12px;}
+}
+@media (min-width:761px){
+  table{border-collapse:separate;border-spacing:0;}
+  .table-wrap{overflow:auto;max-height:calc(100vh - 90px);}
+  thead th{position:sticky;top:0;z-index:5;background:var(--bg-surface);}
+  th:nth-child(1),td:nth-child(1){position:sticky;left:0;width:62px;min-width:62px;max-width:62px;z-index:4;background:var(--bg-surface);}
+  th:nth-child(2),td:nth-child(2){position:sticky;left:62px;z-index:4;background:var(--bg-surface);box-shadow:2px 0 0 rgba(38,51,77,.6);}
+  thead th:nth-child(1),thead th:nth-child(2){z-index:7;}
+  tbody tr:hover td:nth-child(1),tbody tr:hover td:nth-child(2){background:var(--bg-hover);}
+  table.hide-c3 th:nth-child(3),table.hide-c3 td:nth-child(3),
+  table.hide-c4 th:nth-child(4),table.hide-c4 td:nth-child(4),
+  table.hide-c5 th:nth-child(5),table.hide-c5 td:nth-child(5),
+  table.hide-c6 th:nth-child(6),table.hide-c6 td:nth-child(6),
+  table.hide-c7 th:nth-child(7),table.hide-c7 td:nth-child(7),
+  table.hide-c8 th:nth-child(8),table.hide-c8 td:nth-child(8),
+  table.hide-c9 th:nth-child(9),table.hide-c9 td:nth-child(9),
+  table.hide-c10 th:nth-child(10),table.hide-c10 td:nth-child(10),
+  table.hide-c11 th:nth-child(11),table.hide-c11 td:nth-child(11),
+  table.hide-c12 th:nth-child(12),table.hide-c12 td:nth-child(12),
+  table.hide-c13 th:nth-child(13),table.hide-c13 td:nth-child(13),
+  table.hide-c14 th:nth-child(14),table.hide-c14 td:nth-child(14),
+  table.hide-c15 th:nth-child(15),table.hide-c15 td:nth-child(15){display:none;}
+}
 @media (max-width:900px){
   .mobile-filter-btn{display:block;}
   .preset-bar.mcollapsed,.filter-panel.mcollapsed{display:none;}
@@ -1243,12 +1281,13 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
   .toolbar-left{gap:8px;}
   #themeChips{flex-wrap:nowrap !important;overflow-x:auto;padding-bottom:4px;max-width:100%;}
   #themeChips .theme-chip{flex:0 0 auto;}
-  .table-wrap{overflow:visible;background:none;border:none;border-radius:0;}
+  .col-wrap{display:none;}
+  .table-wrap{overflow:visible;max-height:none;background:none;border:none;border-radius:0;}
   table,tbody{display:block;width:100%;}
   thead{display:none;}
   tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:12px;margin-bottom:10px;background:var(--bg-surface);border:1px solid var(--border);border-radius:14px;}
   tbody tr:hover{background:var(--bg-surface);}
-  td,table.compact td:nth-child(10){display:block;padding:0;border:none;white-space:normal;min-width:0;}
+  td,table.compact td:nth-child(10){display:block;padding:0;border:none;white-space:normal;min-width:0;position:static;width:auto;max-width:none;box-shadow:none;background:none;}
   td::before{display:block;font-size:9.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:1px;}
   td:nth-child(1){grid-column:1;grid-row:1;}
   td:nth-child(2){grid-column:2 / 4;grid-row:1;}
@@ -1334,6 +1373,8 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
 
     <button class="mobile-filter-btn" id="mobileFilterBtn">⚙ Filter &amp; Presets <span id="mobileFilterCount"></span></button>
 
+    <div class="layout" id="layout">
+    <aside class="sidebar" id="sidebar">
     <section class="preset-bar mcollapsed">
       <div class="preset-label">Setup-Presets (Long &amp; Short)</div>
       <div class="preset-buttons">
@@ -1430,7 +1471,9 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
         </div>
       </div>
     </section>
+    </aside>
 
+    <div class="main-col">
     <div class="toolbar" id="themeBar" style="display:none;">
       <div class="toolbar-left" style="align-items:center;gap:8px;flex-wrap:wrap;">
         <span style="opacity:.7;font-size:.85em;">Themen:</span>
@@ -1459,6 +1502,8 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
         <button class="btn-action" id="importWatchlistJsonBtn">Watchlist JSON Import</button>
         <input type="file" id="importWatchlistFile" accept="application/json" style="display:none;" />
         <button class="btn-action" id="exportCsvBtn">Treffer CSV Export</button>
+        <span class="col-wrap"><button class="btn-action" id="colBtn" type="button">Spalten ▾</button><div class="col-menu" id="colMenu"></div></span>
+        <button class="btn-action side-toggle" id="sidebarToggle" type="button">◧ Filter-Leiste</button>
         <button class="btn-reset" id="resetBtn">Filter zurücksetzen</button>
       </div>
     </div>
@@ -1492,6 +1537,8 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
       </table>
     </div>
     <div id="moreWrap" style="text-align:center;padding:14px;"></div>
+    </div>
+    </div>
   </div>
 
   <!-- Detail Modal -->
@@ -1556,7 +1603,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
       <div class="modal-head">
         <div>
           <h2>Kurzanleitung &amp; Score-Matrix</h2>
-          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Kursziele, Handyansicht, Sektor-Radar und Tranchen</p>
+          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Kursziele, Layout, Sektor-Radar und Tranchen</p>
         </div>
         <button class="modal-close" id="guideClose">✕</button>
       </div>
@@ -1596,7 +1643,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
             <div class="matrix-card"><strong>Rücksetzer abwarten</strong>Kaufsignal, aber der Kurs ist weit von Kaufzone 1 entfernt. Nicht hinterherlaufen.</div>
             <div class="matrix-card"><strong>Bodenbildung</strong>Phase „Boden-Check“. Erst nach Bestätigung im Chart handeln.</div>
             <div class="matrix-card"><strong>Position halten / verwalten</strong>Aufwärtstrend ohne neues Signal bzw. abkühlender Trend. Stopp nachziehen.</div>
-            <div class="matrix-card"><strong>Boden abwarten / Abwarten / Meiden</strong>Abwärtstrend, Seitwärtsphase oder Verkaufssignal. Die Stufe wird aus Signal, Chart-Phase und Abstand zur Kaufzone abgeleitet und ist keine eigene Analyse. Bei schmalem Fenster blendet die Tabelle die Spalte „Chart-Phase“ aus, die Phase steht dann im Hinweis der Handlungsstufe.</div>
+            <div class="matrix-card"><strong>Boden abwarten / Abwarten / Meiden</strong>Abwärtstrend, Seitwärtsphase oder Verkaufssignal. Die Stufe wird aus Signal, Chart-Phase und Abstand zur Kaufzone abgeleitet und ist keine eigene Analyse.</div>
           </div>
         </div>
         <div class="guide-step">
@@ -1612,8 +1659,8 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
           <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. Sie beruht meist auf Analystenzielen. Bei einem Aufschlag über 40 % steht ein ⚠, dann hängt das Ziel stark an optimistischen Schätzungen. <strong>Ziel 2</strong> liegt auf halbem Weg zwischen Ziel 1 und dem höchsten Analystenziel, ersatzweise bei Ziel 1 + 2× ATR. Die Basis steht im Detail-Modal. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Im Chart zeigt Fahren oder Tippen mit dem Finger über die Kurve Kurs, SMA 50 und RSI des jeweiligen Tages.</p>
         </div>
         <div class="guide-step">
-          <h3>7. Handyansicht</h3>
-          <p>Auf dem Handy zeigt jede Aktie eine Karte statt einer Tabellenzeile. Tippe auf die Karte für das Detail-Modal. Filter und Presets sind hinter dem Knopf „Filter &amp; Presets“ eingeklappt, die Zahl daran zeigt die aktiven Filter. Themen-Chips lassen sich seitlich wischen.</p>
+          <h3>7. Handy- und Desktopansicht</h3>
+          <p><strong>Handy:</strong> Jede Aktie ist eine Karte, Filter und Presets sind hinter dem Knopf „Filter &amp; Presets“ eingeklappt, die Zahl daran zeigt die aktiven Filter. <strong>Desktop:</strong> Ab etwa 1400 Pixel Breite stehen die Filter in einer festen Seitenleiste links, mit „Filter-Leiste“ in der Werkzeugzeile blendest du sie aus. Tabellenkopf und die Spalten Stern und Unternehmen bleiben beim Scrollen stehen. Über „Spalten“ blendest du einzelne Spalten ein oder aus, die Auswahl bleibt im Browser gespeichert. Bei zu wenig Platz blendet die Tabelle zusätzlich die Chart-Phase automatisch aus, die Phase steht dann im Hinweis der Handlungsstufe.</p>
         </div>
       </div>
     </div>
@@ -1660,8 +1707,11 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
     let modalDirection = 'long';
 
     const STORAGE_DEPOT = 'alphapulse_depot_v1';
+    const STORAGE_COLS = 'alphapulse_cols_v1';
+    const STORAGE_SIDE = 'alphapulse_side_v1';
     let watchlistSet = new Set(loadJsonStorage(STORAGE_WATCHLIST, []));
     let depotSet = new Set(loadJsonStorage(STORAGE_DEPOT, []));
+    let hiddenCols = new Set(loadJsonStorage(STORAGE_COLS, []));
     let notesMap = loadJsonStorage(STORAGE_NOTES, {});
     let budgetAmount = Number(localStorage.getItem(STORAGE_BUDGET)) || 1500;
     let maxRiskEur = Number(localStorage.getItem(STORAGE_RISK_EUR)) || 100;
@@ -3523,6 +3573,61 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-ar
     mobileFilterBtn.addEventListener('click', () => {
       const open = mobileFilterBtn.classList.toggle('open');
       document.querySelectorAll('.preset-bar, .filter-panel').forEach(el => el.classList.toggle('mcollapsed', !open));
+    });
+
+    const COL_DEFS = [
+      [3, 'Kurs'], [4, 'Abst. Zone'], [5, 'CRV'], [6, 'Ziele'], [7, 'Earnings'], [8, 'Signal'], [9, 'Handlung'],
+      [10, 'Chart-Phase'], [11, 'Chance'], [12, 'Tech'], [13, 'Funda'], [14, 'RS 3M'], [15, 'RSI']
+    ];
+
+    function applyCols() {
+      const tbl = document.querySelector('.table-wrap table');
+      if (!tbl) return;
+      COL_DEFS.forEach(([n]) => tbl.classList.toggle('hide-c' + n, hiddenCols.has(n)));
+      fitTable();
+    }
+
+    function buildColMenu() {
+      const menu = document.getElementById('colMenu');
+      if (!menu) return;
+      menu.innerHTML = COL_DEFS.map(([n, label]) =>
+        `<label><input type="checkbox" data-col="${n}" ${hiddenCols.has(n) ? '' : 'checked'} /> ${label}</label>`
+      ).join('') + '<button class="btn-action" id="colReset" type="button">Alle anzeigen</button>';
+      menu.querySelectorAll('input[type=checkbox]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const n = Number(cb.dataset.col);
+          if (cb.checked) hiddenCols.delete(n); else hiddenCols.add(n);
+          try { localStorage.setItem(STORAGE_COLS, JSON.stringify([...hiddenCols])); } catch {}
+          applyCols();
+        });
+      });
+      document.getElementById('colReset').addEventListener('click', () => {
+        hiddenCols.clear();
+        try { localStorage.setItem(STORAGE_COLS, '[]'); } catch {}
+        buildColMenu();
+        applyCols();
+      });
+    }
+
+    document.getElementById('colBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const menu = document.getElementById('colMenu');
+      menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+    });
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('colMenu');
+      if (menu && menu.style.display === 'block' && !e.target.closest('.col-wrap')) menu.style.display = 'none';
+    });
+    buildColMenu();
+    applyCols();
+
+    const layoutEl = document.getElementById('layout');
+    const sideBtn = document.getElementById('sidebarToggle');
+    try { if (localStorage.getItem(STORAGE_SIDE) === 'off') layoutEl.classList.add('no-side'); } catch {}
+    sideBtn.addEventListener('click', () => {
+      const off = layoutEl.classList.toggle('no-side');
+      try { localStorage.setItem(STORAGE_SIDE, off ? 'off' : 'on'); } catch {}
+      fitTable();
     });
 
     function themeMatch(ticker) {

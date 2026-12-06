@@ -24,7 +24,7 @@ MOMENTUM_RET20D = 15.0
 MOMENTUM_RET5D = 8.0
 RECOVERY_MIN_RET10D = 3.0
 BATCH_SIZE = 125
-INFO_WORKERS = 6
+INFO_WORKERS = 4
 ENRICH_WORKERS = 5
 MAX_ENRICH_STOCKS = 110
 FUNDAMENTAL_REFRESH_HOURS = 24
@@ -949,8 +949,8 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
         out["days"] = days
 
         uptrend_ok = price > sma50 and dist60 >= -15.0
-        explosive_ok = avg_range_pct >= 3.0
-        if uptrend_ok and explosive_ok and pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.7 and score >= 6:
+        explosive_ok = avg_range_pct >= 2.5
+        if uptrend_ok and explosive_ok and pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.9 and score >= 6:
             out["level"] = "Aufgeladen"
         elif uptrend_ok and compressed and range_ratio <= 0.85 and score >= 6:
             out["level"] = "Aufbau"
@@ -2204,13 +2204,31 @@ def main():
 
     if need_live_info:
         print(f"Lade Fundamentaldaten für {len(need_live_info)} Ticker (Cache aktiv für {len(info_map)})...")
+        failed_syms = []
         with ThreadPoolExecutor(max_workers=INFO_WORKERS) as executor:
             futures = {executor.submit(fetch_info_single, sym): sym for sym in need_live_info}
             for idx, future in enumerate(as_completed(futures), 1):
                 sym, info = future.result()
+                if not info:
+                    failed_syms.append(sym)
+                    old_stock = prev_map.get(sym)
+                    if old_stock:
+                        info = _cached_stock_to_info_like(old_stock)
                 info_map[sym] = info
                 if idx % 100 == 0:
                     print(f"Fundamentaldaten geladen: {idx}/{len(need_live_info)}")
+
+        if failed_syms:
+            print(f"Wiederhole {len(failed_syms)} fehlgeschlagene Info-Abrufe langsam...")
+            time.sleep(20)
+            recovered = 0
+            for sym in failed_syms[:150]:
+                _, inf = fetch_info_single(sym)
+                if inf:
+                    info_map[sym] = inf
+                    recovered += 1
+                time.sleep(1.0)
+            print(f"Nachgeladen: {recovered} von {min(len(failed_syms), 150)}")
     else:
         print(f"Alle {len(info_map)} Fundamentaldaten aus Cache (< {FUNDAMENTAL_REFRESH_HOURS}h) übernommen.")
 

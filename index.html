@@ -1485,7 +1485,7 @@
       <div class="modal-head">
         <div>
           <h2>Kurzanleitung &amp; Score-Matrix</h2>
-          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Sektor-Radar, Stocktwits-Hype und Tranchen</p>
+          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Sektor-Radar und Tranchen</p>
         </div>
         <button class="modal-close" id="guideClose">✕</button>
       </div>
@@ -1517,6 +1517,24 @@
         <div class="guide-step">
           <h3>2. Sektor-Radar &amp; Umschalter im Detail-Modal</h3>
           <p>Oben zeigt das <strong>Sektor-Radar</strong> anlaufende Branchen. Im Detail-Modal kannst du oben rechts jederzeit zwischen <strong>Long-Plan</strong> und <strong>Short-Plan</strong> wechseln, um beide Richtungen samt Stopp und CRV im Chart zu prüfen.</p>
+        </div>
+        <div class="guide-step">
+          <h3>3. Handlung: was bedeutet die Stufe?</h3>
+          <div class="guide-matrix">
+            <div class="matrix-card"><strong>Kaufzone aktiv</strong>Kaufsignal, Kurs höchstens 3 % über Kaufzone 1. Erst Checkliste, Stopp und CRV im Detail-Modal prüfen.</div>
+            <div class="matrix-card"><strong>Rücksetzer abwarten</strong>Kaufsignal, aber der Kurs ist weit von Kaufzone 1 entfernt. Nicht hinterherlaufen.</div>
+            <div class="matrix-card"><strong>Bodenbildung</strong>Phase „Boden-Check“. Erst nach Bestätigung im Chart handeln.</div>
+            <div class="matrix-card"><strong>Position halten / verwalten</strong>Aufwärtstrend ohne neues Signal bzw. abkühlender Trend. Stopp nachziehen.</div>
+            <div class="matrix-card"><strong>Boden abwarten / Abwarten / Meiden</strong>Abwärtstrend, Seitwärtsphase oder Verkaufssignal. Die Stufe wird aus Signal, Chart-Phase und Abstand zur Kaufzone abgeleitet und ist keine eigene Analyse.</div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <h3>4. Aufgeladen, Aufbau &amp; Anomalien</h3>
+          <p><strong>Aufgeladen</strong> heißt: Aufwärtstrend (Kurs über SMA 50, höchstens 15 % unter dem 60-Tage-Hoch), starke Kurskompression seit mindestens 3 Tagen und genug Beweglichkeit (Tagesspanne ≥ 3 % des Kurses). <strong>Aufbau</strong> ist die mildere Vorstufe. <strong>Alarm / Anomalie / Früh</strong> markieren ungewöhnliches Volumen oder Kurssprünge. Das sind Hinweise zum Nachschauen, keine Kaufempfehlungen und keine Prognosen. Die Schwellen sind Erfahrungswerte und noch nicht gegen echte Kursreihen getestet.</p>
+        </div>
+        <div class="guide-step">
+          <h3>5. Themen-Chips</h3>
+          <p>Die Chips über der Filterleiste zeigen Themen-Listen aus der Datei <code>themes.json</code> mit der Zahl der enthaltenen Werte. Mehrere Themen wirken als „oder“. Die Listen pflegst du selbst: Ticker ergänzen oder entfernen, danach nach dem nächsten Lauf neu laden.</p>
         </div>
       </div>
     </div>

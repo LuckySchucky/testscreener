@@ -74,7 +74,8 @@ NON_EQUITY_SYMBOLS = {
     "BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "SHIB",
     "GLD", "SLV", "USO", "UNG", "UUP", "TLT", "HYG", "LQD", "SPY", "QQQ",
     "IWM", "DIA", "VOO", "VTI", "XBI", "XLF", "XLE", "XLK", "XLV", "XLI",
-    "XLP", "XLY", "XLB", "XLU", "XLRE", "ARKK", "SQQQ", "TQQQ", "UVXY", "VXX"
+    "XLP", "XLY", "XLB", "XLU", "XLRE", "ARKK", "SQQQ", "TQQQ", "UVXY", "VXX",
+    "MACRO"
 }
 
 KNOWN_SUFFIXES = (".DE", ".PA", ".AS", ".KS", ".L", ".SW", ".TO", ".HK", ".MI", ".MC")
@@ -229,7 +230,7 @@ def fetch_yahoo_movers() -> set[str]:
 
 NAME_TO_TICKER = {"ROBINHOOD": "HOOD", "BLOOM": "BE", "CIPHER": "CIFR", "BROADCOM": "AVGO"}
 VALID_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
-BLOCKED_TICKERS = {"ECV.DE"}
+BLOCKED_TICKERS = {"ECV.DE", "MACRO"}
 
 
 def sanitize_symbol(sym: str) -> str:

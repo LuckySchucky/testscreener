@@ -1,70 +1,70 @@
 {
- "generated": "2026-12-05T01:03:55.716019+00:00",
+ "generated": "2026-12-06T10:54:49.631283+00:00",
  "alerts": [
   {
-   "key": "breakout|CEC.DE|2026-12-05",
-   "prio": 5,
-   "text": "Ausbruch nach Aufbau: CECONOMY AG                   I (CEC.DE) 4.62 EUR · Volumen 5.6x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.8x)"
-  },
-  {
-   "key": "anomaly|SAIC|2026-12-05",
+   "key": "anomaly|ATRC|2026-12-06",
    "prio": 4,
-   "text": "Alarm: Science Applications Internatio (SAIC) 169.18 USD · Volumen 3.6x, Tag +13 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: AtriCure, Inc. (ATRC) 66.02 USD · Volumen 3.2x, Tag +24 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|NTSK|2026-12-05",
+   "key": "anomaly|DOCU|2026-12-06",
    "prio": 4,
-   "text": "Alarm: Netskope, Inc. (NTSK) 37.03 USD · Volumen 3.5x, Tag +31 %, neues 52W-Hoch"
+   "text": "Alarm: DocuSign, Inc. (DOCU) 88.28 USD · Volumen 3.5x, Tag +15 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|YSN.DE|2026-12-05",
+   "key": "anomaly|S|2026-12-06",
    "prio": 4,
-   "text": "Alarm: SECUNET SECURITY NETWORKS AG  I (YSN.DE) 230.0 EUR · Volumen 3.2x, Tag +15 %, Range > 2,5x ATR"
+   "text": "Alarm: SentinelOne, Inc. (S) 31.89 USD · Volumen 3.2x, Tag +20 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|FFIV|2026-12-05",
+   "key": "anomaly|SNG.DE|2026-12-06",
    "prio": 4,
-   "text": "Alarm: F5, Inc. (FFIV) 391.9 USD · Volumen 3.1x, Tag +18 %, Range > 2,5x ATR"
+   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
   },
   {
-   "key": "focus|TXN|2026-12-05",
-   "prio": 3,
-   "text": "Neu in Fokus: Texas Instruments Incorporated (TXN) 294.63 USD · Score 96.4 · Zone 279.68 – 291.21 · CRV 1.67"
+   "key": "anomaly|CHPT|2026-12-06",
+   "prio": 4,
+   "text": "Alarm: ChargePoint Holdings, Inc. (CHPT) 9.4 USD · Volumen 7.7x, Tag +11 %, Range > 2,5x ATR, stiller Aufbau (3T-Vol 3.3x)"
   },
   {
-   "key": "focus|VLTO|2026-12-05",
-   "prio": 3,
-   "text": "Neu in Fokus: Veralto Corp (VLTO) 119.74 USD · Score 94.8 · Zone 104.84 – 109.16 · CRV 3.25"
+   "key": "anomaly|ALVO|2026-12-06",
+   "prio": 4,
+   "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|DHR|2026-12-05",
+   "key": "focus|DOCU|2026-12-06",
    "prio": 3,
-   "text": "Neu in Fokus: Danaher Corporation (DHR) 228.38 USD · Score 93.6 · Zone 220.3 – 229.38 · CRV 2.7"
+   "text": "Neu in Fokus: DocuSign, Inc. (DOCU) 88.28 USD · Score 93.2 · Zone 74.64 – 77.72 · CRV 2.06"
   },
   {
-   "key": "focus|RCL|2026-12-05",
+   "key": "focus|HRB|2026-12-06",
    "prio": 3,
-   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 333.1 USD · Score 93.6 · Zone 289.19 – 301.11 · CRV 2.54"
+   "text": "Neu in Fokus: H&R Block, Inc. (HRB) 49.08 USD · Score 90.6 · Zone 45.41 – 47.28 · CRV 2.94"
   },
   {
-   "key": "anomaly|RBRK|2026-12-05",
+   "key": "focus|LFST|2026-12-06",
    "prio": 3,
-   "text": "Früh: Rubrik, Inc. (RBRK) 118.74 USD · Tag +16 %, stiller Aufbau (3T-Vol 2.3x)"
+   "text": "Neu in Fokus: LifeStance Health Group, Inc. (LFST) 14.43 USD · Score 83.6 · Zone 12.77 – 13.29 · CRV 2.43"
   },
   {
-   "key": "anomaly|LIND|2026-12-05",
+   "key": "focus|HAS|2026-12-06",
    "prio": 3,
-   "text": "Früh: LIND (LIND) 40.41 USD · Volumen 2.4x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.4x)"
+   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 112.62 USD · Score 95.2 · Zone 104.73 – 109.05 · CRV 3.13"
   },
   {
-   "key": "anomaly|VOR|2026-12-05",
+   "key": "focus|LLY|2026-12-06",
    "prio": 3,
-   "text": "Früh: VOR (VOR) 21.64 USD · Volumen 3.2x, stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1424.07 USD · Score 94.8 · Zone 1269.92 – 1322.29 · CRV 2.27"
   },
   {
-   "key": "anomaly|LFST|2026-12-05",
+   "key": "anomaly|CEC.DE|2026-12-06",
    "prio": 3,
-   "text": "Früh: LifeStance Health Group, Inc. (LFST) 13.78 USD · Tag +7 %, stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.6 EUR · Volumen 4.0x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.2x)"
+  },
+  {
+   "key": "anomaly|REF|2026-12-06",
+   "prio": 3,
+   "text": "Früh: Reformation Inc. (REF) 18.2 USD · stiller Aufbau (3T-Vol 2.8x)"
   }
  ]
 }

@@ -2195,9 +2195,13 @@ def main():
 
     info_map = {}
     need_live_info = []
+    import random
+    stale = [s for s in valid_symbols if (prev_map.get(s) or {}).get("sector") == "Sonstige"]
+    random.shuffle(stale)
+    retry_set = set(stale[:120])
     for sym in valid_symbols:
         old = prev_map.get(sym)
-        if prev_fresh and old and old.get("sector"):
+        if prev_fresh and old and old.get("sector") and sym not in retry_set:
             info_map[sym] = _cached_stock_to_info_like(old)
         else:
             need_live_info.append(sym)

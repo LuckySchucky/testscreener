@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T20:59:39.324387+00:00",
+ "generated": "2026-12-06T21:04:01.229527+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-06",
@@ -17,24 +17,19 @@
    "text": "Alarm: SentinelOne, Inc. (S) 31.89 USD · Volumen 3.2x, Tag +20 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|CHPT|2026-12-06",
-   "prio": 4,
-   "text": "Alarm: ChargePoint Holdings, Inc. (CHPT) 9.4 USD · Volumen 7.7x, Tag +11 %, Range > 2,5x ATR, stiller Aufbau (3T-Vol 3.3x)"
-  },
-  {
    "key": "anomaly|SNG.DE|2026-12-06",
    "prio": 4,
    "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
   },
   {
+   "key": "anomaly|CHPT|2026-12-06",
+   "prio": 4,
+   "text": "Alarm: ChargePoint Holdings, Inc. (CHPT) 9.4 USD · Volumen 7.7x, Tag +11 %, Range > 2,5x ATR, stiller Aufbau (3T-Vol 3.3x)"
+  },
+  {
    "key": "anomaly|ALVO|2026-12-06",
    "prio": 4,
    "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
-  },
-  {
-   "key": "focus|LLY|2026-12-06",
-   "prio": 3,
-   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1424.07 USD · Score 92.8 · Zone 1269.92 – 1322.29 · CRV 2.27"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-06",

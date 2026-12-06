@@ -43,7 +43,7 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          for f in data.json alerts.json score_history.json smallcap_cache.json ticker_resolve_cache.json; do
+          for f in data.json alerts.json score_history.json smallcap_cache.json ticker_resolve_cache.json signals_log.json backtest.json; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if ! git diff --staged --quiet; then

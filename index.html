@@ -1211,9 +1211,9 @@
       color: #fde68a;
     }
   .toggle-chip .cnt,.theme-chip .cnt{opacity:.6;margin-left:6px;font-size:.85em;}
-.depot-btn{background:none;border:none;cursor:pointer;font-size:14px;opacity:.3;padding:0 2px;}
-.depot-btn.in-depot{opacity:1;}
-.rarity{display:block;font-size:.72em;opacity:.7;}
+.depot-btn{background:none;border:none;cursor:pointer;font-size:14px;opacity:.45;padding:0 2px;filter:grayscale(1);}
+.depot-btn.in-depot{opacity:1;filter:none;}
+.rarity{display:block;font-size:.72em;opacity:.7;white-space:nowrap;}
 .rarity.hot{color:#4ade80;opacity:1;font-weight:600;}
 .act-chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.78em;font-weight:600;white-space:nowrap;background:rgba(148,163,184,.18);color:#cbd5e1;}
 .act-chip.act-go{background:rgba(34,197,94,.18);color:#4ade80;}
@@ -1550,7 +1550,7 @@
         </div>
         <div class="guide-step">
           <h3>6. Kursziele, Seltenheit &amp; Chart</h3>
-          <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. <strong>Ziel 2</strong> ist das Analystenziel, sofern es klar über Ziel 1 liegt, sonst Ziel 1 + 2× ATR. Die Basis steht im Detail-Modal. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Im Chart zeigt Fahren oder Tippen mit dem Finger über die Kurve Kurs, SMA 50 und RSI des jeweiligen Tages.</p>
+          <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. Sie beruht meist auf Analystenzielen. Bei einem Aufschlag über 40 % steht ein ⚠, dann hängt das Ziel stark an optimistischen Schätzungen. <strong>Ziel 2</strong> liegt auf halbem Weg zwischen Ziel 1 und dem höchsten Analystenziel, ersatzweise bei Ziel 1 + 2× ATR. Die Basis steht im Detail-Modal. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Im Chart zeigt Fahren oder Tippen mit dem Finger über die Kurve Kurs, SMA 50 und RSI des jeweiligen Tages.</p>
         </div>
       </div>
     </div>
@@ -1657,15 +1657,13 @@
       const atr = Number(s.atr14) > 0 ? Number(s.atr14) : p * 0.03;
       const hi52 = Number(s.high52w);
       const sz = Number(s.sellZoneMid);
-      const tm = Number(s.targetMean);
       const th = Number(s.targetHigh);
       let t1, b1;
       if (sz > p * 1.01) { t1 = sz; b1 = 'Zielzone'; }
       else if (hi52 > p * 1.02) { t1 = hi52; b1 = '52W-Hoch'; }
       else { t1 = p + 2 * atr; b1 = 'Kurs + 2×ATR'; }
       let t2, b2;
-      if (tm > t1 * 1.03) { t2 = tm; b2 = 'Analystenziel Ø'; }
-      else if (th > t1 * 1.03) { t2 = th; b2 = 'Analystenziel hoch'; }
+      if (th > t1 * 1.03) { t2 = t1 + 0.5 * (th - t1); b2 = 'Halbweg zum Analysten-Hoch'; }
       else { t2 = t1 + 2 * atr; b2 = 'Ziel 1 + 2×ATR'; }
       const r2 = v => Math.round(v * 100) / 100;
       return {
@@ -2519,7 +2517,7 @@
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
             <td><span class="${distCls}">${distText}</span></td>
             <td><span class="${rrCls}">${rrText}</span></td>
-            <td title="${s.t1 != null ? 'Ziel 1: ' + s.t1 + ' ' + s.currency + ' (' + s.t1Basis + ') · Ziel 2: ' + s.t2 + ' ' + s.currency + ' (' + s.t2Basis + ')' : ''}">${s.t1Pct != null ? `<span class="pos-val">+${s.t1Pct}%</span> <span class="stock-sub">/ +${s.t2Pct}%</span>` : '—'}</td>
+            <td title="${s.t1 != null ? 'Ziel 1: ' + s.t1 + ' ' + s.currency + ' (' + s.t1Basis + ') · Ziel 2: ' + s.t2 + ' ' + s.currency + ' (' + s.t2Basis + ')' + (s.t1Pct > 40 ? ' · Ziel stark von Analystenzielen getrieben' : '') : ''}">${s.t1Pct != null ? `<span class="pos-val">+${s.t1Pct}%${s.t1Pct > 40 ? ' ⚠' : ''}</span> <span class="stock-sub">/ +${s.t2Pct}%</span>` : '—'}</td>
             <td>${earnText}</td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
             <td><span class="act-chip ${aktionMeta(s.aktion).cls}" title="${aktionMeta(s.aktion).hint}">${s.aktion}</span></td>
@@ -3061,7 +3059,6 @@
       ctx.font = '10.5px Inter, system-ui, sans-serif';
       ctx.textBaseline = 'middle';
 
-      // Raster und Preisachse
       for (let k = 0; k <= 4; k++) {
         const v = min + (span * k) / 4;
         const y = yForPrice(v);
@@ -3076,7 +3073,6 @@
         ctx.fillText(chartFmt(v), padL + w + 6, y);
       }
 
-      // Zeitachse
       ctx.fillStyle = '#64748b';
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
@@ -3087,7 +3083,6 @@
       ctx.fillText('heute', padL + w, priceBottom + 15);
       ctx.textBaseline = 'middle';
 
-      // Kauf- bzw. Short-Zone
       const bandLow = isLong ? zones?.b1Low : zones?.s1Low;
       const bandHigh = isLong ? zones?.b1High : zones?.s1High;
       if (Number.isFinite(bandLow) && Number.isFinite(bandHigh)) {
@@ -3126,7 +3121,6 @@
       if (t1 != null) hLine(t1, '#34d399', [2, 4], 'Ziel 1');
       if (t2 != null) hLine(t2, '#6ee7b7', [2, 4], 'Ziel 2');
 
-      // Flaeche unter dem Kurs
       const grad = ctx.createLinearGradient(0, topY, 0, priceBottom);
       grad.addColorStop(0, 'rgba(16, 185, 129, 0.26)');
       grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
@@ -3142,7 +3136,6 @@
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // SMA 50
       if (sma50Pts.length === n) {
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 1.5;
@@ -3158,7 +3151,6 @@
         ctx.stroke();
       }
 
-      // Kurslinie
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 2.3;
       ctx.lineJoin = 'round';
@@ -3171,7 +3163,6 @@
       });
       ctx.stroke();
 
-      // Hoch- und Tiefpunkt
       const iMax = pts.indexOf(ptMax);
       const iMin = pts.indexOf(ptMin);
       [[iMax, ptMax, -11], [iMin, ptMin, 12]].forEach(([i, v, dy]) => {
@@ -3189,7 +3180,6 @@
         ctx.fillText(chartFmt(v), x, y + dy);
       });
 
-      // Letzter Kurs
       const lastY = yForPrice(pts[n - 1]);
       ctx.fillStyle = '#10b981';
       ctx.beginPath();
@@ -3197,7 +3187,6 @@
       ctx.fill();
       chartTag(ctx, chartFmt(pts[n - 1]), padL + w + 4, lastY, '#10b981', '#06251b');
 
-      // RSI-Feld
       const yForRsi = r => rsiTop + rsiH - (Math.max(0, Math.min(100, r)) / 100) * rsiH;
       ctx.fillStyle = 'rgba(167, 139, 250, 0.07)';
       ctx.fillRect(padL, yForRsi(70), w, yForRsi(30) - yForRsi(70));
@@ -3237,7 +3226,6 @@
         }
       }
 
-      // Fadenkreuz beim Darueberfahren
       if (hoverIdx != null && hoverIdx >= 0 && hoverIdx < n) {
         const x = xAt(hoverIdx);
         const y = yForPrice(pts[hoverIdx]);

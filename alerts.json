@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T17:41:42.767247+00:00",
+ "generated": "2026-12-06T17:57:32.843165+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-06",
@@ -32,9 +32,9 @@
    "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|V|2026-12-06",
+   "key": "focus|AMGN|2026-12-06",
    "prio": 3,
-   "text": "Neu in Fokus: Visa Inc. (V) 430.97 USD · Score 90.0 · Zone 392.18 – 408.35 · CRV 2.67"
+   "text": "Neu in Fokus: Amgen Inc. (AMGN) 485.35 USD · Score 93.6 · Zone 429.74 – 447.46 · CRV 1.73"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-06",

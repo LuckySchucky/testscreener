@@ -1208,7 +1208,11 @@
       font-size: 12.5px;
       color: #fde68a;
     }
-  .theme-chip .cnt{opacity:.6;margin-left:6px;font-size:.85em;}
+  .toggle-chip .cnt,.theme-chip .cnt{opacity:.6;margin-left:6px;font-size:.85em;}
+.depot-btn{background:none;border:none;cursor:pointer;font-size:14px;opacity:.3;padding:0 2px;}
+.depot-btn.in-depot{opacity:1;}
+.rarity{display:block;font-size:.72em;opacity:.7;}
+.rarity.hot{color:#4ade80;opacity:1;font-weight:600;}
 .act-chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.78em;font-weight:600;white-space:nowrap;background:rgba(148,163,184,.18);color:#cbd5e1;}
 .act-chip.act-go{background:rgba(34,197,94,.18);color:#4ade80;}
 .act-chip.act-wait{background:rgba(234,179,8,.18);color:#facc15;}
@@ -1296,6 +1300,10 @@
           <div class="pill-wrap" id="actionFilters"></div>
         </div>
         <div class="filter-group">
+          <div class="filter-title">Region</div>
+          <div class="pill-wrap" id="regionFilters"></div>
+        </div>
+        <div class="filter-group">
           <div class="filter-title">Chart-Phase / Trendbild</div>
           <div class="pill-wrap" id="statusFilters"></div>
         </div>
@@ -1376,6 +1384,7 @@
           <option value="">Alle Sektoren</option>
         </select>
         <button class="toggle-chip" id="watchlistToggle">Watchlist (★)</button>
+        <button class="toggle-chip" id="depotToggle">Mein Depot</button>
         <button class="toggle-chip short-chip" id="shortToggle">Short-Chancen</button>
         <button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button>
         <button class="toggle-chip" id="catalystToggle">Katalysator</button>
@@ -1406,6 +1415,7 @@
             <th data-sort="price">Kurs ↕</th>
             <th data-sort="distBuyZone1Pct">Abst. Zone ↕</th>
             <th data-sort="rrRatio">CRV ↕</th>
+            <th data-sort="t1Pct">Ziele ↕</th>
             <th data-sort="daysToEarnings">Earnings ↕</th>
             <th data-sort="rating">Signal ↕</th>
             <th data-sort="aktion">Handlung ↕</th>
@@ -1485,7 +1495,7 @@
       <div class="modal-head">
         <div>
           <h2>Kurzanleitung &amp; Score-Matrix</h2>
-          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Sektor-Radar und Tranchen</p>
+          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Kursziele, Sektor-Radar und Tranchen</p>
         </div>
         <button class="modal-close" id="guideClose">✕</button>
       </div>
@@ -1530,11 +1540,15 @@
         </div>
         <div class="guide-step">
           <h3>4. Aufgeladen, Aufbau &amp; Anomalien</h3>
-          <p><strong>Aufgeladen</strong> heißt: Aufwärtstrend (Kurs über SMA 50, höchstens 15 % unter dem 60-Tage-Hoch), starke Kurskompression seit mindestens 3 Tagen und genug Beweglichkeit (Tagesspanne ≥ 3 % des Kurses). <strong>Aufbau</strong> ist die mildere Vorstufe. <strong>Alarm / Anomalie / Früh</strong> markieren ungewöhnliches Volumen oder Kurssprünge. Das sind Hinweise zum Nachschauen, keine Kaufempfehlungen und keine Prognosen. Die Schwellen sind Erfahrungswerte und noch nicht gegen echte Kursreihen getestet.</p>
+          <p><strong>Aufgeladen</strong> heißt: Aufwärtstrend (Kurs über SMA 50, höchstens 15 % unter dem 60-Tage-Hoch), starke Kurskompression seit mindestens 3 Tagen und genug Beweglichkeit (Tagesspanne ≥ 2,5 % des Kurses). <strong>Aufbau</strong> ist die mildere Vorstufe. <strong>Alarm / Anomalie / Früh</strong> markieren ungewöhnliches Volumen oder Kurssprünge. Das sind Hinweise zum Nachschauen, keine Kaufempfehlungen und keine Prognosen. Die Schwellen sind Erfahrungswerte und noch nicht gegen echte Kursreihen getestet.</p>
         </div>
         <div class="guide-step">
-          <h3>5. Themen-Chips</h3>
-          <p>Die Chips über der Filterleiste zeigen Themen-Listen aus der Datei <code>themes.json</code> mit der Zahl der enthaltenen Werte. Mehrere Themen wirken als „oder“. Die Listen pflegst du selbst: Ticker ergänzen oder entfernen, danach nach dem nächsten Lauf neu laden.</p>
+          <h3>5. Themen, Region &amp; Depot</h3>
+          <p>Die <strong>Themen-Chips</strong> kommen aus <code>themes.json</code> (mehrere Themen wirken als „oder“, die Listen pflegst du selbst). Der <strong>Region-Filter</strong> leitet die Region aus dem Land ab. Neben dem Stern markierst du mit dem Koffer-Symbol Werte für <strong>Mein Depot</strong> und filterst sie über den gleichnamigen Chip. Depot und Watchlist liegen nur in deinem Browser und sind im JSON-Export enthalten. Die Zahl an jedem Chip zeigt, wie viele Werte insgesamt dazu passen, unabhängig von anderen Filtern.</p>
+        </div>
+        <div class="guide-step">
+          <h3>6. Kursziele &amp; Seltenheit</h3>
+          <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. <strong>Ziel 2</strong> ist das Analystenziel, sofern es klar über Ziel 1 liegt, sonst Ziel 1 + 2× ATR. Die Basis steht im Detail-Modal. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Sie ist ein relatives Maß und sagt nichts über künftige Kurse.</p>
         </div>
       </div>
     </div>
@@ -1563,10 +1577,13 @@
     let onlyStocktwits = false;
     let onlyCatalyst = false;
     let onlyBuildup = false;
+    let onlyDepot = false;
     let themes = [];
     let themeMap = new Map();
     const selectedThemes = new Set();
     const selectedActions = new Set();
+    const selectedRegions = new Set();
+    let safeCountCache = null;
     let onlySafeEntry = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
@@ -1577,7 +1594,9 @@
     let currentModalStock = null;
     let modalDirection = 'long';
 
+    const STORAGE_DEPOT = 'alphapulse_depot_v1';
     let watchlistSet = new Set(loadJsonStorage(STORAGE_WATCHLIST, []));
+    let depotSet = new Set(loadJsonStorage(STORAGE_DEPOT, []));
     let notesMap = loadJsonStorage(STORAGE_NOTES, {});
     let budgetAmount = Number(localStorage.getItem(STORAGE_BUDGET)) || 1500;
     let maxRiskEur = Number(localStorage.getItem(STORAGE_RISK_EUR)) || 100;
@@ -1612,6 +1631,90 @@
       return AKTIONEN.find(a => a.key === key) || { key, cls: '', hint: '' };
     }
 
+    const REGIONS = ['Nordamerika', 'Europa', 'Asien-Pazifik', 'Südamerika', 'Afrika & Nahost'];
+    const COUNTRY_REGION = {
+      'united states': 'Nordamerika', 'usa': 'Nordamerika', 'canada': 'Nordamerika', 'bermuda': 'Nordamerika',
+      'cayman islands': 'Nordamerika', 'mexico': 'Nordamerika',
+      'brazil': 'Südamerika', 'uruguay': 'Südamerika', 'argentina': 'Südamerika', 'chile': 'Südamerika', 'colombia': 'Südamerika',
+      'israel': 'Afrika & Nahost', 'south africa': 'Afrika & Nahost', 'united arab emirates': 'Afrika & Nahost',
+      'china': 'Asien-Pazifik', 'hong kong': 'Asien-Pazifik', 'taiwan': 'Asien-Pazifik', 'south korea': 'Asien-Pazifik',
+      'japan': 'Asien-Pazifik', 'singapore': 'Asien-Pazifik', 'australia': 'Asien-Pazifik', 'india': 'Asien-Pazifik',
+      'new zealand': 'Asien-Pazifik', 'indonesia': 'Asien-Pazifik', 'malaysia': 'Asien-Pazifik', 'thailand': 'Asien-Pazifik'
+    };
+
+    function regionOf(country) {
+      const c = String(country || '').trim().toLowerCase();
+      if (!c || c === '—') return 'Sonstige';
+      return COUNTRY_REGION[c] || 'Europa';
+    }
+
+    function computeTargets(s) {
+      const p = Number(s.price);
+      const empty = { t1: null, t2: null, t1Pct: null, t2Pct: null, t1Basis: '', t2Basis: '' };
+      if (!(p > 0)) return empty;
+      const atr = Number(s.atr14) > 0 ? Number(s.atr14) : p * 0.03;
+      const hi52 = Number(s.high52w);
+      const sz = Number(s.sellZoneMid);
+      const tm = Number(s.targetMean);
+      const th = Number(s.targetHigh);
+      let t1, b1;
+      if (sz > p * 1.01) { t1 = sz; b1 = 'Zielzone'; }
+      else if (hi52 > p * 1.02) { t1 = hi52; b1 = '52W-Hoch'; }
+      else { t1 = p + 2 * atr; b1 = 'Kurs + 2×ATR'; }
+      let t2, b2;
+      if (tm > t1 * 1.03) { t2 = tm; b2 = 'Analystenziel Ø'; }
+      else if (th > t1 * 1.03) { t2 = th; b2 = 'Analystenziel hoch'; }
+      else { t2 = t1 + 2 * atr; b2 = 'Ziel 1 + 2×ATR'; }
+      const r2 = v => Math.round(v * 100) / 100;
+      return {
+        t1: r2(t1), t2: r2(t2),
+        t1Pct: Math.round(((t1 / p) - 1) * 1000) / 10,
+        t2Pct: Math.round(((t2 / p) - 1) * 1000) / 10,
+        t1Basis: b1, t2Basis: b2
+      };
+    }
+
+    function computeRarity() {
+      const scores = allStocks.map(s => {
+        const tot = Number(s.total_score);
+        return Number.isFinite(tot) && tot > 0 ? tot : (getTechScore(s) * 0.6 + getFundaScore(s) * 0.4);
+      });
+      const sorted = [...scores].sort((a, b) => b - a);
+      const n = sorted.length || 1;
+      allStocks.forEach((s, i) => {
+        let better = 0;
+        let lo = 0, hi = sorted.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] > scores[i]) lo = mid + 1; else hi = mid; }
+        better = lo;
+        s.rarityTop = Math.max(1, Math.ceil((better / n) * 100));
+        Object.assign(s, computeTargets(s));
+      });
+    }
+
+    function updateToggleCounts() {
+      if (!allStocks.length) return;
+      if (safeCountCache === null) {
+        safeCountCache = allStocks.filter(s => isSafeEntryStock(s, computeFallbackZones(s))).length;
+      }
+      const counts = {
+        watchlistToggle: allStocks.filter(s => watchlistSet.has(s.ticker)).length,
+        depotToggle: allStocks.filter(s => depotSet.has(s.ticker)).length,
+        shortToggle: allStocks.filter(s => s.isShortCandidate).length,
+        stocktwitsToggle: allStocks.filter(s => s.stocktwitsTrending).length,
+        catalystToggle: allStocks.filter(s => s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen').length,
+        buildupToggle: allStocks.filter(s => s.buildupLevel === 'Aufgeladen').length,
+        safeEntryToggle: safeCountCache,
+        outperformToggle: allStocks.filter(s => s.rs3m != null && s.rs3m > 0).length,
+        nearZoneToggle: allStocks.filter(s => s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 3.0).length
+      };
+      Object.entries(counts).forEach(([id, n]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        if (!btn.dataset.label) btn.dataset.label = btn.textContent.trim();
+        btn.innerHTML = `${btn.dataset.label}<span class="cnt">${n}</span>`;
+      });
+    }
+
     const STATUSES = [
       'Starker Aufwärtstrend', 'Erster Ausbruch', 'Boden-Check',
       'Gesunder Rücksetzer', 'Trend-Abkühlung',
@@ -1629,6 +1732,10 @@
 
     function saveWatchlist() {
       try { localStorage.setItem(STORAGE_WATCHLIST, JSON.stringify([...watchlistSet])); } catch {}
+    }
+
+    function saveDepot() {
+      try { localStorage.setItem(STORAGE_DEPOT, JSON.stringify([...depotSet])); } catch {}
     }
 
     function saveNotes() {
@@ -1916,6 +2023,7 @@
         buildupPivot: s.buildupPivot ?? null,
         buildupScore: Number(s.buildupScore || 0),
         aktion: computeAktion(s),
+        region: regionOf(s.country),
         catalystTopic: s.catalystTopic ? String(s.catalystTopic) : null,
         isShortCandidate: Boolean(s.isShortCandidate),
         shortSetup: s.shortSetup ? String(s.shortSetup) : null,
@@ -2042,7 +2150,7 @@
     function populateSectors() {
       const sel = document.getElementById('sectorSelect');
       const sectors = [...new Set(allStocks.map(s => s.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-      sel.innerHTML = '<option value="">Alle Sektoren</option>' + sectors.map(sec => `<option value="${sec}">${sec}</option>`).join('');
+      sel.innerHTML = '<option value="">Alle Sektoren</option>' + sectors.map(sec => `<option value="${sec}">${sec} (${allStocks.filter(x => x.sector === sec).length})</option>`).join('');
       sel.value = selectedSector;
     }
 
@@ -2070,6 +2178,8 @@
         const json = JSON.parse(text);
         const rawList = Array.isArray(json.stocks) ? json.stocks : (Array.isArray(json) ? json : []);
         allStocks = rawList.map(normalizeStock).filter(Boolean);
+        safeCountCache = null;
+        computeRarity();
         sectorRadarList = Array.isArray(json.sector_radar) ? json.sector_radar : [];
         marketRegimeLabel = json.market_regime || '—';
         if (Number(json.eur_usd) > 0.5) eurUsdRate = Number(json.eur_usd);
@@ -2145,6 +2255,7 @@
       document.querySelectorAll('.r-pill').forEach(btn => btn.classList.toggle('active', selectedRatings.has(btn.dataset.val)));
       document.querySelectorAll('.stg-pill').forEach(btn => btn.classList.toggle('active', selectedStrategies.has(btn.dataset.val)));
       document.querySelectorAll('.act-pill').forEach(btn => btn.classList.toggle('active', selectedActions.has(btn.dataset.val)));
+      document.querySelectorAll('.rg-pill').forEach(btn => btn.classList.toggle('active', selectedRegions.has(btn.dataset.val)));
       document.querySelectorAll('.st-pill').forEach(btn => btn.classList.toggle('active', selectedStatuses.has(btn.dataset.val)));
       document.querySelectorAll('.tg-pill').forEach(btn => btn.classList.toggle('active', selectedTags.has(btn.dataset.val)));
     }
@@ -2155,6 +2266,7 @@
       document.getElementById('stocktwitsToggle').classList.toggle('active', onlyStocktwits);
       document.getElementById('catalystToggle').classList.toggle('active', onlyCatalyst);
       document.getElementById('buildupToggle').classList.toggle('active', onlyBuildup);
+      document.getElementById('depotToggle').classList.toggle('active', onlyDepot);
       syncThemeChips();
       document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
@@ -2194,6 +2306,11 @@
         return `<button class="pill act-pill" data-val="${a.key}" title="${a.hint}">${a.key} <span class="count">${count}</span></button>`;
       }).join('');
 
+      document.getElementById('regionFilters').innerHTML = REGIONS.map(r => {
+        const count = allStocks.filter(s => s.region === r).length;
+        return `<button class="pill rg-pill" data-val="${r}">${r} <span class="count">${count}</span></button>`;
+      }).join('');
+
       document.getElementById('statusFilters').innerHTML = STATUSES.map(st => {
         const count = allStocks.filter(s => s.status === st).length;
         return `<button class="pill st-pill" data-val="${st}">${st} <span class="count">${count}</span></button>`;
@@ -2208,6 +2325,7 @@
       bindPillClicks('.r-pill', selectedRatings);
       bindPillClicks('.stg-pill', selectedStrategies);
       bindPillClicks('.act-pill', selectedActions);
+      bindPillClicks('.rg-pill', selectedRegions);
       bindPillClicks('.st-pill', selectedStatuses);
       bindPillClicks('.tg-pill', selectedTags);
     }
@@ -2223,8 +2341,10 @@
       if (onlyStocktwits) chips.push({ label: 'Stocktwits Trending', clear: () => { onlyStocktwits = false; } });
       if (onlyCatalyst) chips.push({ label: 'Katalysator / Hype', clear: () => { onlyCatalyst = false; } });
       if (onlyBuildup) chips.push({ label: 'Aufgeladen', clear: () => { onlyBuildup = false; } });
+      if (onlyDepot) chips.push({ label: 'Mein Depot', clear: () => { onlyDepot = false; } });
       selectedThemes.forEach(n => chips.push({ label: 'Thema: ' + n, clear: () => { selectedThemes.delete(n); } }));
       selectedActions.forEach(v => chips.push({ label: `Handlung: ${v}`, clear: () => { selectedActions.delete(v); } }));
+      selectedRegions.forEach(v => chips.push({ label: `Region: ${v}`, clear: () => { selectedRegions.delete(v); } }));
       if (onlyWatchlist) chips.push({ label: 'Watchlist ★', clear: () => { onlyWatchlist = false; } });
       if (onlySafeEntry) chips.push({ label: 'Sauberer Einkauf', clear: () => { onlySafeEntry = false; } });
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
@@ -2273,6 +2393,7 @@
     }
 
     function render() {
+      updateToggleCounts();
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
       const tMin = Math.min(+document.getElementById('techMin').value, +document.getElementById('techMax').value);
       const tMax = Math.max(+document.getElementById('techMin').value, +document.getElementById('techMax').value);
@@ -2298,8 +2419,10 @@
         if (onlyStocktwits && !s.stocktwitsTrending) return false;
         if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen')) return false;
         if (onlyBuildup && s.buildupLevel !== 'Aufgeladen') return false;
+        if (onlyDepot && !depotSet.has(s.ticker)) return false;
         if (selectedThemes.size && !themeMatch(s.ticker)) return false;
         if (selectedActions.size && !selectedActions.has(s.aktion)) return false;
+        if (selectedRegions.size && !selectedRegions.has(s.region)) return false;
         if (onlySafeEntry && !safe) return false;
         if (onlyCore && !s.is_core) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
@@ -2319,7 +2442,7 @@
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''} ${s.buildupLevel || ''} ${s.anomalyLevel || ''} ${s.aktion || ''}`.toLowerCase();
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''} ${s.buildupLevel || ''} ${s.anomalyLevel || ''} ${s.aktion || ''} ${s.region || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2386,7 +2509,7 @@
         const rsiCls = s.rsi != null && s.rsi > 68 ? 'hot-rsi' : '';
         return `
           <tr data-idx="${idx}">
-            <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button></td>
+            <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button><button class="depot-btn ${depotSet.has(s.ticker) ? 'in-depot' : ''}" data-ticker="${s.ticker}" title="Mein Depot">💼</button></td>
             <td>
               <div class="stock-name">${s.name}${coreChip}${shortChip}${stChip}${catChip}${anoChip}${buChip}${newChip}${newsBadge}</div>
               <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}${deltaMark}${noteMark}</div>
@@ -2394,11 +2517,12 @@
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
             <td><span class="${distCls}">${distText}</span></td>
             <td><span class="${rrCls}">${rrText}</span></td>
+            <td title="${s.t1 != null ? 'Ziel 1: ' + s.t1 + ' ' + s.currency + ' (' + s.t1Basis + ') · Ziel 2: ' + s.t2 + ' ' + s.currency + ' (' + s.t2Basis + ')' : ''}">${s.t1Pct != null ? `<span class="pos-val">+${s.t1Pct}%</span> <span class="stock-sub">/ +${s.t2Pct}%</span>` : '—'}</td>
             <td>${earnText}</td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
             <td><span class="act-chip ${aktionMeta(s.aktion).cls}" title="${aktionMeta(s.aktion).hint}">${s.aktion}</span></td>
             <td><span class="status-chip">${s.status}</span></td>
-            <td><div class="chance-dots">${dots}</div></td>
+            <td><div class="chance-dots">${dots}</div><span class="rarity ${s.rarityTop <= 10 ? 'hot' : ''}" title="Anteil der Aktien mit besserem Gesamtscore: Top ${s.rarityTop} %">Top ${s.rarityTop} %</span></td>
             <td>
               <div class="score-bar-wrap">
                 <div class="score-bar"><div class="score-fill" style="width:${tech}%"></div></div>
@@ -2426,6 +2550,15 @@
         if (mb) mb.addEventListener('click', () => { visibleRows += 100; render(); });
       }
       renderClusterBox();
+
+      tbody.querySelectorAll('.depot-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.ticker;
+          if (depotSet.has(t)) depotSet.delete(t); else depotSet.add(t);
+          saveDepot();
+          render();
+        });
+      });
 
       tbody.querySelectorAll('.star-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2460,6 +2593,7 @@
         budget_eur: budgetAmount,
         max_risk_eur: maxRiskEur,
         watchlist: [...watchlistSet],
+        depot: [...depotSet],
         notes: notesMap
       };
       triggerDownload('alphapulse-watchlist-backup.json', JSON.stringify(payload, null, 2), 'application/json');
@@ -2471,6 +2605,10 @@
       reader.onload = (ev) => {
         try {
           const data = JSON.parse(String(ev.target?.result || '{}'));
+          if (Array.isArray(data.depot)) {
+            data.depot.forEach(t => { if (t) depotSet.add(String(t)); });
+            saveDepot();
+          }
           if (Array.isArray(data.watchlist)) {
             data.watchlist.forEach(t => { if (t) watchlistSet.add(String(t)); });
             saveWatchlist();
@@ -2766,6 +2904,9 @@
       document.getElementById('mMetrics').innerHTML = `
         <div class="metric-item"><span>Aktueller Kurs</span><strong>${s.price ?? '—'} ${s.currency}</strong></div>
         <div class="metric-item"><span>Tech (Timing) / Funda (Qualität)</span><strong>${tech} / ${funda}</strong></div>
+        <div class="metric-item"><span>Kursziel 1 / 2 (Long)</span><strong>${s.t1 != null ? s.t1 + ' (+' + s.t1Pct + '%) / ' + s.t2 + ' (+' + s.t2Pct + '%)' : '—'}</strong></div>
+        <div class="metric-item"><span>Basis der Ziele</span><strong>${s.t1Basis || '—'} / ${s.t2Basis || '—'}</strong></div>
+        <div class="metric-item"><span>Seltenheit (Gesamtscore)</span><strong>Top ${s.rarityTop ?? '—'} %</strong></div>
         <div class="metric-item"><span>Analystenziel Ø (Spanne)</span><strong>${s.targetMean != null ? s.targetMean + ' (' + (s.targetLow ?? '—') + '–' + (s.targetHigh ?? '—') + ')' : '—'}</strong></div>
         <div class="metric-item"><span>ATR (14) / Volatilität %</span><strong>${zones.atrVal ?? '—'} / ${zones.atrPct ?? '—'}%</strong></div>
         <div class="metric-item"><span>52W Hoch / Abstand</span><strong>${s.high52w} (${s.distHighPct != null ? s.distHighPct + '%' : '—'})</strong></div>
@@ -2996,8 +3137,10 @@
       onlyStocktwits = false;
       onlyCatalyst = false;
       onlyBuildup = false;
+      onlyDepot = false;
       selectedThemes.clear();
       selectedActions.clear();
+      selectedRegions.clear();
       onlySafeEntry = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;
@@ -3086,6 +3229,14 @@
       clearActivePreset();
       onlyBuildup = !onlyBuildup;
       buildupBtn.classList.toggle('active', onlyBuildup);
+      render();
+    });
+
+    const depotBtn = document.getElementById('depotToggle');
+    depotBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyDepot = !onlyDepot;
+      depotBtn.classList.toggle('active', onlyDepot);
       render();
     });
 

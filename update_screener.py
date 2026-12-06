@@ -2130,6 +2130,180 @@ def save_score_snapshot(results: list[dict], regime: str, path: str = SNAPSHOT_F
     print(f"Score-Snapshot {today}: {len(snap)} Werte (Historie: {len(hist)} Tage)")
 
 
+SIGNAL_LOG_FILE = "signals_log.json"
+BACKTEST_FILE = "backtest.json"
+BACKTEST_HORIZONS = (5, 10, 20)
+SIGNAL_COOLDOWN_DAYS = 14
+SIGNAL_KEEP_DAYS = 400
+
+
+def _signal_types(r: dict) -> list[str]:
+    out = []
+    lvl = r.get("buildupLevel")
+    if lvl == "Aufgeladen":
+        out.append("Aufgeladen")
+    elif lvl == "Aufbau":
+        out.append("Aufbau")
+    ano = r.get("anomalyLevel")
+    if ano == "Alarm":
+        out.append("Anomalie-Alarm")
+    elif ano:
+        out.append("Anomalie")
+    if r.get("rating") == "kaufen":
+        out.append("Kaufsignal")
+        dist = r.get("distBuyZone1Pct")
+        if dist is not None and dist <= 3:
+            out.append("Kaufzone aktiv")
+    if r.get("isShortCandidate"):
+        out.append("Short-Kandidat")
+    return out
+
+
+def _clean_close(df) -> pd.Series:
+    try:
+        c = df["Close"].dropna()
+    except Exception:
+        return pd.Series(dtype=float)
+    if c.empty:
+        return c
+    idx = pd.DatetimeIndex(c.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    c = c.copy()
+    c.index = idx.normalize()
+    return c[~c.index.duplicated(keep="last")].sort_index()
+
+
+def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
+    today = pd.Timestamp(datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    cache: dict = {}
+
+    def closes(sym):
+        if sym not in cache:
+            df = history_map.get(sym)
+            cache[sym] = _clean_close(df) if df is not None else None
+        return cache[sym]
+
+    for e in entries:
+        if all(f"r{h}" in e for h in BACKTEST_HORIZONS):
+            continue
+        c = closes(e.get("ticker"))
+        if c is None or c.empty:
+            continue
+        d0 = pd.Timestamp(e["date"])
+        pos = int(c.index.get_indexer([d0])[0])
+        if pos < 0:
+            continue
+        base = float(c.iloc[pos])
+        if base <= 0:
+            continue
+        bc = closes(e.get("bench"))
+        b0 = None
+        if bc is not None and not bc.empty:
+            v = bc.asof(d0)
+            b0 = float(v) if pd.notna(v) and float(v) > 0 else None
+        for h in BACKTEST_HORIZONS:
+            if f"r{h}" in e or pos + h >= len(c):
+                continue
+            d1 = c.index[pos + h]
+            if d1 >= today:
+                continue
+            ret = (float(c.iloc[pos + h]) / base - 1.0) * 100.0
+            e[f"r{h}"] = round(ret, 2)
+            if b0 is not None:
+                v1 = bc.asof(d1)
+                if pd.notna(v1) and float(v1) > 0:
+                    e[f"x{h}"] = round(ret - (float(v1) / b0 - 1.0) * 100.0, 2)
+
+
+def build_backtest(entries: list[dict]) -> dict:
+    import statistics
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for e in entries:
+        groups[e["signal"]].append(e)
+    signals = {}
+    for sig, es in groups.items():
+        row = {"n": len(es), "first": min(e["date"] for e in es), "last": max(e["date"] for e in es), "dir": es[0].get("dir", 1)}
+        for h in BACKTEST_HORIZONS:
+            rets = [e[f"r{h}"] * e.get("dir", 1) for e in es if f"r{h}" in e]
+            exs = [e[f"x{h}"] * e.get("dir", 1) for e in es if f"x{h}" in e]
+            cell = {"n": len(rets)}
+            if rets:
+                cell["mean"] = round(sum(rets) / len(rets), 2)
+                cell["median"] = round(statistics.median(rets), 2)
+                cell["hit"] = round(100.0 * sum(1 for x in rets if x > 0) / len(rets), 1)
+            if exs:
+                cell["nEx"] = len(exs)
+                cell["meanEx"] = round(sum(exs) / len(exs), 2)
+                cell["hitEx"] = round(100.0 * sum(1 for x in exs if x > 0) / len(exs), 1)
+            row[f"h{h}"] = cell
+        signals[sig] = row
+    return {
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "since": min((e["date"] for e in entries), default=None),
+        "horizons": list(BACKTEST_HORIZONS),
+        "entries": len(entries),
+        "signals": signals,
+    }
+
+
+def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL_LOG_FILE) -> None:
+    log = {"entries": []}
+    try:
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                log = json.load(f)
+    except Exception as e:
+        warn(f"{path} nicht lesbar, starte neu: {e}")
+        log = {"entries": []}
+    entries = log.get("entries")
+    if not isinstance(entries, list):
+        entries = []
+
+    latest: dict = {}
+    for e in entries:
+        k = (e.get("ticker"), e.get("signal"))
+        if k not in latest or e["date"] > latest[k]:
+            latest[k] = e["date"]
+
+    new_cnt = 0
+    for r in results:
+        sym = r["ticker"]
+        df = history_map.get(sym)
+        if df is None:
+            continue
+        c = _clean_close(df)
+        if len(c) < 30:
+            continue
+        d = c.index[-1]
+        bsym, _ = bench_for(sym)
+        for sig in _signal_types(r):
+            last = latest.get((sym, sig))
+            if last is not None and (d - pd.Timestamp(last)).days < SIGNAL_COOLDOWN_DAYS:
+                continue
+            ds = d.strftime("%Y-%m-%d")
+            entries.append({"date": ds, "ticker": sym, "signal": sig, "bench": bsym, "dir": -1 if sig == "Short-Kandidat" else 1})
+            latest[(sym, sig)] = ds
+            new_cnt += 1
+
+    cutoff = (pd.Timestamp(datetime.now(timezone.utc).strftime("%Y-%m-%d")) - pd.Timedelta(days=SIGNAL_KEEP_DAYS)).strftime("%Y-%m-%d")
+    entries = [e for e in entries if e["date"] >= cutoff]
+    evaluate_signal_log(entries, history_map)
+
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"entries": entries}, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+    bt = build_backtest(entries)
+    tmp = BACKTEST_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(bt, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, BACKTEST_FILE)
+    done5 = sum(1 for e in entries if "r5" in e)
+    print(f"Rückblick-Log: {len(entries)} Signale ({new_cnt} neu), davon {done5} mit 5-Tage-Ergebnis")
+
+
 def main():
     tickers, signal_meta = build_ticker_universe()
     prev_data = load_previous_data("data.json")
@@ -2294,6 +2468,10 @@ def main():
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp_path, "data.json")
     save_score_snapshot(results, mkt["regime"])
+    try:
+        update_signal_log(results, history_map)
+    except Exception as e:
+        print(f"Rückblick-Log nicht aktualisiert: {e!r}")
     try:
         alerts = build_alerts(results, prev_data, mkt["regime"], breadth)
         with open(ALERTS_FILE, "w", encoding="utf-8") as f:

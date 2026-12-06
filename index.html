@@ -1209,6 +1209,12 @@
       color: #fde68a;
     }
   .theme-chip .cnt{opacity:.6;margin-left:6px;font-size:.85em;}
+.act-chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.78em;font-weight:600;white-space:nowrap;background:rgba(148,163,184,.18);color:#cbd5e1;}
+.act-chip.act-go{background:rgba(34,197,94,.18);color:#4ade80;}
+.act-chip.act-wait{background:rgba(234,179,8,.18);color:#facc15;}
+.act-chip.act-base{background:rgba(56,189,248,.18);color:#38bdf8;}
+.act-chip.act-hold{background:rgba(99,102,241,.18);color:#a5b4fc;}
+.act-chip.act-avoid{background:rgba(239,68,68,.18);color:#f87171;}
 </style>
 </head>
 <body>
@@ -1284,6 +1290,10 @@
         <div class="filter-group">
           <div class="filter-title">Strategie</div>
           <div class="pill-wrap" id="strategyFilters"></div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-title">Handlung</div>
+          <div class="pill-wrap" id="actionFilters"></div>
         </div>
         <div class="filter-group">
           <div class="filter-title">Chart-Phase / Trendbild</div>
@@ -1398,6 +1408,7 @@
             <th data-sort="rrRatio">CRV ↕</th>
             <th data-sort="daysToEarnings">Earnings ↕</th>
             <th data-sort="rating">Signal ↕</th>
+            <th data-sort="aktion">Handlung ↕</th>
             <th data-sort="status">Chart-Phase ↕</th>
             <th data-sort="chance">Chance ↕</th>
             <th data-sort="tech_score">Tech ↕</th>
@@ -1537,6 +1548,7 @@
     let themes = [];
     let themeMap = new Map();
     const selectedThemes = new Set();
+    const selectedActions = new Set();
     let onlySafeEntry = false;
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
@@ -1554,6 +1566,34 @@
 
     const RATINGS = ['kaufen', 'halten', 'verkaufen'];
     const STRATEGIES = ['Wachstum', 'Turnaround', 'Cashflow', 'Dividende'];
+    const AKTIONEN = [
+      { key: 'Kaufzone aktiv', cls: 'act-go', hint: 'Kaufsignal und Kurs höchstens 3 % über Kaufzone 1' },
+      { key: 'Rücksetzer abwarten', cls: 'act-wait', hint: 'Kaufsignal, aber Kurs mehr als 3 % über Kaufzone 1' },
+      { key: 'Bodenbildung', cls: 'act-base', hint: 'Boden-Check: Kurs stabilisiert sich, Bestätigung abwarten' },
+      { key: 'Position halten', cls: 'act-hold', hint: 'Intakter Aufwärtstrend ohne neues Kaufsignal' },
+      { key: 'Position verwalten', cls: 'act-hold', hint: 'Trend kühlt ab: Stopp nachziehen, Gewinne prüfen' },
+      { key: 'Boden abwarten', cls: 'act-avoid', hint: 'Korrektur oder Abwärtstrend: noch keinen Boden erkennbar' },
+      { key: 'Abwarten', cls: '', hint: 'Seitwärts oder schwach, kein klares Bild' },
+      { key: 'Meiden', cls: 'act-avoid', hint: 'Verkaufssignal ohne Trendbestätigung' }
+    ];
+
+    function computeAktion(s) {
+      const status = String(s.status || '');
+      const rating = String(s.rating || '');
+      const dist = Number(s.distBuyZone1Pct);
+      if (status === 'Boden-Check') return 'Bodenbildung';
+      if (rating === 'kaufen') return (Number.isFinite(dist) && dist <= 3) ? 'Kaufzone aktiv' : 'Rücksetzer abwarten';
+      if (status === 'Korrektur / Abwärtstrend' || status === 'Klarer Abwärtstrend') return 'Boden abwarten';
+      if (status === 'Trend-Abkühlung') return 'Position verwalten';
+      if (rating === 'verkaufen') return 'Meiden';
+      if (status === 'Starker Aufwärtstrend' || status === 'Erster Ausbruch' || status === 'Gesunder Rücksetzer') return 'Position halten';
+      return 'Abwarten';
+    }
+
+    function aktionMeta(key) {
+      return AKTIONEN.find(a => a.key === key) || { key, cls: '', hint: '' };
+    }
+
     const STATUSES = [
       'Starker Aufwärtstrend', 'Erster Ausbruch', 'Boden-Check',
       'Gesunder Rücksetzer', 'Trend-Abkühlung',
@@ -1857,6 +1897,7 @@
         buildupReasons: Array.isArray(s.buildupReasons) ? s.buildupReasons : [],
         buildupPivot: s.buildupPivot ?? null,
         buildupScore: Number(s.buildupScore || 0),
+        aktion: computeAktion(s),
         catalystTopic: s.catalystTopic ? String(s.catalystTopic) : null,
         isShortCandidate: Boolean(s.isShortCandidate),
         shortSetup: s.shortSetup ? String(s.shortSetup) : null,
@@ -2085,6 +2126,7 @@
     function syncPillClasses() {
       document.querySelectorAll('.r-pill').forEach(btn => btn.classList.toggle('active', selectedRatings.has(btn.dataset.val)));
       document.querySelectorAll('.stg-pill').forEach(btn => btn.classList.toggle('active', selectedStrategies.has(btn.dataset.val)));
+      document.querySelectorAll('.act-pill').forEach(btn => btn.classList.toggle('active', selectedActions.has(btn.dataset.val)));
       document.querySelectorAll('.st-pill').forEach(btn => btn.classList.toggle('active', selectedStatuses.has(btn.dataset.val)));
       document.querySelectorAll('.tg-pill').forEach(btn => btn.classList.toggle('active', selectedTags.has(btn.dataset.val)));
     }
@@ -2129,6 +2171,11 @@
         return `<button class="pill stg-pill" data-val="${st}">${st} <span class="count">${count}</span></button>`;
       }).join('');
 
+      document.getElementById('actionFilters').innerHTML = AKTIONEN.map(a => {
+        const count = allStocks.filter(s => s.aktion === a.key).length;
+        return `<button class="pill act-pill" data-val="${a.key}" title="${a.hint}">${a.key} <span class="count">${count}</span></button>`;
+      }).join('');
+
       document.getElementById('statusFilters').innerHTML = STATUSES.map(st => {
         const count = allStocks.filter(s => s.status === st).length;
         return `<button class="pill st-pill" data-val="${st}">${st} <span class="count">${count}</span></button>`;
@@ -2142,6 +2189,7 @@
 
       bindPillClicks('.r-pill', selectedRatings);
       bindPillClicks('.stg-pill', selectedStrategies);
+      bindPillClicks('.act-pill', selectedActions);
       bindPillClicks('.st-pill', selectedStatuses);
       bindPillClicks('.tg-pill', selectedTags);
     }
@@ -2158,6 +2206,7 @@
       if (onlyCatalyst) chips.push({ label: 'Katalysator / Hype', clear: () => { onlyCatalyst = false; } });
       if (onlyBuildup) chips.push({ label: 'Aufgeladen', clear: () => { onlyBuildup = false; } });
       selectedThemes.forEach(n => chips.push({ label: 'Thema: ' + n, clear: () => { selectedThemes.delete(n); } }));
+      selectedActions.forEach(v => chips.push({ label: `Handlung: ${v}`, clear: () => { selectedActions.delete(v); } }));
       if (onlyWatchlist) chips.push({ label: 'Watchlist ★', clear: () => { onlyWatchlist = false; } });
       if (onlySafeEntry) chips.push({ label: 'Sauberer Einkauf', clear: () => { onlySafeEntry = false; } });
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
@@ -2232,6 +2281,7 @@
         if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen')) return false;
         if (onlyBuildup && s.buildupLevel !== 'Aufgeladen') return false;
         if (selectedThemes.size && !themeMatch(s.ticker)) return false;
+        if (selectedActions.size && !selectedActions.has(s.aktion)) return false;
         if (onlySafeEntry && !safe) return false;
         if (onlyCore && !s.is_core) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
@@ -2251,7 +2301,7 @@
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''} ${s.buildupLevel || ''} ${s.anomalyLevel || ''}`.toLowerCase();
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''} ${s.buildupLevel || ''} ${s.anomalyLevel || ''} ${s.aktion || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2328,6 +2378,7 @@
             <td><span class="${rrCls}">${rrText}</span></td>
             <td>${earnText}</td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
+            <td><span class="act-chip ${aktionMeta(s.aktion).cls}" title="${aktionMeta(s.aktion).hint}">${s.aktion}</span></td>
             <td><span class="status-chip">${s.status}</span></td>
             <td><div class="chance-dots">${dots}</div></td>
             <td>
@@ -2440,7 +2491,7 @@
         'Abstand_KZ1_Pct', 'Kaufzone_1', 'Kaufzone_2', 'Zielzone',
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
-        'Signal', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
+        'Signal', 'Handlung', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score',
         'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
@@ -2470,6 +2521,7 @@
         s.daysToEarnings ?? '',
         s.latestUpgrade || '',
         s.rating,
+        s.aktion,
         s.status,
         s.setup_label,
         s.tech_score,
@@ -2927,6 +2979,7 @@
       onlyCatalyst = false;
       onlyBuildup = false;
       selectedThemes.clear();
+      selectedActions.clear();
       onlySafeEntry = false;
       onlyOutperformers = false;
       onlyNearZone1 = false;

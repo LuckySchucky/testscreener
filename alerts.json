@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T11:32:26.272866+00:00",
+ "generated": "2026-12-06T11:47:48.952365+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-06",
@@ -32,14 +32,9 @@
    "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|KO|2026-12-06",
+   "key": "focus|MA|2026-12-06",
    "prio": 3,
-   "text": "Neu in Fokus: Coca-Cola Company (The) (KO) 95.72 USD · Score 85.8 · Zone 89.94 – 93.65 · CRV 1.82"
-  },
-  {
-   "key": "focus|AMGN|2026-12-06",
-   "prio": 3,
-   "text": "Neu in Fokus: Amgen Inc. (AMGN) 485.35 USD · Score 93.6 · Zone 429.74 – 447.46 · CRV 1.73"
+   "text": "Neu in Fokus: Mastercard Incorporated (MA) 668.06 USD · Score 90.0 · Zone 605.11 – 630.06 · CRV 3.41"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-06",

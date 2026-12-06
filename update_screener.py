@@ -4,6 +4,9 @@ import os
 import random
 import re
 import unicodedata
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+from urllib.parse import quote_plus
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -2019,7 +2022,7 @@ def apply_previous_scan_diff(results: list[dict], prev_stocks: list[dict]) -> No
 
 
 # ---------------------------------------------------------------------------
-# Zusatz-News: Finnhub (US-Firmennews) und SEC EDGAR (8-K-Ereignisse)
+# Zusatz-News: Finnhub (US), SEC EDGAR (US, 8-K) und Google News RSS (DE/FR)
 # ---------------------------------------------------------------------------
 FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
 SEC_CONTACT = os.environ.get("SEC_CONTACT", "").strip() or "alphapulse-screener@users.noreply.github.com"
@@ -2030,39 +2033,40 @@ FINNHUB_PER_STOCK = 4
 FINNHUB_TIME_BUDGET_S = 200
 EDGAR_DAYS = 14
 EDGAR_TIME_BUDGET_S = 150
+GNEWS_MAX_CALLS = 30
+GNEWS_PER_STOCK = 3
+GNEWS_PAUSE_S = 1.5
+GNEWS_TIME_BUDGET_S = 90
+GNEWS_EDITIONS = {
+    ".DE": {"hl": "de", "gl": "DE", "ceid": "DE:de", "word": "Aktie"},
+    ".PA": {"hl": "fr", "gl": "FR", "ceid": "FR:fr", "word": "action"},
+}
 EXTRA_NEWS_REFRESH_HOURS = 6
 MAX_NEWS_PER_STOCK = 6
 SEC_PUBLISHER = "SEC EDGAR"
 US_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
 
 SEC_ITEM_LABELS = {
-    "1.01": "Wesentlicher Vertrag",
-    "1.02": "Vertrag beendet",
-    "1.03": "Insolvenz / Gläubigerschutz",
-    "1.05": "Cyber-Vorfall",
-    "2.01": "Übernahme / Verkauf abgeschlossen",
-    "2.02": "Quartalszahlen",
-    "2.03": "Neue Schulden",
-    "2.04": "Kreditklausel ausgelöst",
-    "2.05": "Restrukturierung",
-    "2.06": "Wertminderung",
-    "3.01": "Delisting-Hinweis",
-    "3.02": "Aktienausgabe (Verwässerung)",
-    "3.03": "Änderung Aktionärsrechte",
-    "4.01": "Wechsel Wirtschaftsprüfer",
-    "4.02": "Bilanz nicht verlässlich",
-    "5.01": "Kontrollwechsel",
-    "5.02": "Wechsel Management / Vorstand",
-    "5.03": "Satzungsänderung",
-    "5.07": "Abstimmung Hauptversammlung",
-    "7.01": "Mitteilung (Reg FD)",
-    "8.01": "Sonstige Ereignisse",
+    "1.01": "Wesentlicher Vertrag", "1.02": "Vertrag beendet", "1.03": "Insolvenz / Gläubigerschutz",
+    "1.05": "Cyber-Vorfall", "2.01": "Übernahme / Verkauf abgeschlossen", "2.02": "Quartalszahlen",
+    "2.03": "Neue Schulden", "2.04": "Kreditklausel ausgelöst", "2.05": "Restrukturierung",
+    "2.06": "Wertminderung", "3.01": "Delisting-Hinweis", "3.02": "Aktienausgabe (Verwässerung)",
+    "3.03": "Änderung Aktionärsrechte", "4.01": "Wechsel Wirtschaftsprüfer", "4.02": "Bilanz nicht verlässlich",
+    "5.01": "Kontrollwechsel", "5.02": "Wechsel Management / Vorstand", "5.03": "Satzungsänderung",
+    "5.07": "Abstimmung Hauptversammlung", "7.01": "Mitteilung (Reg FD)", "8.01": "Sonstige Ereignisse",
 }
 SEC_WARN_ITEMS = {"1.03", "1.05", "2.04", "2.06", "3.01", "3.02", "4.02"}
 
 
 def _is_us_ticker(sym: str) -> bool:
     return bool(US_TICKER_RE.match(sym or ""))
+
+
+def _gnews_edition(sym: str) -> dict | None:
+    for suf, ed in GNEWS_EDITIONS.items():
+        if sym.endswith(suf):
+            return ed
+    return None
 
 
 def _parse_iso_ts(val) -> datetime | None:
@@ -2074,7 +2078,6 @@ def _parse_iso_ts(val) -> datetime | None:
 
 
 def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
-    """Firmennews je US-Ticker. Gratis-Limit 60 Abrufe/Minute, daher ca. 1,1 s Pause."""
     out: dict[str, list[dict]] = {}
     if not FINNHUB_KEY:
         warn("FINNHUB_API_KEY fehlt, Finnhub-News übersprungen")
@@ -2096,7 +2099,7 @@ def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
                 if resp.status_code == 429:
                     time.sleep(12)
                     continue
-                if resp.status_code == 401 or resp.status_code == 403:
+                if resp.status_code in (401, 403):
                     warn(f"Finnhub: Zugriff verweigert (HTTP {resp.status_code}), Schlüssel prüfen")
                     return out
                 resp.raise_for_status()
@@ -2153,7 +2156,6 @@ def _sec_event_from_filing(cik: int, form: str, date_str: str, items_str: str, a
 
 
 def fetch_edgar_events(symbols: list[str]) -> dict[str, list[dict]]:
-    """8-K-Meldungen der letzten Tage je US-Ticker. Kein Schlüssel nötig, SEC erlaubt bis 10 Abrufe/Sekunde."""
     out: dict[str, list[dict]] = {}
     cik_map = _load_sec_cik_map()
     if not cik_map:
@@ -2205,16 +2207,74 @@ def fetch_edgar_events(symbols: list[str]) -> dict[str, list[dict]]:
     return out
 
 
+def _gnews_query_url(name: str, ed: dict) -> str:
+    q = f'"{name}" {ed["word"]} when:7d'
+    return f"https://news.google.com/rss/search?q={quote_plus(q)}&hl={ed['hl']}&gl={ed['gl']}&ceid={ed['ceid']}"
+
+
+def _parse_gnews_rss(xml_text: str, name: str) -> list[dict]:
+    """Liest den RSS-Feed und behält nur Meldungen, in denen der Firmenname vorkommt."""
+    root = ET.fromstring(xml_text)
+    first = _ascii_lower(name.split()[0]) if name.split() else ""
+    first = re.sub(r"[^a-z0-9]", "", first)
+    out = []
+    for it in root.iter("item"):
+        title = (it.findtext("title") or "").strip()
+        link = (it.findtext("link") or "").strip()
+        src_el = it.find("source")
+        publisher = (src_el.text or "").strip() if src_el is not None and src_el.text else ""
+        if publisher and title.endswith(" - " + publisher):
+            title = title[: -len(publisher) - 3].strip()
+        if not title:
+            continue
+        if first and len(first) >= 3 and first not in re.sub(r"[^a-z0-9]", "", _ascii_lower(title)):
+            continue
+        try:
+            dt = parsedate_to_datetime(it.findtext("pubDate") or "")
+            date_str = dt.astimezone(timezone.utc).strftime("%Y-%m-%d")
+        except Exception:
+            date_str = ""
+        out.append({"title": title, "publisher": publisher or "Google News", "date": date_str, "url": link})
+    out.sort(key=lambda n: n["date"], reverse=True)
+    return out[:GNEWS_PER_STOCK]
+
+
+def fetch_google_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
+    """items = [(ticker, Firmenname)]. Inoffizieller Feed: bei Fehler oder Sperre sofort abbrechen."""
+    out: dict[str, list[dict]] = {}
+    t0 = time.time()
+    for sym, name in items[:GNEWS_MAX_CALLS]:
+        if time.time() - t0 > GNEWS_TIME_BUDGET_S:
+            print("Google News: Zeitbudget erreicht, Rest im nächsten Lauf")
+            break
+        ed = _gnews_edition(sym)
+        core = _clean_company_name(name or "")
+        if not ed or not core:
+            continue
+        try:
+            resp = requests.get(_gnews_query_url(core, ed), headers={"User-Agent": HEADERS["User-Agent"]}, timeout=15)
+            if resp.status_code in (403, 429, 503):
+                warn(f"Google News: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
+                break
+            resp.raise_for_status()
+            out[sym] = _parse_gnews_rss(resp.text, core)
+        except Exception as e:
+            print(f"Google News {sym}: {e}")
+        time.sleep(GNEWS_PAUSE_S)
+    print(f"Google News: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen")
+    return out
+
+
 def _norm_title(t: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(t).lower())[:60]
 
 
-def merge_news(base: list[dict], finnhub: list[dict], edgar: list[dict]) -> list[dict]:
+def merge_news(base: list[dict], extra: list[dict], edgar: list[dict]) -> list[dict]:
     """8-K zuerst, danach alle übrigen Meldungen nach Datum, ohne Doppelte."""
     cutoff = (datetime.now(timezone.utc) - timedelta(days=EDGAR_DAYS)).strftime("%Y-%m-%d")
     fresh_edgar = list(edgar or [])
     old_edgar = [n for n in (base or []) if n.get("publisher") == SEC_PUBLISHER and str(n.get("date", "")) >= cutoff]
-    others = [n for n in (base or []) if n.get("publisher") != SEC_PUBLISHER] + list(finnhub or [])
+    others = [n for n in (base or []) if n.get("publisher") != SEC_PUBLISHER] + list(extra or [])
     others.sort(key=lambda n: str(n.get("date", "")), reverse=True)
     seen, merged = set(), []
     for n in fresh_edgar + old_edgar + others:
@@ -2243,7 +2303,6 @@ def apply_news_flags(item: dict) -> None:
             warn_flag = warn_flag or bool(n.get("warn"))
     item["sec8kRecent"] = recent
     item["sec8kWarn"] = recent and warn_flag
-
 
 
 def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fresh: bool) -> None:
@@ -2292,33 +2351,47 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
 
     now_utc = datetime.now(timezone.utc)
 
-    def _extra_stale(old: dict | None) -> bool:
-        ts = _parse_iso_ts((old or {}).get("extraNewsAt"))
+    def _stale(old: dict | None, field: str) -> bool:
+        ts = _parse_iso_ts((old or {}).get(field))
         return ts is None or (now_utc - ts).total_seconds() > EXTRA_NEWS_REFRESH_HOURS * 3600.0
 
-    extra_syms = []
+    def _base_of(sym: str):
+        if sym in enriched_map:
+            return enriched_map[sym]
+        old = prev_map.get(sym) or {}
+        return old.get("news") or [], old.get("latestUpgrade")
+
+    us_syms, g_items = [], []
     for item in prioritized:
         sym = item["ticker"]
-        if not _is_us_ticker(sym):
-            continue
         hot = item.get("stocktwitsTrending") or item.get("newsCatalyst")
-        if hot or _extra_stale(prev_map.get(sym)):
-            extra_syms.append(sym)
-    extra_done = set()
-    if extra_syms:
-        print(f"Zusatz-News (Finnhub, SEC EDGAR) für {len(extra_syms)} US-Werte...")
-        fh_map = fetch_finnhub_news(extra_syms)
-        ed_map = fetch_edgar_events(extra_syms)
-        for sym in extra_syms:
+        if _is_us_ticker(sym):
+            if hot or _stale(prev_map.get(sym), "extraNewsAt"):
+                us_syms.append(sym)
+        elif _gnews_edition(sym):
+            if hot or _stale(prev_map.get(sym), "gnewsAt"):
+                g_items.append((sym, item.get("name") or ""))
+
+    extra_done, g_done = set(), set()
+    if us_syms:
+        print(f"Zusatz-News (Finnhub, SEC EDGAR) für {len(us_syms)} US-Werte...")
+        fh_map = fetch_finnhub_news(us_syms)
+        ed_map = fetch_edgar_events(us_syms)
+        for sym in us_syms:
             if sym not in fh_map and sym not in ed_map:
                 continue
-            if sym in enriched_map:
-                base_news, upg = enriched_map[sym]
-            else:
-                old = prev_map.get(sym) or {}
-                base_news, upg = old.get("news") or [], old.get("latestUpgrade")
+            base_news, upg = _base_of(sym)
             enriched_map[sym] = (merge_news(base_news, fh_map.get(sym) or [], ed_map.get(sym) or []), upg)
             extra_done.add(sym)
+    if g_items:
+        print(f"Zusatz-News (Google News) für {min(len(g_items), GNEWS_MAX_CALLS)} DE/FR-Werte...")
+        g_map = fetch_google_news(g_items)
+        for sym, _name in g_items:
+            if sym not in g_map:
+                continue
+            base_news, upg = _base_of(sym)
+            enriched_map[sym] = (merge_news(base_news, g_map[sym], []), upg)
+            g_done.add(sym)
 
     for item in results:
         sym = item["ticker"]
@@ -2329,10 +2402,11 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
         elif sym in prev_map:
             item["news"] = prev_map[sym].get("news") or []
             item["latestUpgrade"] = prev_map[sym].get("latestUpgrade")
-        if sym in extra_done:
-            item["extraNewsAt"] = now_utc.isoformat()
-        elif sym in prev_map and prev_map[sym].get("extraNewsAt"):
-            item["extraNewsAt"] = prev_map[sym]["extraNewsAt"]
+        for field, done in (("extraNewsAt", extra_done), ("gnewsAt", g_done)):
+            if sym in done:
+                item[field] = now_utc.isoformat()
+            elif sym in prev_map and prev_map[sym].get(field):
+                item[field] = prev_map[sym][field]
         apply_news_flags(item)
 
         topic = infer_narrative_from_news(item.get("news") or [], item.get("latestUpgrade"))

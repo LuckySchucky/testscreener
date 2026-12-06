@@ -2022,7 +2022,7 @@ def apply_previous_scan_diff(results: list[dict], prev_stocks: list[dict]) -> No
 
 
 # ---------------------------------------------------------------------------
-# Zusatz-News: Finnhub (US), SEC EDGAR (US, 8-K) und Google News RSS (DE/FR)
+# Zusatz-News: Finnhub (US), SEC EDGAR (US, 8-K), Google News RSS und GDELT (Europa)
 # ---------------------------------------------------------------------------
 FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
 SEC_CONTACT = os.environ.get("SEC_CONTACT", "").strip() or "alphapulse-screener@users.noreply.github.com"
@@ -2041,9 +2041,23 @@ GNEWS_EDITIONS = {
     ".DE": {"hl": "de", "gl": "DE", "ceid": "DE:de", "word": "Aktie"},
     ".PA": {"hl": "fr", "gl": "FR", "ceid": "FR:fr", "word": "action"},
 }
+GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+GDELT_MAX_CALLS = 20
+GDELT_PER_STOCK = 3
+GDELT_PAUSE_S = 5.5
+GDELT_TIME_BUDGET_S = 140
+GDELT_COUNTRIES = {
+    ".DE": "germany", ".PA": "france", ".AS": "netherlands", ".MI": "italy",
+    ".MC": "spain", ".L": "unitedkingdom", ".SW": "switzerland",
+}
 EXTRA_NEWS_REFRESH_HOURS = 6
 MAX_NEWS_PER_STOCK = 6
 SEC_PUBLISHER = "SEC EDGAR"
+REDDIT_PUBLISHER = "Reddit (ApeWisdom/Tradestie)"
+APEWISDOM_URL = "https://apewisdom.io/api/v1.0/filter/all-stocks"
+APEWISDOM_PAGES = 2
+WSB_TOP_RANK = 50
+TRADESTIE_URL = "https://tradestie.com/api/v1/apps/reddit"
 US_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
 
 SEC_ITEM_LABELS = {
@@ -2069,12 +2083,30 @@ def _gnews_edition(sym: str) -> dict | None:
     return None
 
 
+def _gdelt_country(sym: str) -> str | None:
+    for suf, country in GDELT_COUNTRIES.items():
+        if sym.endswith(suf):
+            return country
+    return None
+
+
 def _parse_iso_ts(val) -> datetime | None:
     try:
         dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
         return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
     except Exception:
         return None
+
+
+def _name_token(name: str) -> str:
+    words = str(name).split()
+    return re.sub(r"[^a-z0-9]", "", _ascii_lower(words[0])) if words else ""
+
+
+def _title_matches(token: str, title: str) -> bool:
+    if len(token) < 3:
+        return True
+    return token in re.sub(r"[^a-z0-9]", "", _ascii_lower(title))
 
 
 def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
@@ -2213,10 +2245,8 @@ def _gnews_query_url(name: str, ed: dict) -> str:
 
 
 def _parse_gnews_rss(xml_text: str, name: str) -> list[dict]:
-    """Liest den RSS-Feed und behält nur Meldungen, in denen der Firmenname vorkommt."""
     root = ET.fromstring(xml_text)
-    first = _ascii_lower(name.split()[0]) if name.split() else ""
-    first = re.sub(r"[^a-z0-9]", "", first)
+    token = _name_token(name)
     out = []
     for it in root.iter("item"):
         title = (it.findtext("title") or "").strip()
@@ -2225,9 +2255,7 @@ def _parse_gnews_rss(xml_text: str, name: str) -> list[dict]:
         publisher = (src_el.text or "").strip() if src_el is not None and src_el.text else ""
         if publisher and title.endswith(" - " + publisher):
             title = title[: -len(publisher) - 3].strip()
-        if not title:
-            continue
-        if first and len(first) >= 3 and first not in re.sub(r"[^a-z0-9]", "", _ascii_lower(title)):
+        if not title or not _title_matches(token, title):
             continue
         try:
             dt = parsedate_to_datetime(it.findtext("pubDate") or "")
@@ -2240,7 +2268,6 @@ def _parse_gnews_rss(xml_text: str, name: str) -> list[dict]:
 
 
 def fetch_google_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
-    """items = [(ticker, Firmenname)]. Inoffizieller Feed: bei Fehler oder Sperre sofort abbrechen."""
     out: dict[str, list[dict]] = {}
     t0 = time.time()
     for sym, name in items[:GNEWS_MAX_CALLS]:
@@ -2262,6 +2289,66 @@ def fetch_google_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
             print(f"Google News {sym}: {e}")
         time.sleep(GNEWS_PAUSE_S)
     print(f"Google News: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen")
+    return out
+
+
+def _parse_gdelt_articles(data: dict, name: str) -> list[dict]:
+    token = _name_token(name)
+    out, seen = [], set()
+    for a in data.get("articles") or []:
+        if not isinstance(a, dict):
+            continue
+        title = re.sub(r"\s+", " ", str(a.get("title") or "")).strip()
+        url = str(a.get("url") or "").strip()
+        if not title or not url or not _title_matches(token, title):
+            continue
+        key = _norm_title(title)
+        if key in seen:
+            continue
+        seen.add(key)
+        raw = str(a.get("seendate") or "")
+        date_str = f"{raw[0:4]}-{raw[4:6]}-{raw[6:8]}" if re.match(r"^\d{8}", raw) else ""
+        out.append({"title": title, "publisher": str(a.get("domain") or "GDELT").strip(), "date": date_str, "url": url})
+        if len(out) >= GDELT_PER_STOCK:
+            break
+    return out
+
+
+def fetch_gdelt_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
+    """GDELT DOC 2.0: kostenlos, ohne Schlüssel. Kein Limit veröffentlicht, daher lange Pause und Abbruch bei Drosselung."""
+    out: dict[str, list[dict]] = {}
+    t0 = time.time()
+    for sym, name in items[:GDELT_MAX_CALLS]:
+        if time.time() - t0 > GDELT_TIME_BUDGET_S:
+            print("GDELT: Zeitbudget erreicht, Rest im nächsten Lauf")
+            break
+        country = _gdelt_country(sym)
+        core = _clean_company_name(name or "")
+        if not country or not core:
+            continue
+        params = {
+            "query": f'"{core}" sourcecountry:{country}',
+            "mode": "artlist", "format": "json", "maxrecords": 15,
+            "timespan": "7d", "sort": "datedesc",
+        }
+        try:
+            resp = requests.get(GDELT_URL, params=params, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=25)
+            if resp.status_code in (403, 429, 503):
+                warn(f"GDELT: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
+                break
+            resp.raise_for_status()
+            body = (resp.text or "").strip()
+            if not body:
+                out[sym] = []
+            elif body.startswith("{"):
+                out[sym] = _parse_gdelt_articles(json.loads(body), core)
+            else:
+                warn(f"GDELT: unerwartete Antwort ({body[:60]!r}), vermutlich gedrosselt, Abrufe gestoppt")
+                break
+        except Exception as e:
+            print(f"GDELT {sym}: {e}")
+        time.sleep(GDELT_PAUSE_S)
+    print(f"GDELT: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen")
     return out
 
 
@@ -2303,6 +2390,130 @@ def apply_news_flags(item: dict) -> None:
             warn_flag = warn_flag or bool(n.get("warn"))
     item["sec8kRecent"] = recent
     item["sec8kWarn"] = recent and warn_flag
+
+
+# ---------------------------------------------------------------------------
+# Reddit / WallStreetBets: ApeWisdom (Erwähnungen) und Tradestie (Stimmung), nur Testsignal
+# ---------------------------------------------------------------------------
+def _reddit_norm(sym) -> str:
+    return str(sym or "").strip().upper().replace(".", "-")
+
+
+def fetch_apewisdom() -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for page in range(1, APEWISDOM_PAGES + 1):
+        try:
+            url = APEWISDOM_URL if page == 1 else f"{APEWISDOM_URL}/page/{page}"
+            resp = requests.get(url, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=20)
+            resp.raise_for_status()
+            rows = resp.json().get("results") or []
+        except Exception as e:
+            warn(f"ApeWisdom nicht ladbar (Seite {page}): {e}")
+            break
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            sym = _reddit_norm(r.get("ticker"))
+            if not sym or sym in out:
+                continue
+
+            def _int(v):
+                try:
+                    return int(float(v))
+                except Exception:
+                    return None
+            out[sym] = {
+                "rank": _int(r.get("rank")),
+                "mentions": _int(r.get("mentions")),
+                "upvotes": _int(r.get("upvotes")),
+                "rank24h": _int(r.get("rank_24h_ago")),
+                "mentions24h": _int(r.get("mentions_24h_ago")),
+            }
+        time.sleep(0.5)
+    print(f"ApeWisdom: {len(out)} Aktien mit Reddit-Erwähnungen")
+    return out
+
+
+def fetch_tradestie() -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    try:
+        resp = requests.get(TRADESTIE_URL, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=20)
+        resp.raise_for_status()
+        rows = resp.json()
+    except Exception as e:
+        warn(f"Tradestie nicht ladbar: {e}")
+        return out
+    if not isinstance(rows, list):
+        return out
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        sym = _reddit_norm(r.get("ticker"))
+        if not sym:
+            continue
+        score = r.get("sentiment_score")
+        out[sym] = {
+            "comments": r.get("no_of_comments") if isinstance(r.get("no_of_comments"), int) else None,
+            "sentiment": str(r.get("sentiment") or ""),
+            "score": float(score) if isinstance(score, (int, float)) else None,
+        }
+    print(f"Tradestie: {len(out)} WSB-Aktien mit Stimmung")
+    return out
+
+
+def apply_reddit_signals(results: list[dict]) -> None:
+    """Testsignal ohne Einfluss auf Scores. Setzt wsbTrend und fügt eine Zeile in die News ein."""
+    try:
+        ape = fetch_apewisdom()
+        tra = fetch_tradestie()
+    except Exception as e:
+        warn(f"Reddit-Signale übersprungen: {e}")
+        return
+    flagged = 0
+    for item in results:
+        news = [n for n in (item.get("news") or []) if n.get("publisher") != REDDIT_PUBLISHER]
+        item["wsbTrend"] = False
+        for k in ("wsbRank", "wsbMentions", "wsbSentiment", "wsbScore"):
+            item.pop(k, None)
+        sym = _reddit_norm(item.get("ticker"))
+        a, t = ape.get(sym), tra.get(sym)
+        if not a and not t:
+            item["news"] = news
+            continue
+        top = bool(a and a.get("rank") is not None and a["rank"] <= WSB_TOP_RANK)
+        if not (top or t):
+            item["news"] = news
+            continue
+        parts = []
+        if a and a.get("rank") is not None:
+            item["wsbRank"] = a["rank"]
+            item["wsbMentions"] = a.get("mentions")
+            txt = f"Reddit-Rang {a['rank']}"
+            if a.get("mentions") is not None:
+                txt += f" mit {a['mentions']} Erwähnungen"
+                if a.get("mentions24h") is not None:
+                    txt += f" (24 h zuvor: {a['mentions24h']})"
+            parts.append(txt)
+        if t and t.get("sentiment"):
+            item["wsbSentiment"] = t["sentiment"]
+            item["wsbScore"] = t.get("score")
+            txt = f"WSB-Stimmung {t['sentiment'].lower()}"
+            if t.get("score") is not None:
+                txt += f" ({t['score']:+.2f})"
+            if t.get("comments") is not None:
+                txt += f", {t['comments']} Kommentare"
+            parts.append(txt)
+        item["wsbTrend"] = True
+        if parts:
+            news.insert(0, {
+                "title": "WSB-Trend: " + " · ".join(parts),
+                "publisher": REDDIT_PUBLISHER,
+                "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                "url": "",
+            })
+        item["news"] = news[:MAX_NEWS_PER_STOCK]
+        flagged += 1
+    print(f"Reddit-Signal: {flagged} Aktien im Scanner als WSB-Trend markiert")
 
 
 def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fresh: bool) -> None:
@@ -2361,18 +2572,22 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
         old = prev_map.get(sym) or {}
         return old.get("news") or [], old.get("latestUpgrade")
 
-    us_syms, g_items = [], []
+    us_syms, g_items, d_items = [], [], []
     for item in prioritized:
         sym = item["ticker"]
         hot = item.get("stocktwitsTrending") or item.get("newsCatalyst")
+        old = prev_map.get(sym)
         if _is_us_ticker(sym):
-            if hot or _stale(prev_map.get(sym), "extraNewsAt"):
+            if hot or _stale(old, "extraNewsAt"):
                 us_syms.append(sym)
-        elif _gnews_edition(sym):
-            if hot or _stale(prev_map.get(sym), "gnewsAt"):
-                g_items.append((sym, item.get("name") or ""))
+            continue
+        name = item.get("name") or ""
+        if _gnews_edition(sym) and (hot or _stale(old, "gnewsAt")):
+            g_items.append((sym, name))
+        if _gdelt_country(sym) and (hot or _stale(old, "gdeltAt")):
+            d_items.append((sym, name))
 
-    extra_done, g_done = set(), set()
+    done = {"extraNewsAt": set(), "gnewsAt": set(), "gdeltAt": set()}
     if us_syms:
         print(f"Zusatz-News (Finnhub, SEC EDGAR) für {len(us_syms)} US-Werte...")
         fh_map = fetch_finnhub_news(us_syms)
@@ -2382,16 +2597,23 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
                 continue
             base_news, upg = _base_of(sym)
             enriched_map[sym] = (merge_news(base_news, fh_map.get(sym) or [], ed_map.get(sym) or []), upg)
-            extra_done.add(sym)
+            done["extraNewsAt"].add(sym)
     if g_items:
-        print(f"Zusatz-News (Google News) für {min(len(g_items), GNEWS_MAX_CALLS)} DE/FR-Werte...")
+        print(f"Zusatz-News (Google News) für {min(len(g_items), GNEWS_MAX_CALLS)} Werte...")
         g_map = fetch_google_news(g_items)
         for sym, _name in g_items:
-            if sym not in g_map:
-                continue
-            base_news, upg = _base_of(sym)
-            enriched_map[sym] = (merge_news(base_news, g_map[sym], []), upg)
-            g_done.add(sym)
+            if sym in g_map:
+                base_news, upg = _base_of(sym)
+                enriched_map[sym] = (merge_news(base_news, g_map[sym], []), upg)
+                done["gnewsAt"].add(sym)
+    if d_items:
+        print(f"Zusatz-News (GDELT) für {min(len(d_items), GDELT_MAX_CALLS)} Werte...")
+        d_map = fetch_gdelt_news(d_items)
+        for sym, _name in d_items:
+            if sym in d_map:
+                base_news, upg = _base_of(sym)
+                enriched_map[sym] = (merge_news(base_news, d_map[sym], []), upg)
+                done["gdeltAt"].add(sym)
 
     for item in results:
         sym = item["ticker"]
@@ -2402,8 +2624,8 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
         elif sym in prev_map:
             item["news"] = prev_map[sym].get("news") or []
             item["latestUpgrade"] = prev_map[sym].get("latestUpgrade")
-        for field, done in (("extraNewsAt", extra_done), ("gnewsAt", g_done)):
-            if sym in done:
+        for field, syms_done in done.items():
+            if sym in syms_done:
                 item[field] = now_utc.isoformat()
             elif sym in prev_map and prev_map[sym].get(field):
                 item[field] = prev_map[sym][field]
@@ -2497,6 +2719,8 @@ def _signal_types(r: dict) -> list[str]:
         out.append("8-K-Warnung")
     elif r.get("sec8kRecent"):
         out.append("8-K-Ereignis")
+    if r.get("wsbTrend"):
+        out.append("WSB-Trend")
     return out
 
 
@@ -2777,6 +3001,7 @@ def main():
     mark_dynamic_focus_list(results, mkt["regime"], max_focus=20, max_trend_continuation=8)
     apply_previous_scan_diff(results, prev_stocks)
     enrich_top_candidates(results, prev_data, prev_fresh)
+    apply_reddit_signals(results)
     fill_isins(results, prev_map)
     for r in results:
         r["smallcap"] = r["ticker"] in smallcap_set

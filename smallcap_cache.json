@@ -21,7 +21,6 @@
   "APMD",
   "BLZE",
   "TLS",
-  "INFQ",
   "OBX",
   "CAL",
   "EROC",
@@ -43,8 +42,10 @@
   "FCEL",
   "ABTC",
   "DLX",
+  "GTLB",
   "CHA",
   "INN",
+  "AGLT",
   "TYRA",
   "AESI",
   "IRWD",
@@ -123,6 +124,7 @@
   "IQMX",
   "XRAY",
   "PEPG",
+  "FROG",
   "MNRO",
   "AEVA",
   "DGXX",
@@ -162,6 +164,7 @@
   "GPRE",
   "ARDX",
   "ACDC",
+  "WGS",
   "BV",
   "MTZ",
   "MATW",
@@ -191,6 +194,7 @@
   "BLSH",
   "UIS",
   "CXM",
+  "FIVE",
   "PRME",
   "PRGS",
   "GLXY",
@@ -219,7 +223,6 @@
   "GTN",
   "CNM",
   "EQPT",
-  "VSTM",
   "AMBQ",
   "SBET",
   "AMPL",
@@ -346,10 +349,7 @@
   "MRAM",
   "PSO",
   "ELF",
-  "AGI",
-  "CODI",
-  "ARHS",
-  "INSP"
+  "AGI"
  ],
  "list": [
   "GKOS",
@@ -2840,5 +2840,5 @@
   "INBX"
  ],
  "list_updated": "2026-12-01T10:29:32.576238+00:00",
- "scan_updated": "2026-12-06T10:52:08.426188+00:00"
+ "scan_updated": "2026-12-06T17:40:00.392116+00:00"
 }

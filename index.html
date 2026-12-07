@@ -1335,22 +1335,6 @@ tbody tr.row-active td{background:rgba(16,185,129,.10);}
 .fold-btn:hover{border-color:var(--accent);color:var(--text-primary);}
 body.hide-kpi .kpi-grid{display:none;}
 body.hide-radar #sectorRadarBar{display:none !important;}
-
-@media (max-width:760px){
-  .kpi-grid{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
-  .kpi-card{padding:10px 12px;border-radius:12px;}
-  .kpi-label{font-size:10.5px;letter-spacing:.03em;}
-  .kpi-value{font-size:22px;margin-top:2px;}
-  .kpi-sub{font-size:10.5px;margin-top:0;}
-  .kpi-card:last-child{grid-column:1 / -1;}
-  .radar-bar.visible{flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:10px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
-  .radar-bar.visible::-webkit-scrollbar{display:none;}
-  .radar-title,.radar-chip{flex:0 0 auto;white-space:nowrap;}
-  tbody tr{position:relative;gap:6px 10px;padding:10px 12px;margin-bottom:8px;}
-  tbody tr td:nth-child(1){position:absolute;top:10px;right:10px;display:flex;gap:2px;z-index:2;}
-  tbody tr td:nth-child(2){grid-column:1 / 4;grid-row:1;padding-right:56px;}
-}
-.toolbar-right.in-panel{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid var(--border);}
 </style>
 </head>
 <body>
@@ -1420,6 +1404,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         <button class="preset-btn" data-preset="breakout">Ausbruch &amp; Rebound</button>
         <button class="preset-btn short-preset" data-preset="short_setups">Short-Setups (Abwärtstrend)</button>
         <button class="preset-btn" data-preset="social_hype">Stocktwits &amp; Katalysatoren</button>
+        <button class="preset-btn" data-preset="contrarian">Antizyklisch (gesund &amp; abverkauft)</button>
         <button class="preset-btn" data-preset="core_only">Fokus-Liste</button>
       </div>
     </section>
@@ -1530,8 +1515,6 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         <button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button>
         <button class="toggle-chip" id="catalystToggle">Katalysator</button>
         <button class="toggle-chip" id="buildupToggle">Aufgeladen</button>
-        <button class="toggle-chip" id="wsbToggle">WSB-Trend</button>
-        <button class="toggle-chip" id="secToggle">8-K aktuell</button>
         <button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button>
         <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
@@ -1734,8 +1717,6 @@ body.hide-radar #sectorRadarBar{display:none !important;}
     let onlyStocktwits = false;
     let onlyCatalyst = false;
     let onlyBuildup = false;
-    let onlyWsb = false;
-    let onlySec = false;
     let onlyDepot = false;
     let themes = [];
     let themeMap = new Map();
@@ -1747,6 +1728,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
     let onlyOutperformers = false;
     let onlyNearZone1 = false;
     let onlyCore = false;
+    let onlyContrarian = false;
     let activePreset = null;
     let sortKey = 'tech_score';
     let sortAsc = false;
@@ -1874,8 +1856,6 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         stocktwitsToggle: allStocks.filter(s => s.stocktwitsTrending).length,
         catalystToggle: allStocks.filter(s => s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen').length,
         buildupToggle: allStocks.filter(s => s.buildupLevel === 'Aufgeladen').length,
-        wsbToggle: allStocks.filter(s => s.wsbTrend).length,
-        secToggle: allStocks.filter(s => s.sec8kRecent).length,
         safeEntryToggle: safeCountCache,
         outperformToggle: allStocks.filter(s => s.rs3m != null && s.rs3m > 0).length,
         nearZoneToggle: allStocks.filter(s => s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 3.0).length
@@ -2201,9 +2181,6 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         anomalyLevel: String(s.anomalyLevel || ''),
         anomalyReasons: Array.isArray(s.anomalyReasons) ? s.anomalyReasons : [],
         buildupLevel: effectiveBuildup(s),
-        wsbTrend: Boolean(s.wsbTrend),
-        sec8kRecent: Boolean(s.sec8kRecent),
-        sec8kWarn: Boolean(s.sec8kWarn),
         buildupReasons: Array.isArray(s.buildupReasons) ? s.buildupReasons : [],
         buildupPivot: s.buildupPivot ?? null,
         buildupScore: Number(s.buildupScore || 0),
@@ -2397,6 +2374,23 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
     }
 
+    function healthCheck(s) {
+      const checks = [
+        typeof s.profitMargin === 'number' && s.profitMargin > 0,
+        typeof s.roe === 'number' && s.roe > 0,
+        typeof s.revGrowth === 'number' && s.revGrowth > 0,
+        s.cashBurn !== true,
+        getFundaScore(s) >= 60
+      ];
+      return checks.filter(Boolean).length;
+    }
+
+    function isContrarianCandidate(s) {
+      const dist = typeof s.distHighPct === 'number' ? s.distHighPct : 0;
+      const sold = dist <= -20 && (s.rs3m == null || s.rs3m < 0);
+      return sold && healthCheck(s) >= 4 && getTechScore(s) <= 35;
+    }
+
     function applyPreset(name) {
       resetStateOnly();
       activePreset = name;
@@ -2426,6 +2420,13 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         sortAsc = false;
       } else if (name === 'social_hype') {
         onlyCatalyst = true;
+      } else if (name === 'contrarian') {
+        onlyContrarian = true;
+        document.getElementById('techMax').value = 35;
+        document.getElementById('fundaMin').value = 60;
+        document.getElementById('volMin').value = 500000;
+        sortKey = 'funda_score';
+        sortAsc = false;
       } else if (name === 'core_only') {
         onlyCore = true;
       }
@@ -2451,8 +2452,6 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       document.getElementById('stocktwitsToggle').classList.toggle('active', onlyStocktwits);
       document.getElementById('catalystToggle').classList.toggle('active', onlyCatalyst);
       document.getElementById('buildupToggle').classList.toggle('active', onlyBuildup);
-      document.getElementById('wsbToggle').classList.toggle('active', onlyWsb);
-      document.getElementById('secToggle').classList.toggle('active', onlySec);
       document.getElementById('depotToggle').classList.toggle('active', onlyDepot);
       syncThemeChips();
       document.getElementById('safeEntryToggle').classList.toggle('active', onlySafeEntry);
@@ -2524,12 +2523,11 @@ body.hide-radar #sectorRadarBar{display:none !important;}
     function renderActiveFilterChips() {
       const chips = [];
       if (onlyCore) chips.push({ label: 'Fokus-Liste', clear: () => { onlyCore = false; } });
+      if (onlyContrarian) chips.push({ label: 'Antizyklisch: Gesundheits-Check ≥ 4/5', clear: () => { onlyContrarian = false; } });
       if (onlyShortCandidates) chips.push({ label: 'Short-Chancen', clear: () => { onlyShortCandidates = false; } });
       if (onlyStocktwits) chips.push({ label: 'Stocktwits Trending', clear: () => { onlyStocktwits = false; } });
       if (onlyCatalyst) chips.push({ label: 'Katalysator / Hype', clear: () => { onlyCatalyst = false; } });
       if (onlyBuildup) chips.push({ label: 'Aufgeladen', clear: () => { onlyBuildup = false; } });
-      if (onlyWsb) chips.push({ label: 'WSB-Trend', clear: () => { onlyWsb = false; } });
-      if (onlySec) chips.push({ label: '8-K aktuell', clear: () => { onlySec = false; } });
       if (onlyDepot) chips.push({ label: 'Mein Depot', clear: () => { onlyDepot = false; } });
       selectedThemes.forEach(n => chips.push({ label: 'Thema: ' + n, clear: () => { selectedThemes.delete(n); } }));
       selectedActions.forEach(v => chips.push({ label: `Handlung: ${v}`, clear: () => { selectedActions.delete(v); } }));
@@ -2610,14 +2608,13 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         if (onlyStocktwits && !s.stocktwitsTrending) return false;
         if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen')) return false;
         if (onlyBuildup && s.buildupLevel !== 'Aufgeladen') return false;
-        if (onlyWsb && !s.wsbTrend) return false;
-        if (onlySec && !s.sec8kRecent) return false;
         if (onlyDepot && !depotSet.has(s.ticker)) return false;
         if (selectedThemes.size && !themeMatch(s.ticker)) return false;
         if (selectedActions.size && !selectedActions.has(s.aktion)) return false;
         if (selectedRegions.size && !selectedRegions.has(s.region)) return false;
         if (onlySafeEntry && !safe) return false;
         if (onlyCore && !s.is_core) return false;
+        if (onlyContrarian && !isContrarianCandidate(s)) return false;
         if (selectedSector && s.sector !== selectedSector) return false;
         if (selectedIndustry && s.industry !== selectedIndustry && s.sector !== selectedIndustry) return false;
         if (selectedRatings.size && !selectedRatings.has(s.rating)) return false;
@@ -3587,8 +3584,6 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       onlyStocktwits = false;
       onlyCatalyst = false;
       onlyBuildup = false;
-      onlyWsb = false;
-      onlySec = false;
       onlyDepot = false;
       selectedThemes.clear();
       selectedActions.clear();
@@ -3597,6 +3592,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       onlyOutperformers = false;
       onlyNearZone1 = false;
       onlyCore = false;
+      onlyContrarian = false;
       activePreset = null;
       sortKey = 'tech_score';
       sortAsc = false;
@@ -3681,22 +3677,6 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       clearActivePreset();
       onlyBuildup = !onlyBuildup;
       buildupBtn.classList.toggle('active', onlyBuildup);
-      render();
-    });
-
-    const wsbBtn = document.getElementById('wsbToggle');
-    wsbBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlyWsb = !onlyWsb;
-      wsbBtn.classList.toggle('active', onlyWsb);
-      render();
-    });
-
-    const secBtn = document.getElementById('secToggle');
-    secBtn.addEventListener('click', () => {
-      clearActivePreset();
-      onlySec = !onlySec;
-      secBtn.classList.toggle('active', onlySec);
       render();
     });
 
@@ -3915,20 +3895,5 @@ body.hide-radar #sectorRadarBar{display:none !important;}
 
     loadData();
   </script>
-<script>
-(function(){
-  const mq = window.matchMedia('(max-width:900px)');
-  const tr = document.querySelector('.toolbar-right');
-  const panel = document.querySelector('.filter-panel');
-  if (!tr || !panel) return;
-  const home = tr.parentElement;
-  function place(){
-    if (mq.matches) { panel.appendChild(tr); tr.classList.add('in-panel'); }
-    else { home.appendChild(tr); tr.classList.remove('in-panel'); }
-  }
-  place();
-  mq.addEventListener('change', place);
-})();
-</script>
 </body>
 </html>

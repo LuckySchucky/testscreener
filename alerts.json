@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-07T11:20:11.900717+00:00",
+ "generated": "2026-12-07T11:42:52.856917+00:00",
  "alerts": [
   {
    "key": "anomaly|ATRC|2026-12-07",
@@ -27,19 +27,19 @@
    "text": "Alarm: Alvotech (ALVO) 4.21 USD · Volumen 5.6x, Tag +19 %"
   },
   {
-   "key": "focus|KO|2026-12-07",
+   "key": "focus|VRTX|2026-12-07",
    "prio": 3,
-   "text": "Neu in Fokus: Coca-Cola Company (The) (KO) 95.72 USD · Score 85.8 · Zone 89.94 – 93.65 · CRV 1.82"
+   "text": "Neu in Fokus: Vertex Pharmaceuticals Incorpor (VRTX) 547.34 USD · Score 84.0 · Zone 511.35 – 532.44 · CRV 1.76"
   },
   {
-   "key": "focus|JNJ|2026-12-07",
+   "key": "focus|A|2026-12-07",
    "prio": 3,
-   "text": "Neu in Fokus: Johnson & Johnson (JNJ) 268.29 USD · Score 82.8 · Zone 258.59 – 269.25 · CRV 1.7"
+   "text": "Neu in Fokus: Agilent Technologies, Inc. (A) 184.37 USD · Score 93.6 · Zone 169.77 – 176.77 · CRV 2.28"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-07",
    "prio": 3,
-   "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.6 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.5x)"
+   "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.62 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.5x)"
   },
   {
    "key": "anomaly|RKT|2026-12-07",

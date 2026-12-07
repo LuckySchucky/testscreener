@@ -2259,6 +2259,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         history: Array.isArray(s.history) ? s.history.map(Number).filter(Number.isFinite) : [],
         sma50Series: Array.isArray(s.sma50Series) ? s.sma50Series : [],
         rsiSeries: Array.isArray(s.rsiSeries) ? s.rsiSeries : [],
+        sma200Series: Array.isArray(s.sma200Series) ? s.sma200Series : [],
         volSeries: Array.isArray(s.volSeries) ? s.volSeries : [],
         volAvgSeries: Array.isArray(s.volAvgSeries) ? s.volAvgSeries : []
       };
@@ -3212,6 +3213,8 @@ body.hide-radar #sectorRadarBar{display:none !important;}
 
       const sma50Pts = s.sma50Series || [];
       const rsiPts = s.rsiSeries || [];
+      const sma200Pts = s.sma200Series || [];
+      const hasSma200Line = sma200Pts.length === n && sma200Pts.some(v => v != null && Number.isFinite(Number(v)));
       const volPts = (s.volSeries || []).map(Number);
       const volAvgPts = s.volAvgSeries || [];
       const sma200Val = Number(s.sma200);
@@ -3233,7 +3236,8 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       const ptMax = Math.max(...pts);
       const ptMin = Math.min(...pts);
       const allVals = [...pts, ...sma50Pts.filter(v => v != null && Number.isFinite(Number(v))).map(Number)];
-      if (Number.isFinite(sma200Val)) allVals.push(sma200Val);
+      if (hasSma200Line) sma200Pts.filter(v => v != null && Number.isFinite(Number(v))).forEach(v => allVals.push(Number(v)));
+      else if (Number.isFinite(sma200Val)) allVals.push(sma200Val);
       if (Number.isFinite(stopVal)) allVals.push(stopVal);
       if (!isLong) {
         if (Number.isFinite(zones?.s1Low)) allVals.push(zones.s1Low);
@@ -3324,7 +3328,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       };
 
       if (Number.isFinite(stopVal)) hLine(stopVal, '#ef4444', [3, 3], 'Stopp');
-      if (Number.isFinite(sma200Val)) hLine(sma200Val, '#f59e0b', [5, 5], 'SMA 200', 1.3);
+      if (!hasSma200Line && Number.isFinite(sma200Val)) hLine(sma200Val, '#f59e0b', [5, 5], 'SMA 200', 1.3);
       if (t2 != null) hLine(t2, '#6ee7b7', [2, 4], 'Ziel 2');
       if (t1 != null) hLine(t1, '#34d399', [2, 4], 'Ziel 1');
 
@@ -3356,6 +3360,25 @@ body.hide-radar #sectorRadarBar{display:none !important;}
           if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
         });
         ctx.stroke();
+      }
+
+      if (hasSma200Line) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        let st200 = false;
+        sma200Pts.forEach((v, i) => {
+          if (v == null || !Number.isFinite(Number(v))) return;
+          const x = xAt(i);
+          const y = yForPrice(Number(v));
+          if (!st200) { ctx.moveTo(x, y); st200 = true; } else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        const last200 = [...sma200Pts].reverse().find(v => v != null && Number.isFinite(Number(v)));
+        if (last200 != null) {
+          chartTag(ctx, `SMA200 ${chartFmt(Number(last200))}`, padL + w + 4, Math.max(topY + 6, Math.min(priceBottom - 6, yForPrice(Number(last200)))), '#f59e0b', '#0b1120');
+        }
       }
 
       ctx.strokeStyle = '#10b981';
@@ -3403,7 +3426,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         ctx.textAlign = 'left';
         ctx.fillText('Volumen', padL + 3, volTop + 6);
         volPts.forEach((v, i) => {
-          const up = i === 0 ? pts[i] >= pts[i] : pts[i] >= pts[i - 1];
+          const up = i === 0 ? true : pts[i] >= pts[i - 1];
           const avg = volAvgPts[i] != null ? Number(volAvgPts[i]) : null;
           const spike = avg != null && avg > 0 && v >= avg * 1.5;
           const base = up ? '16, 185, 129' : '239, 68, 68';
@@ -3495,6 +3518,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         ];
         if (daysAgo > 0) lines.push(`${chg >= 0 ? '+' : ''}${chg.toFixed(1).replace('.', ',')} % ggü. heute`);
         if (sma50Pts.length === n && sma50Pts[hoverIdx] != null) lines.push(`SMA 50 ${chartFmt(Number(sma50Pts[hoverIdx]))}`);
+        if (hasSma200Line && sma200Pts[hoverIdx] != null) lines.push(`SMA 200 ${chartFmt(Number(sma200Pts[hoverIdx]))}`);
         if (volPts.length === n && volPts[hoverIdx] > 0) {
           const a = volAvgPts[hoverIdx] != null ? Number(volAvgPts[hoverIdx]) : null;
           lines.push(`Vol ${volPts[hoverIdx].toLocaleString('de-DE')} Tsd.` + (a ? ` (${(volPts[hoverIdx] / a).toFixed(1).replace('.', ',')}x Ø)` : ''));

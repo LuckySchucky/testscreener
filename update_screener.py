@@ -1794,6 +1794,7 @@ def score_stock(
     rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in tail_rsi.tolist()]
     vol_pts = [int(round(float(x) / 1000.0)) if pd.notna(x) else 0 for x in volume.tail(60).tolist()]
     vol_avg_pts = [int(round(float(x) / 1000.0)) if pd.notna(x) else None for x in volume.rolling(20).mean().tail(60).tolist()]
+    sma200_pts = [round(float(x), 2) if pd.notna(x) else None for x in close.rolling(200).mean().tail(60).tolist()]
 
     anomaly = detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200)
     buildup = detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50)
@@ -1904,6 +1905,7 @@ def score_stock(
         "history": history_pts,
         "sma50Series": sma50_pts,
         "rsiSeries": rsi_pts,
+        "sma200Series": sma200_pts if len(sma200_pts) == len(history_pts) else [],
         "volSeries": vol_pts if len(vol_pts) == len(history_pts) else [],
         "volAvgSeries": vol_avg_pts if len(vol_avg_pts) == len(history_pts) else [],
     }

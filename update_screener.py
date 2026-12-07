@@ -2048,7 +2048,7 @@ GNEWS_EDITIONS = {
     ".PA": {"hl": "fr", "gl": "FR", "ceid": "FR:fr", "word": "action"},
 }
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
-GDELT_MAX_CALLS = 20
+GDELT_MAX_CALLS = 0
 GDELT_PER_STOCK = 3
 GDELT_PAUSE_S = 5.5
 GDELT_TIME_BUDGET_S = 140

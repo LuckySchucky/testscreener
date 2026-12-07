@@ -2287,6 +2287,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         sma200Series: Array.isArray(s.sma200Series) ? s.sma200Series : [],
         volSeries: Array.isArray(s.volSeries) ? s.volSeries : [],
         volAvgSeries: Array.isArray(s.volAvgSeries) ? s.volAvgSeries : [],
+        srZones: Array.isArray(s.srZones) ? s.srZones : [],
         piotroski: s.piotroski || null
       };
 
@@ -2420,6 +2421,15 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       const names = { roa: 'ROA > 0', cfo: 'Cashflow > 0', droa: 'ROA steigt', accrual: 'Cashflow > Gewinn', dlever: 'Schulden sinken', dliquid: 'Liquidität steigt', shares: 'keine neuen Aktien', dmargin: 'Bruttomarge steigt', dturn: 'Umschlag steigt' };
       const fails = Object.keys(names).filter(k => p.tests && p.tests[k] === 0).map(k => names[k]);
       return `${p.score}/${p.max}` + (fails.length ? ` · offen: ${fails.join(', ')}` : '');
+    }
+
+    function srText(s) {
+      const z = Array.isArray(s.srZones) ? s.srZones : [];
+      if (!z.length) return '—';
+      const r = z.find(x => x.type === 'R');
+      const u = z.find(x => x.type === 'S');
+      const fmt = x => `${chartFmt(x.low)}–${chartFmt(x.high)} (${x.touches}x)`;
+      return `${r ? 'W ' + fmt(r) : 'W —'} / ${u ? 'U ' + fmt(u) : 'U —'}`;
     }
 
     function isContrarianCandidate(s) {
@@ -3096,6 +3106,8 @@ body.hide-radar #sectorRadarBar{display:none !important;}
           <span><i class="legend-dot" style="background:#38bdf8;"></i>SMA 50</span>
           <span><i class="legend-dot" style="background:#f59e0b;"></i>SMA 200</span>
           <span><i class="legend-dot" style="background:#ef4444;"></i>Short-Zone &amp; Stopp</span>
+          <span><i class="legend-dot" style="background:#ef4444;opacity:.6;"></i>Widerstandszone</span>
+          <span><i class="legend-dot" style="background:#38bdf8;opacity:.6;"></i>Unterstützungszone</span>
           <span><i class="legend-dot" style="background:#94a3b8;"></i>Volumen &amp; 20T-Schnitt (heller = ≥ 1,5x)</span>
           <span><i class="legend-dot" style="background:#a78bfa;"></i>RSI (14) unten</span>
         `;
@@ -3131,6 +3143,8 @@ body.hide-radar #sectorRadarBar{display:none !important;}
           <span><i class="legend-dot" style="background:#f59e0b;"></i>SMA 200</span>
           <span><i class="legend-dot" style="background:#ef4444;"></i>Long-Stopp</span>
           <span><i class="legend-dot" style="background:#34d399;"></i>Ziel 1 / 2</span>
+          <span><i class="legend-dot" style="background:#ef4444;opacity:.6;"></i>Widerstandszone</span>
+          <span><i class="legend-dot" style="background:#38bdf8;opacity:.6;"></i>Unterstützungszone</span>
           <span><i class="legend-dot" style="background:#94a3b8;"></i>Volumen &amp; 20T-Schnitt (heller = ≥ 1,5x)</span>
           <span><i class="legend-dot" style="background:#a78bfa;"></i>RSI (14) unten</span>
         `;
@@ -3155,6 +3169,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         <div class="metric-item"><span>RSI (14) / Ø Volumen</span><strong>${s.rsi ?? '—'} / ${formatVol(s.avgVolume)}</strong></div>
         <div class="metric-item"><span>Forward KGV / Umsatz %</span><strong>${s.forwardPE} / ${s.revGrowth != null ? s.revGrowth + '%' : '—'}</strong></div>
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
+        <div class="metric-item"><span>Widerstand (W) / Unterstützung (U)</span><strong>${srText(s)}</strong></div>
         <div class="metric-item"><span>Piotroski F-Score (SEC, US)</span><strong>${pioText(s)}</strong></div>
       `;
 
@@ -3260,6 +3275,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       const hasSma200Line = sma200Pts.length === n && sma200Pts.some(v => v != null && Number.isFinite(Number(v)));
       const volPts = (s.volSeries || []).map(Number);
       const volAvgPts = s.volAvgSeries || [];
+      const srAll = Array.isArray(s.srZones) ? s.srZones : [];
       const sma200Val = Number(s.sma200);
       const stopVal = dir === 'short' ? Number(zones?.shortStop) : Number(zones?.stopLoss);
       const isLong = dir !== 'short';
@@ -3281,6 +3297,9 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       const allVals = [...pts, ...sma50Pts.filter(v => v != null && Number.isFinite(Number(v))).map(Number)];
       if (hasSma200Line) sma200Pts.filter(v => v != null && Number.isFinite(Number(v))).forEach(v => allVals.push(Number(v)));
       else if (Number.isFinite(sma200Val)) allVals.push(sma200Val);
+      const lastPx = pts[pts.length - 1];
+      const srShown = srAll.filter(z => z.type !== 'I' && z.low > lastPx * 0.6 && z.high < lastPx * 1.6).slice(0, 4);
+      srShown.forEach(z => { allVals.push(z.low); allVals.push(z.high); });
       if (Number.isFinite(stopVal)) allVals.push(stopVal);
       if (!isLong) {
         if (Number.isFinite(zones?.s1Low)) allVals.push(zones.s1Low);
@@ -3344,6 +3363,18 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         ctx.textAlign = 'left';
         ctx.fillText(isLong ? 'Kaufzone 1' : 'Short-Zone', padL + 6, Math.min(y1, y2) + Math.min(bh / 2, 8));
       }
+
+      srShown.forEach(z => {
+        const yTop = yForPrice(z.high);
+        const yBot = yForPrice(z.low);
+        const bh = Math.max(3, Math.abs(yBot - yTop));
+        const isR = z.type === 'R';
+        ctx.fillStyle = isR ? 'rgba(239, 68, 68, 0.12)' : 'rgba(56, 189, 248, 0.12)';
+        ctx.fillRect(padL, Math.min(yTop, yBot), w, bh);
+        ctx.fillStyle = isR ? 'rgba(248, 113, 113, 0.9)' : 'rgba(125, 211, 252, 0.9)';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${isR ? 'Widerstand' : 'Unterstützung'} ${chartFmt(z.low)}–${chartFmt(z.high)} · ${z.touches}x`, padL + w - 4, Math.min(yTop, yBot) + Math.min(bh / 2, 8));
+      });
 
       let stackTop = 0;
       let stackBottom = 0;

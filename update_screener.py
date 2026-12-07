@@ -1375,6 +1375,60 @@ def evaluate_market_regime(sp500_hist: pd.DataFrame | None) -> dict:
     }
 
 
+def compute_sr_zones(high, low, close, price: float, atr: float, lookback: int = 250, k: int = 5) -> list[dict]:
+    """Unterstuetzungs-/Widerstandszonen aus Umkehrpunkten (Hoch-/Tiefpunkte), gebuendelt nach Naehe.
+    Reine Rechenregel, keine Prognose. Liefert bis zu 2 Zonen je Seite (Typ 'R' oben, 'S' unten)."""
+    try:
+        h_ = [float(x) for x in high.tail(lookback).tolist()]
+        l_ = [float(x) for x in low.tail(lookback).tolist()]
+    except Exception:
+        return []
+    atr = float(atr) if atr is not None and atr == atr else 0.0
+    n = len(h_)
+    if n < 2 * k + 10 or price <= 0:
+        return []
+    tol = max(0.5 * (atr or 0.0), price * 0.012)
+    pivots = []
+    for i in range(k, n - k):
+        if h_[i] >= max(h_[i - k:i + k + 1]):
+            pivots.append((h_[i], i))
+        if l_[i] <= min(l_[i - k:i + k + 1]):
+            pivots.append((l_[i], i))
+    if len(pivots) < 2:
+        return []
+    pivots.sort()
+    clusters, cur = [], [pivots[0]]
+    for p in pivots[1:]:
+        if p[0] - cur[-1][0] <= tol:
+            cur.append(p)
+        else:
+            clusters.append(cur)
+            cur = [p]
+    clusters.append(cur)
+    zones = []
+    for c in clusters:
+        prices = [p[0] for p in c]
+        lo, hi = min(prices), max(prices)
+        pad = max(0.0, (0.5 * (atr or 0.0)) - (hi - lo) / 2.0) if (hi - lo) < 0.5 * (atr or 0.0) else 0.0
+        lo -= pad
+        hi += pad
+        touches = len(c)
+        last_i = max(p[1] for p in c)
+        zones.append({"low": lo, "high": hi, "touches": touches, "age": n - 1 - last_i})
+    res = [z for z in zones if z["low"] > price * 1.003 and z["touches"] >= 2]
+    sup = [z for z in zones if z["high"] < price * 0.997 and z["touches"] >= 2]
+    res.sort(key=lambda z: z["low"])
+    sup.sort(key=lambda z: z["high"], reverse=True)
+    inside = [z for z in zones if z["low"] * 0.997 <= price <= z["high"] * 1.003 and z["touches"] >= 2]
+    out = []
+    for kind, lst in (("R", res[:2]), ("S", sup[:2])):
+        for z in lst:
+            out.append({"type": kind, "low": round(z["low"], 2), "high": round(z["high"], 2), "touches": z["touches"], "age": z["age"]})
+    for z in inside[:1]:
+        out.append({"type": "I", "low": round(z["low"], 2), "high": round(z["high"], 2), "touches": z["touches"], "age": z["age"]})
+    return out
+
+
 def score_stock(
     sym: str,
     hist: pd.DataFrame,
@@ -1798,6 +1852,10 @@ def score_stock(
     vol_pts = [int(round(float(x) / 1000.0)) if pd.notna(x) else 0 for x in volume.tail(60).tolist()]
     vol_avg_pts = [int(round(float(x) / 1000.0)) if pd.notna(x) else None for x in volume.rolling(20).mean().tail(60).tolist()]
     sma200_pts = [round(float(x), 2) if pd.notna(x) else None for x in close.rolling(200).mean().tail(60).tolist()]
+    try:
+        sr_zones = compute_sr_zones(high, low, close, price, atr14)
+    except Exception:
+        sr_zones = []
 
     anomaly = detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200)
     buildup = detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50)
@@ -1911,6 +1969,7 @@ def score_stock(
         "sma200Series": sma200_pts if len(sma200_pts) == len(history_pts) else [],
         "volSeries": vol_pts if len(vol_pts) == len(history_pts) else [],
         "volAvgSeries": vol_avg_pts if len(vol_avg_pts) == len(history_pts) else [],
+        "srZones": sr_zones,
     }
 
 
@@ -2611,7 +2670,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
                 base_news, upg = _base_of(sym)
                 enriched_map[sym] = (merge_news(base_news, g_map[sym], []), upg)
                 done["gnewsAt"].add(sym)
-    if d_items:
+    if d_items and GDELT_MAX_CALLS > 0:
         print(f"Zusatz-News (GDELT) für {min(len(d_items), GDELT_MAX_CALLS)} Werte...")
         d_map = fetch_gdelt_news(d_items)
         for sym, _name in d_items:

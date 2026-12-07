@@ -6,7 +6,6 @@
   "ASPI",
   "NUAI",
   "BBW",
-  "AI",
   "SLS",
   "LSCC",
   "NTSK",
@@ -21,6 +20,7 @@
   "APMD",
   "BLZE",
   "TLS",
+  "INFQ",
   "OBX",
   "CAL",
   "EROC",
@@ -59,7 +59,6 @@
   "ATEN",
   "RLMD",
   "SEI",
-  "BB",
   "DNTH",
   "RCAT",
   "QTTB",
@@ -111,7 +110,6 @@
   "GEO",
   "PLTK",
   "TNGX",
-  "CRCL",
   "QLYS",
   "FLO",
   "BGS",
@@ -207,7 +205,6 @@
   "GLUE",
   "DFH",
   "ABX",
-  "FLY",
   "RBRK",
   "ATI",
   "ONT",
@@ -223,6 +220,7 @@
   "GTN",
   "CNM",
   "EQPT",
+  "VSTM",
   "AMBQ",
   "SBET",
   "AMPL",
@@ -255,7 +253,6 @@
   "STLN",
   "RMNI",
   "XERS",
-  "SN",
   "INSM",
   "BNTX",
   "GDS",
@@ -349,7 +346,10 @@
   "MRAM",
   "PSO",
   "ELF",
-  "AGI"
+  "AGI",
+  "CODI",
+  "ARHS",
+  "INSP"
  ],
  "list": [
   "GKOS",
@@ -2840,5 +2840,5 @@
   "INBX"
  ],
  "list_updated": "2026-12-01T10:29:32.576238+00:00",
- "scan_updated": "2026-12-06T17:40:00.392116+00:00"
+ "scan_updated": "2026-12-07T07:46:10.872920+00:00"
 }

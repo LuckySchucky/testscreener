@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>AlphaPulse · Rückblick-Test</title>
+<style>
+:root{--bg:#0b1120;--surface:#111a2e;--border:#26334d;--text:#f1f5f9;--muted:#94a3b8;--green:#34d399;--red:#f87171;--accent:#10b981;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding:24px max(16px,env(safe-area-inset-right)) 60px max(16px,env(safe-area-inset-left));line-height:1.5;}
+.wrap{max-width:1100px;margin:0 auto;}
+h1{font-size:22px;margin-bottom:4px;}
+.sub{color:var(--muted);font-size:13px;margin-bottom:18px;}
+a.back{display:inline-block;margin-bottom:14px;color:var(--accent);text-decoration:none;font-size:13px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px;}
+.card h2{font-size:15px;margin-bottom:8px;}
+.card p,.card li{font-size:13px;color:var(--muted);}
+.card ul{padding-left:18px;}
+.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface);}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:820px;}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap;}
+th:first-child,td:first-child{text-align:left;}
+thead th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;}
+.hgroup th{text-align:center;border-bottom:none;color:var(--text);}
+.pos{color:var(--green);}.neg{color:var(--red);}
+.low{opacity:.55;}
+.small{display:block;font-size:11px;color:var(--muted);}
+#msg{padding:24px;text-align:center;color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./index.html">← Zurück zum Scanner</a>
+  <h1>Rückblick-Test</h1>
+  <div class="sub" id="meta">Lade …</div>
+
+  <div class="card">
+    <h2>So liest du die Tabelle</h2>
+    <ul>
+      <li>Jede Zeile ist ein Signal. Beim ersten Auftreten wird der Wert mit Datum gespeichert. Die gleiche Aktie zählt für dasselbe Signal erst nach 14 Tagen erneut.</li>
+      <li>Danach wird gemessen, wie sich der Schlusskurs nach 5, 10 und 20 Handelstagen entwickelt hat. <strong>Ø</strong> ist die mittlere Rendite, <strong>Treffer</strong> der Anteil mit Plus, <strong>Über Markt</strong> die mittlere Rendite abzüglich des Vergleichsindex.</li>
+      <li>Bei „Short-Kandidat“ ist das Vorzeichen gedreht: ein Plus bedeutet, dass der Kurs gefallen ist.</li>
+      <li>Weniger als 30 ausgewertete Fälle sind blass dargestellt. Das sind Zufallsschwankungen, kein Beleg.</li>
+    </ul>
+  </div>
+
+  <div class="scroll" id="tableBox"><div id="msg">Lade Daten …</div></div>
+
+  <div class="card" style="margin-top:16px;">
+    <h2>Grenzen</h2>
+    <ul>
+      <li>Es zählen nur Signale ab dem Start der Aufzeichnung. Vorherige Zeiträume fehlen.</li>
+      <li>Die Signale überlappen sich (zum Beispiel ist fast jede Aufgeladen-Aktie auch ein Kaufsignal), und alle fallen in dieselbe Marktphase. Verlass dich nicht auf einzelne Zeilen.</li>
+      <li>Kosten, Spreads und Steuern sind nicht eingerechnet. Das ist eine Auswertung der Kurse, keine Anlageempfehlung.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const ORDER = ['Aufgeladen','Aufbau','Anomalie-Alarm','Anomalie','Kaufzone aktiv','Kaufsignal','Short-Kandidat'];
+const MIN_N = 30;
+
+function pct(v, signed) {
+  if (v === undefined || v === null || !Number.isFinite(v)) return '—';
+  const s = v.toFixed(1).replace('.', ',') + ' %';
+  return signed && v > 0 ? '+' + s : s;
+}
+function cls(v) {
+  if (v === undefined || v === null || !Number.isFinite(v)) return '';
+  return v > 0 ? 'pos' : (v < 0 ? 'neg' : '');
+}
+
+function render(bt) {
+  const hs = bt.horizons || [5, 10, 20];
+  const sigs = bt.signals || {};
+  const names = [...ORDER.filter(n => sigs[n]), ...Object.keys(sigs).filter(n => !ORDER.includes(n))];
+  document.getElementById('meta').textContent =
+    `Stand ${bt.updated_at || '—'} · Aufzeichnung seit ${bt.since || '—'} · ${bt.entries || 0} Signale insgesamt`;
+  if (!names.length) {
+    document.getElementById('tableBox').innerHTML = '<div id="msg">Noch keine Signale aufgezeichnet.</div>';
+    return;
+  }
+  let head1 = '<tr class="hgroup"><th></th><th></th>' + hs.map(h => `<th colspan="4">nach ${h} Handelstagen</th>`).join('') + '</tr>';
+  let head2 = '<tr><th>Signal</th><th>Signale</th>' + hs.map(() => '<th>Fälle</th><th>Ø</th><th>Treffer</th><th>Über Markt</th>').join('') + '</tr>';
+  let rows = names.map(n => {
+    const r = sigs[n];
+    let cells = hs.map(h => {
+      const c = r['h' + h] || {};
+      const low = !c.n || c.n < MIN_N ? ' low' : '';
+      return `<td class="${low.trim()}">${c.n || 0}</td>` +
+        `<td class="${cls(c.mean)}${low}">${pct(c.mean, true)}</td>` +
+        `<td class="${low.trim()}">${c.hit !== undefined ? pct(c.hit) : '—'}</td>` +
+        `<td class="${cls(c.meanEx)}${low}">${pct(c.meanEx, true)}</td>`;
+    }).join('');
+    const label = n === 'Short-Kandidat' ? n + '<span class="small">Vorzeichen gedreht</span>' : n;
+    return `<tr><td>${label}</td><td>${r.n}</td>${cells}</tr>`;
+  }).join('');
+  document.getElementById('tableBox').innerHTML = `<table><thead>${head1}${head2}</thead><tbody>${rows}</tbody></table>`;
+}
+
+fetch('./backtest.json?t=' + Date.now(), { cache: 'no-store' })
+  .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(render)
+  .catch(() => {
+    document.getElementById('meta').textContent = 'Noch keine Auswertung vorhanden.';
+    document.getElementById('tableBox').innerHTML = '<div id="msg">backtest.json wurde noch nicht erzeugt. Sie entsteht beim nächsten Lauf von update_screener.py.</div>';
+  });
+</script>
+</body>
+</html>

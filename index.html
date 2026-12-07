@@ -1146,7 +1146,7 @@
 
     canvas {
       width: 100%;
-      height: 280px;
+      height: 340px;
       cursor: crosshair;
       touch-action: pan-y;
       background: var(--bg-card);
@@ -1583,7 +1583,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       <div class="verdict-banner" id="mVerdict"></div>
       <div class="zones-grid" id="mZones"></div>
       <div class="chart-legend" id="mChartLegend"></div>
-      <canvas id="priceChart" width="760" height="280"></canvas>
+      <canvas id="priceChart" width="760" height="340"></canvas>
       <div class="metrics-grid" id="mMetrics"></div>
 
       <div class="checklist-box">
@@ -2258,7 +2258,9 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         sellZoneMid: s.sellZoneMid ?? null,
         history: Array.isArray(s.history) ? s.history.map(Number).filter(Number.isFinite) : [],
         sma50Series: Array.isArray(s.sma50Series) ? s.sma50Series : [],
-        rsiSeries: Array.isArray(s.rsiSeries) ? s.rsiSeries : []
+        rsiSeries: Array.isArray(s.rsiSeries) ? s.rsiSeries : [],
+        volSeries: Array.isArray(s.volSeries) ? s.volSeries : [],
+        volAvgSeries: Array.isArray(s.volAvgSeries) ? s.volAvgSeries : []
       };
 
       const z = computeFallbackZones(base);
@@ -3051,6 +3053,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
           <span><i class="legend-dot" style="background:#38bdf8;"></i>SMA 50</span>
           <span><i class="legend-dot" style="background:#f59e0b;"></i>SMA 200</span>
           <span><i class="legend-dot" style="background:#ef4444;"></i>Short-Zone &amp; Stopp</span>
+          <span><i class="legend-dot" style="background:#94a3b8;"></i>Volumen &amp; 20T-Schnitt (heller = ≥ 1,5x)</span>
           <span><i class="legend-dot" style="background:#a78bfa;"></i>RSI (14) unten</span>
         `;
       } else {
@@ -3085,6 +3088,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
           <span><i class="legend-dot" style="background:#f59e0b;"></i>SMA 200</span>
           <span><i class="legend-dot" style="background:#ef4444;"></i>Long-Stopp</span>
           <span><i class="legend-dot" style="background:#34d399;"></i>Ziel 1 / 2</span>
+          <span><i class="legend-dot" style="background:#94a3b8;"></i>Volumen &amp; 20T-Schnitt (heller = ≥ 1,5x)</span>
           <span><i class="legend-dot" style="background:#a78bfa;"></i>RSI (14) unten</span>
         `;
       }
@@ -3193,7 +3197,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
 
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       const cssW = canvas.clientWidth || 760;
-      const cssH = 280;
+      const cssH = 340;
       if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
         canvas.width = Math.round(cssW * dpr);
         canvas.height = Math.round(cssH * dpr);
@@ -3208,6 +3212,8 @@ body.hide-radar #sectorRadarBar{display:none !important;}
 
       const sma50Pts = s.sma50Series || [];
       const rsiPts = s.rsiSeries || [];
+      const volPts = (s.volSeries || []).map(Number);
+      const volAvgPts = s.volAvgSeries || [];
       const sma200Val = Number(s.sma200);
       const stopVal = dir === 'short' ? Number(zones?.shortStop) : Number(zones?.stopLoss);
       const isLong = dir !== 'short';
@@ -3217,7 +3223,9 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       const topY = 16;
       const priceH = 160;
       const priceBottom = topY + priceH;
-      const rsiTop = 214;
+      const volTop = 212;
+      const volH = 46;
+      const rsiTop = 276;
       const rsiH = 52;
       const w = cssW - padL - padR;
       const xAt = i => padL + (i / (n - 1)) * w;
@@ -3387,6 +3395,42 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       ctx.fill();
       chartTag(ctx, chartFmt(pts[n - 1]), padL + w + 4, lastY, '#10b981', '#06251b');
 
+      if (volPts.length === n && volPts.some(v => v > 0)) {
+        const vMax = Math.max(...volPts, ...volAvgPts.filter(v => v != null).map(Number), 1);
+        const yVol = v => volTop + volH - (Math.max(0, v) / vMax) * volH;
+        const barW = Math.max(1.5, (w / n) * 0.7);
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'left';
+        ctx.fillText('Volumen', padL + 3, volTop + 6);
+        volPts.forEach((v, i) => {
+          const up = i === 0 ? pts[i] >= pts[i] : pts[i] >= pts[i - 1];
+          const avg = volAvgPts[i] != null ? Number(volAvgPts[i]) : null;
+          const spike = avg != null && avg > 0 && v >= avg * 1.5;
+          const base = up ? '16, 185, 129' : '239, 68, 68';
+          ctx.fillStyle = `rgba(${base}, ${spike ? 0.95 : 0.45})`;
+          const y = yVol(v);
+          ctx.fillRect(xAt(i) - barW / 2, y, barW, volTop + volH - y);
+        });
+        if (volAvgPts.length === n) {
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          let st = false;
+          volAvgPts.forEach((v, i) => {
+            if (v == null) return;
+            const x = xAt(i), y = yVol(Number(v));
+            if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+        const lastV = volPts[n - 1];
+        const lastA = volAvgPts.length === n && volAvgPts[n - 1] != null ? Number(volAvgPts[n - 1]) : null;
+        if (lastA && lastA > 0) {
+          const ratio = lastV / lastA;
+          chartTag(ctx, `Vol ${ratio.toFixed(1).replace('.', ',')}x`, padL + w + 4, Math.max(volTop + 8, Math.min(volTop + volH - 8, yVol(lastV))), ratio >= 1.5 ? '#f59e0b' : '#475569', '#0b1120');
+        }
+      }
+
       const yForRsi = r => rsiTop + rsiH - (Math.max(0, Math.min(100, r)) / 100) * rsiH;
       ctx.fillStyle = 'rgba(167, 139, 250, 0.07)';
       ctx.fillRect(padL, yForRsi(70), w, yForRsi(30) - yForRsi(70));
@@ -3451,6 +3495,10 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         ];
         if (daysAgo > 0) lines.push(`${chg >= 0 ? '+' : ''}${chg.toFixed(1).replace('.', ',')} % ggü. heute`);
         if (sma50Pts.length === n && sma50Pts[hoverIdx] != null) lines.push(`SMA 50 ${chartFmt(Number(sma50Pts[hoverIdx]))}`);
+        if (volPts.length === n && volPts[hoverIdx] > 0) {
+          const a = volAvgPts[hoverIdx] != null ? Number(volAvgPts[hoverIdx]) : null;
+          lines.push(`Vol ${volPts[hoverIdx].toLocaleString('de-DE')} Tsd.` + (a ? ` (${(volPts[hoverIdx] / a).toFixed(1).replace('.', ',')}x Ø)` : ''));
+        }
         if (rsiPts.length === n && rsiPts[hoverIdx] != null) lines.push(`RSI ${Math.round(Number(rsiPts[hoverIdx]))}`);
         ctx.font = '11px Inter, system-ui, sans-serif';
         const bw = Math.max(...lines.map(t => ctx.measureText(t).width)) + 16;

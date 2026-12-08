@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-08T03:53:02.163513+00:00",
+ "generated": "2026-12-08T07:10:25.054124+00:00",
  "alerts": [
   {
    "key": "anomaly|AGXI|2026-12-08",
@@ -15,6 +15,11 @@
    "key": "anomaly|SNG.DE|2026-12-08",
    "prio": 4,
    "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
+  },
+  {
+   "key": "focus|HRB|2026-12-08",
+   "prio": 3,
+   "text": "Neu in Fokus: H&R Block, Inc. (HRB) 51.02 USD · Score 91.6 · Zone 45.59 – 47.47 · CRV 2.77"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-08",

@@ -1,60 +1,55 @@
 {
- "generated": "2026-12-08T07:10:25.054124+00:00",
+ "generated": "2026-12-08T19:40:35.248441+00:00",
  "alerts": [
   {
-   "key": "anomaly|AGXI|2026-12-08",
+   "key": "anomaly|MANU|2026-12-08",
    "prio": 4,
-   "text": "Alarm: Ace Green Holdings, Inc. Common Stock (AGXI) 130.0 USD · Volumen 13.6x, Tag +513 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: Manchester (MANU) 25.04 USD · Volumen 7.2x, Tag +18 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|MMSI|2026-12-08",
+   "key": "anomaly|YEXT|2026-12-08",
    "prio": 4,
-   "text": "Alarm: Merit Medical Systems, Inc. (MMSI) 91.09 USD · Volumen 3.5x, Tag +10 %, nahe 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: Yext, Inc. (YEXT) 9.12 USD · Volumen 2.5x, Tag +18 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|SNG.DE|2026-12-08",
-   "prio": 4,
-   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
-  },
-  {
-   "key": "focus|HRB|2026-12-08",
+   "key": "focus|APP|2026-12-08",
    "prio": 3,
-   "text": "Neu in Fokus: H&R Block, Inc. (HRB) 51.02 USD · Score 91.6 · Zone 45.59 – 47.47 · CRV 2.77"
+   "text": "Neu in Fokus: Applovin Corporation (APP) 420.0 USD · Score 91.6 · Zone 316.71 – 329.77 · CRV 8.79"
   },
   {
-   "key": "anomaly|CEC.DE|2026-12-08",
+   "key": "focus|VLTO|2026-12-08",
    "prio": 3,
-   "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.6 EUR · Volumen 4.0x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.2x)"
+   "text": "Neu in Fokus: Veralto Corp (VLTO) 118.13 USD · Score 94.8 · Zone 106.17 – 110.55 · CRV 3.04"
   },
   {
-   "key": "anomaly|IOT|2026-12-08",
+   "key": "focus|AMGN|2026-12-08",
    "prio": 3,
-   "text": "Früh: Samsara Inc. (IOT) 42.15 USD · stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Neu in Fokus: Amgen Inc. (AMGN) 482.59 USD · Score 93.6 · Zone 432.38 – 450.21 · CRV 1.67"
   },
   {
-   "key": "anomaly|SWBI|2026-12-08",
+   "key": "focus|RCL|2026-12-08",
    "prio": 3,
-   "text": "Früh: Smith & Wesson Brands, Inc. (SWBI) 15.82 USD · stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 326.92 USD · Score 93.6 · Zone 294.18 – 306.31 · CRV 2.46"
   },
   {
-   "key": "anomaly|DSGX|2026-12-08",
+   "key": "anomaly|FRHC|2026-12-08",
    "prio": 3,
-   "text": "Früh: The Descartes Systems Group Inc (DSGX) 89.82 USD · stiller Aufbau (3T-Vol 2.2x)"
+   "text": "Früh: Freedom Holding Corp. (FRHC) 169.52 USD · Tag +19 %, stiller Aufbau (3T-Vol 3.1x)"
   },
   {
-   "key": "anomaly|RKT|2026-12-08",
+   "key": "anomaly|LB|2026-12-08",
    "prio": 3,
-   "text": "Früh: Rocket Companies, Inc. (RKT) 15.13 USD · stiller Aufbau (3T-Vol 2.3x)"
+   "text": "Früh: LandBridge Corporation (LB) 80.21 USD · Volumen 2.4x, stiller Aufbau (3T-Vol 2.1x)"
   },
   {
-   "key": "charged|ECO|2026-12-08",
+   "key": "anomaly|SGHT|2026-12-08",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 86.97: Okeanis Eco Tankers Corp. (ECO) 84.42 USD · seit 6 Tagen eng"
+   "text": "Früh: Sight Sciences, Inc. (SGHT) 12.8 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
   },
   {
-   "key": "charged|BAX|2026-12-08",
+   "key": "charged|DHR|2026-12-08",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 27.58: Baxter International Inc. (BAX) 26.98 USD · seit 6 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 237.95: Danaher Corporation (DHR) 236.46 USD · seit 23 Tagen eng"
   }
  ]
 }

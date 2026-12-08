@@ -3298,7 +3298,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       if (hasSma200Line) sma200Pts.filter(v => v != null && Number.isFinite(Number(v))).forEach(v => allVals.push(Number(v)));
       else if (Number.isFinite(sma200Val)) allVals.push(sma200Val);
       const lastPx = pts[pts.length - 1];
-      const srShown = srAll.filter(z => z.type !== 'I' && z.low > lastPx * 0.6 && z.high < lastPx * 1.6).slice(0, 4);
+      const srShown = [srAll.find(z => z.type === 'R'), srAll.find(z => z.type === 'S')].filter(z => z && z.low > lastPx * 0.6 && z.high < lastPx * 1.6);
       srShown.forEach(z => { allVals.push(z.low); allVals.push(z.high); });
       if (Number.isFinite(stopVal)) allVals.push(stopVal);
       if (!isLong) {
@@ -3365,15 +3365,32 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       }
 
       srShown.forEach(z => {
-        const yTop = yForPrice(z.high);
-        const yBot = yForPrice(z.low);
-        const bh = Math.max(3, Math.abs(yBot - yTop));
-        const isR = z.type === 'R';
-        ctx.fillStyle = isR ? 'rgba(239, 68, 68, 0.12)' : 'rgba(56, 189, 248, 0.12)';
-        ctx.fillRect(padL, Math.min(yTop, yBot), w, bh);
-        ctx.fillStyle = isR ? 'rgba(248, 113, 113, 0.9)' : 'rgba(125, 211, 252, 0.9)';
-        ctx.textAlign = 'right';
-        ctx.fillText(`${isR ? 'Widerstand' : 'Unterstützung'} ${chartFmt(z.low)}–${chartFmt(z.high)} · ${z.touches}x`, padL + w - 4, Math.min(yTop, yBot) + Math.min(bh / 2, 8));
+      const yTop = yForPrice(z.high);
+      const yBot = yForPrice(z.low);
+      const y0 = Math.min(yTop, yBot);
+      const bh = Math.max(3, Math.abs(yBot - yTop));
+      const isR = z.type === 'R';
+      const col = isR ? '248,113,113' : '56,189,248';
+      ctx.save();
+      ctx.fillStyle = `rgba(${col},0.08)`;
+      ctx.fillRect(padL, y0, w, bh);
+      ctx.strokeStyle = `rgba(${col},0.55)`;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(padL, y0); ctx.lineTo(padL + w, y0);
+      ctx.moveTo(padL, y0 + bh); ctx.lineTo(padL + w, y0 + bh);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const txt = `${isR ? 'W' : 'U'} ${chartFmt(z.low)}–${chartFmt(z.high)}`;
+      ctx.font = 'bold 10px sans-serif';
+      const tw = ctx.measureText(txt).width + 8;
+      ctx.fillStyle = 'rgba(11,17,32,0.85)';
+      ctx.fillRect(padL + 2, y0 + bh / 2 - 7, tw, 14);
+      ctx.fillStyle = `rgb(${col})`;
+      ctx.textAlign = 'left';
+      ctx.fillText(txt, padL + 6, y0 + bh / 2 + 3);
+      ctx.restore();
       });
 
       let stackTop = 0;

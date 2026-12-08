@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-08T03:18:33.087191+00:00",
+ "generated": "2026-12-08T03:53:02.163513+00:00",
  "alerts": [
   {
    "key": "anomaly|AGXI|2026-12-08",
@@ -15,26 +15,6 @@
    "key": "anomaly|SNG.DE|2026-12-08",
    "prio": 4,
    "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 29.4 EUR · Volumen 2.1x, Tag +25 %, neues 52W-Hoch"
-  },
-  {
-   "key": "focus|PFE|2026-12-08",
-   "prio": 3,
-   "text": "Neu in Fokus: Pfizer, Inc. (PFE) 28.92 USD · Score 73.0 · Zone 27.67 – 28.81 · CRV 1.9"
-  },
-  {
-   "key": "focus|PLX|2026-12-08",
-   "prio": 3,
-   "text": "Neu in Fokus: Protalix BioTherapeutics, Inc.  (PLX) 3.35 USD · Score 100.0 · Zone 2.73 – 2.84 · CRV 19.06"
-  },
-  {
-   "key": "focus|A|2026-12-08",
-   "prio": 3,
-   "text": "Neu in Fokus: Agilent Technologies, Inc. (A) 184.95 USD · Score 93.6 · Zone 170.01 – 177.02 · CRV 2.27"
-  },
-  {
-   "key": "focus|LLY|2026-12-08",
-   "prio": 3,
-   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1428.54 USD · Score 92.8 · Zone 1274.71 – 1327.27 · CRV 2.26"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-08",

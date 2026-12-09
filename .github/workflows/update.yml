@@ -42,11 +42,17 @@ jobs:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python update_screener.py
 
+      - name: Telegram-Meldungen senden
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python send_telegram.py
+
       - name: Neue data.json committen
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          for f in data.json alerts.json score_history.json smallcap_cache.json ticker_resolve_cache.json signals_log.json backtest.json piotroski_cache.json; do
+          for f in data.json alerts.json score_history.json smallcap_cache.json ticker_resolve_cache.json signals_log.json backtest.json piotroski_cache.json telegram_sent.json; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if ! git diff --staged --quiet; then

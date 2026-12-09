@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-09T08:37:12.259871+00:00",
+ "generated": "2026-12-09T09:00:41.878685+00:00",
  "alerts": [
   {
    "key": "anomaly|MANU|2026-12-09",
@@ -10,6 +10,11 @@
    "key": "anomaly|YEXT|2026-12-09",
    "prio": 4,
    "text": "Alarm: Yext, Inc. (YEXT) 8.8 USD · Volumen 3.5x, Tag +14 %, neues 52W-Hoch, Range > 2,5x ATR"
+  },
+  {
+   "key": "focus|AAPL|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: Apple Inc. (AAPL) 354.05 USD · Score 87.0 · Zone 334.66 – 348.46 · CRV 1.06"
   },
   {
    "key": "anomaly|ALH|2026-12-09",

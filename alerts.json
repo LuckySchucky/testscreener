@@ -1,30 +1,40 @@
 {
- "generated": "2026-12-09T00:24:09.758678+00:00",
+ "generated": "2026-12-09T01:04:38.506421+00:00",
  "alerts": [
   {
-   "key": "anomaly|MANU|2026-12-09",
+   "key": "anomaly|JLHL|2026-12-09",
    "prio": 4,
-   "text": "Alarm: Manchester (MANU) 24.26 USD · Volumen 8.1x, Tag +14 %, nahe 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: Julong Holding Limited (JLHL) 9.42 USD · Volumen 19.1x, Tag +123 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|YEXT|2026-12-09",
-   "prio": 4,
-   "text": "Alarm: Yext, Inc. (YEXT) 8.8 USD · Volumen 3.5x, Tag +14 %, neues 52W-Hoch, Range > 2,5x ATR"
-  },
-  {
-   "key": "focus|FOXA|2026-12-09",
+   "key": "focus|CDNA|2026-12-09",
    "prio": 3,
-   "text": "Neu in Fokus: Fox Corporation (FOXA) 71.03 USD · Score 92.8 · Zone 63.41 – 66.03 · CRV 3.38"
+   "text": "Neu in Fokus: CareDx, Inc. (CDNA) 85.56 USD · Score 96.4 · Zone 71.36 – 74.3 · CRV 2.58"
   },
   {
-   "key": "focus|FOX|2026-12-09",
+   "key": "focus|A|2026-12-09",
    "prio": 3,
-   "text": "Neu in Fokus: Fox Corporation (FOX) 63.73 USD · Score 92.8 · Zone 56.65 – 58.99 · CRV 2.37"
+   "text": "Neu in Fokus: Agilent Technologies, Inc. (A) 184.95 USD · Score 93.6 · Zone 170.01 – 177.02 · CRV 2.27"
   },
   {
-   "key": "focus|ADSK|2026-12-09",
+   "key": "focus|LLY|2026-12-09",
    "prio": 3,
-   "text": "Neu in Fokus: Autodesk, Inc. (ADSK) 240.1 USD · Score 73.8 · Zone 237.05 – 246.82 · CRV 3.05"
+   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1428.54 USD · Score 92.8 · Zone 1274.71 – 1327.27 · CRV 2.26"
+  },
+  {
+   "key": "focus|HRB|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: H&R Block, Inc. (HRB) 51.02 USD · Score 91.6 · Zone 45.59 – 47.47 · CRV 2.77"
+  },
+  {
+   "key": "focus|MRSH|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: Marsh (MRSH) 215.99 USD · Score 91.2 · Zone 190.21 – 198.06 · CRV 2.36"
+  },
+  {
+   "key": "focus|EBAY|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: eBay Inc. (EBAY) 109.52 USD · Score 72.6 · Zone 111.97 – 116.58 · CRV 1.57"
   },
   {
    "key": "anomaly|CEC.DE|2026-12-09",
@@ -32,19 +42,24 @@
    "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.62 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.6x)"
   },
   {
-   "key": "anomaly|LB|2026-12-09",
+   "key": "anomaly|SWBI|2026-12-09",
    "prio": 3,
-   "text": "Früh: LandBridge Corporation (LB) 80.37 USD · Volumen 2.8x, stiller Aufbau (3T-Vol 2.2x)"
+   "text": "Früh: Smith & Wesson Brands, Inc. (SWBI) 15.82 USD · stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|RKT|2026-12-09",
+   "prio": 3,
+   "text": "Früh: Rocket Companies, Inc. (RKT) 15.13 USD · stiller Aufbau (3T-Vol 2.3x)"
   },
   {
    "key": "anomaly|SGHT|2026-12-09",
    "prio": 3,
-   "text": "Früh: Sight Sciences, Inc. (SGHT) 12.65 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.2x)"
+   "text": "Früh: Sight Sciences, Inc. (SGHT) 12.31 USD · stiller Aufbau (3T-Vol 2.0x)"
   },
   {
-   "key": "charged|DHR|2026-12-09",
+   "key": "charged|BAX|2026-12-09",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 237.95: Danaher Corporation (DHR) 235.62 USD · seit 23 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 27.58: Baxter International Inc. (BAX) 26.98 USD · seit 6 Tagen eng"
   }
  ]
 }

@@ -1,10 +1,9 @@
 import json
-import math
 import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -21,6 +20,7 @@ DRY_RUN = os.environ.get("TELEGRAM_DRY_RUN", "") == "1"
 MIN_AVG_VOL = 500_000
 MIN_TURNOVER = 2_000_000.0
 FOOTER = "Kein Anlagerat. Eigene Prüfung im Chart nötig."
+STAND = ""
 
 
 def load_json(path, default):
@@ -68,6 +68,18 @@ def first_news(s):
     return ""
 
 
+def earn_delta(s):
+    """Tage bis zum Earnings-Datum (negativ = bereits gemeldet). Nutzt das echte Datum statt daysToEarnings,
+    weil dieses Feld gestern gemeldete Zahlen als 0 ausweist."""
+    ed = str(s.get("earningsDate") or "")[:10]
+    try:
+        d = datetime.strptime(ed, "%Y-%m-%d").date()
+        return (d - datetime.now(timezone.utc).date()).days
+    except Exception:
+        d = s.get("daysToEarnings")
+        return d if isinstance(d, int) else None
+
+
 def trend_text(s):
     p, a50, a200 = num(s.get("price")), num(s.get("sma50")), num(s.get("sma200"))
     if not p or not a50 or not a200:
@@ -85,8 +97,9 @@ def plan_line(label, lo, hi, stop, target, cur):
     if risk <= 0:
         return [], None
     crv = (target - entry_mid) / risk
+    entry = px(lo) if abs(hi - lo) < 1e-9 else px(lo) + "–" + px(hi)
     lines = [
-        f"{label}: Einstieg {px(lo) if abs(hi - lo) < 1e-9 else px(lo) + '–' + px(hi)} · Stopp {px(stop)} · Ziel {px(target)} (CRV 1:{de(crv, 1)})",
+        f"{label}: Einstieg {entry} · Stopp {px(stop)} · Ziel {px(target)} (CRV 1:{de(crv, 1)})",
         f"Risiko je Aktie {de(risk, 2)} {cur} → bei {de(RISK_EXAMPLE, 0)} {cur} Verlustrisiko ≈ {int(RISK_EXAMPLE // risk)} Stück",
     ]
     return lines, crv
@@ -105,23 +118,26 @@ def surge_alert(s, today):
     atr = num(s.get("atr14")) or ((num(s.get("atrPct")) or 0) / 100.0 * (p or 0))
     atrp = num(s.get("atrPct")) or 0.0
     av = num(s.get("avgVolume")) or 0.0
-    d = s.get("daysToEarnings")
-    earn_soon = isinstance(d, int) and 0 <= d <= 1
+    d = earn_delta(s)
+    earn_ahead = d is not None and d == 1
+    earn_today = d is not None and d == 0
+    earn_done = d is not None and -3 <= d < 0
     hot = (dr is not None and dr >= 20) or (r5 is not None and r5 >= 35)
     trend_ok, trend_txt = trend_text(s)
     daytrade = atrp >= 3.0 and av >= 1_000_000 and vr >= 3.0
 
-    if earn_soon:
-        grade, verdict = "🔴", "Meiden: Earnings stehen unmittelbar an (Gap-Risiko)"
+    if earn_ahead:
+        grade, verdict = "🔴", "Meiden: Earnings stehen morgen an (Gap-Risiko)"
     elif hot:
         grade, verdict = "🔴", "Nicht hinterherkaufen: Anstieg ist schon sehr weit gelaufen"
+    elif earn_today:
+        grade, verdict = "🟡", "Nur beobachten: Earnings heute, erst prüfen, ob schon gemeldet"
     elif trend_ok and vr >= 3.0 and (dr or 0) <= 15:
         grade, verdict = "🟢", "Kandidat: erst auf Rücksetzer oder Bestätigung warten, nicht beim Hoch kaufen"
     else:
         grade, verdict = "🟡", "Nur beobachten: noch kein sauberer Einstieg"
 
-    head = f"🚀 ANSTIEG · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}"
-    lines = [head, f"{grade} {verdict}"]
+    lines = [f"🚀 ANSTIEG · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
     why = []
     if dr is not None:
         why.append(f"Tag +{de(dr, 0)} %")
@@ -129,6 +145,8 @@ def surge_alert(s, today):
         why.append(f"5 Tage {de(r5, 1)} %")
     why.append(f"Volumen {de(vr, 1)}x")
     lines.append("Warum: " + " · ".join(why))
+    if earn_done:
+        lines.append("Anlass: Quartalszahlen bereits gemeldet, der Anstieg ist vermutlich die Reaktion. Das Gap-Risiko ist vorbei, danach folgen oft Rücksetzer oder Fortsetzung")
     if trend_txt:
         lines.append(trend_txt)
     if p and atr and grade != "🔴":
@@ -142,11 +160,13 @@ def surge_alert(s, today):
                  + f" · Ø-Vol. {de(av / 1e6, 2)} Mio.")
     if s.get("stocktwitsTrending") or s.get("wsbTrend"):
         lines.append("Social-Trend aktiv (Stocktwits/WSB), Hype-Risiko")
-    if isinstance(d, int) and 0 <= d <= 7 and not earn_soon:
+    if d is not None and 2 <= d <= 7:
         lines.append(f"Earnings in {d} Tagen")
     n = first_news(s)
     if n:
         lines.append(f"News: {n}")
+    if STAND:
+        lines.append(f"Datenstand: {STAND}")
     lines.append(FOOTER)
     prio = 30 + int(s.get("anomalyScore") or 0) + (3 if grade == "🟢" else 0) - (6 if grade == "🔴" else 0)
     return {"key": f"surge|{s['ticker']}|{today}", "prio": prio, "text": "\n".join(lines)}
@@ -159,10 +179,10 @@ def swing_alert(s, week):
     p, zlo, zhi, stop = num(s.get("price")), num(s.get("buyZone1Low")), num(s.get("buyZone1High")), num(s.get("stopLoss"))
     if None in (rr, tech, dist, rsi, p, zlo, zhi, stop):
         return None
-    d = s.get("daysToEarnings")
+    d = earn_delta(s)
     if rr < 2.0 or tech < 65 or not (-8.0 <= dist <= 2.0) or rsi > 65:
         return None
-    if isinstance(d, int) and 0 <= d <= 7:
+    if d is not None and 0 <= d <= 7:
         return None
     cur = s.get("currency") or ""
     if zlo <= p <= zhi * 1.005:
@@ -184,8 +204,10 @@ def swing_alert(s, week):
     n = first_news(s)
     if n:
         lines.append(f"News: {n}")
-    if isinstance(d, int) and d <= 30:
+    if d is not None and 8 <= d <= 30:
         lines.append(f"Nächste Earnings in {d} Tagen")
+    if STAND:
+        lines.append(f"Datenstand: {STAND}")
     lines.append(FOOTER)
     prio = 20 + int((num(s.get("totalscore")) or 0) / 10) + (3 if grade == "🟢" else 0)
     return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": "\n".join(lines)}
@@ -212,16 +234,20 @@ def charged_alert(s, week):
         pl, _ = plan_line("Plan bei Ausbruch", entry, entry, stop, target, cur)
         lines += pl
     lines.append("Bedingung: Schlusskurs über der Marke und Volumen mindestens 1,5x des Schnitts. Ohne Volumen oft Fehlausbruch")
-    d = s.get("daysToEarnings")
-    if isinstance(d, int) and 0 <= d <= 7:
+    d = earn_delta(s)
+    if d is not None and 0 <= d <= 7:
         lines.append(f"Achtung: Earnings in {d} Tagen")
+    if STAND:
+        lines.append(f"Datenstand: {STAND}")
     lines.append(FOOTER)
     return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + int(s.get("buildupScore") or 0), "text": "\n".join(lines)}
 
 
 def build_signals():
+    global STAND
     data = load_json(DATA_FILE, {})
     stocks = data.get("stocks") if isinstance(data, dict) else []
+    STAND = str(data.get("updated_at") or "") if isinstance(data, dict) else ""
     now = datetime.now(timezone.utc)
     today = now.strftime("%Y-%m-%d")
     week = now.strftime("%G-W%V")

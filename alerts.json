@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-09T08:16:43.087946+00:00",
+ "generated": "2026-12-09T08:37:12.259871+00:00",
  "alerts": [
   {
    "key": "anomaly|MANU|2026-12-09",
@@ -12,11 +12,6 @@
    "text": "Alarm: Yext, Inc. (YEXT) 8.8 USD · Volumen 3.5x, Tag +14 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "focus|FOX|2026-12-09",
-   "prio": 3,
-   "text": "Neu in Fokus: Fox Corporation (FOX) 63.73 USD · Score 92.8 · Zone 56.65 – 58.99 · CRV 2.37"
-  },
-  {
    "key": "anomaly|ALH|2026-12-09",
    "prio": 3,
    "text": "Früh: Alliance Laundry Holdings Inc. (ALH) 26.11 USD · Volumen 4.3x, stiller Aufbau (3T-Vol 2.1x)"
@@ -25,11 +20,6 @@
    "key": "anomaly|HOG|2026-12-09",
    "prio": 3,
    "text": "Früh: Harley-Davidson, Inc. (HOG) 31.54 USD · Volumen 3.2x, stiller Aufbau (3T-Vol 2.1x)"
-  },
-  {
-   "key": "anomaly|CEC.DE|2026-12-09",
-   "prio": 3,
-   "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.62 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.6x)"
   },
   {
    "key": "anomaly|LB|2026-12-09",

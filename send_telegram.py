@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import sys
@@ -11,6 +12,7 @@ DATA_FILE = "data.json"
 ALERTS_FILE = "alerts.json"
 SENT_FILE = "telegram_sent.json"
 MAX_PER_RUN = int(os.environ.get("TELEGRAM_MAX_PER_RUN", "8") or 8)
+RISK_EXAMPLE = float(os.environ.get("TELEGRAM_RISK_EXAMPLE", "100") or 100)
 KEEP_DAYS = 21
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
@@ -18,6 +20,7 @@ DRY_RUN = os.environ.get("TELEGRAM_DRY_RUN", "") == "1"
 
 MIN_AVG_VOL = 500_000
 MIN_TURNOVER = 2_000_000.0
+FOOTER = "Kein Anlagerat. Eigene Prüfung im Chart nötig."
 
 
 def load_json(path, default):
@@ -29,7 +32,7 @@ def load_json(path, default):
 
 
 def num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
 
 
 def de(v, nd=2):
@@ -37,6 +40,11 @@ def de(v, nd=2):
         return f"{float(v):,.{nd}f}".replace(",", "X").replace(".", ",").replace("X", ".")
     except Exception:
         return "-"
+
+
+def px(v, cur=""):
+    n = 2 if (num(v) or 0) >= 1 else 3
+    return f"{de(v, n)} {cur}".strip()
 
 
 def day_return(s):
@@ -48,8 +56,8 @@ def day_return(s):
 
 
 def liquid(s):
-    av, px = num(s.get("avgVolume")), num(s.get("price"))
-    return bool(av and px and av >= MIN_AVG_VOL and av * px >= MIN_TURNOVER)
+    av, p = num(s.get("avgVolume")), num(s.get("price"))
+    return bool(av and p and av >= MIN_AVG_VOL and av * p >= MIN_TURNOVER)
 
 
 def first_news(s):
@@ -60,50 +68,87 @@ def first_news(s):
     return ""
 
 
-def earnings_note(s):
-    d = s.get("daysToEarnings")
-    if isinstance(d, int) and 0 <= d <= 7:
-        return f"Earnings in {d} Tag(en) – Gap-Risiko"
-    return ""
+def trend_text(s):
+    p, a50, a200 = num(s.get("price")), num(s.get("sma50")), num(s.get("sma200"))
+    if not p or not a50 or not a200:
+        return None, ""
+    if p > a50 and p > a200:
+        return True, "Trend intakt (über SMA 50 und 200)"
+    if p > a50:
+        return False, "Trend gemischt (über SMA 50, unter SMA 200)"
+    return False, "Gegen den Trend (unter SMA 50)"
 
 
-def head(s):
-    return f"{s.get('name') or s['ticker']} ({s['ticker']}) {de(s.get('price'))} {s.get('currency') or ''}".strip()
+def plan_line(label, lo, hi, stop, target, cur):
+    entry_mid = (lo + hi) / 2.0
+    risk = entry_mid - stop
+    if risk <= 0:
+        return [], None
+    crv = (target - entry_mid) / risk
+    lines = [
+        f"{label}: Einstieg {px(lo) if abs(hi - lo) < 1e-9 else px(lo) + '–' + px(hi)} · Stopp {px(stop)} · Ziel {px(target)} (CRV 1:{de(crv, 1)})",
+        f"Risiko je Aktie {de(risk, 2)} {cur} → bei {de(RISK_EXAMPLE, 0)} {cur} Verlustrisiko ≈ {int(RISK_EXAMPLE // risk)} Stück",
+    ]
+    return lines, crv
 
 
 def surge_alert(s, today):
-    lvl = s.get("anomalyLevel")
-    if lvl not in ("Alarm", "Anomalie") or not liquid(s):
+    if s.get("anomalyLevel") not in ("Alarm", "Anomalie") or not liquid(s):
         return None
     vr = num(s.get("volRatio")) or 0.0
     dr = day_return(s)
     r5 = num(s.get("ret5d"))
     if vr < 2.5 or not ((dr is not None and dr >= 4) or (r5 is not None and r5 >= 8)):
         return None
-    atr = num(s.get("atrPct")) or 0.0
+    cur = s.get("currency") or ""
+    p = num(s.get("price"))
+    atr = num(s.get("atr14")) or ((num(s.get("atrPct")) or 0) / 100.0 * (p or 0))
+    atrp = num(s.get("atrPct")) or 0.0
     av = num(s.get("avgVolume")) or 0.0
-    daytrade = atr >= 3.0 and av >= 1_000_000 and vr >= 3.0
+    d = s.get("daysToEarnings")
+    earn_soon = isinstance(d, int) and 0 <= d <= 1
     hot = (dr is not None and dr >= 20) or (r5 is not None and r5 >= 35)
-    lines = [f"🚀 ANSTIEG · {head(s)}"]
-    parts = []
+    trend_ok, trend_txt = trend_text(s)
+    daytrade = atrp >= 3.0 and av >= 1_000_000 and vr >= 3.0
+
+    if earn_soon:
+        grade, verdict = "🔴", "Meiden: Earnings stehen unmittelbar an (Gap-Risiko)"
+    elif hot:
+        grade, verdict = "🔴", "Nicht hinterherkaufen: Anstieg ist schon sehr weit gelaufen"
+    elif trend_ok and vr >= 3.0 and (dr or 0) <= 15:
+        grade, verdict = "🟢", "Kandidat: erst auf Rücksetzer oder Bestätigung warten, nicht beim Hoch kaufen"
+    else:
+        grade, verdict = "🟡", "Nur beobachten: noch kein sauberer Einstieg"
+
+    head = f"🚀 ANSTIEG · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}"
+    lines = [head, f"{grade} {verdict}"]
+    why = []
     if dr is not None:
-        parts.append(f"Tag +{de(dr, 0)} %")
+        why.append(f"Tag +{de(dr, 0)} %")
     if r5 is not None:
-        parts.append(f"5 Tage {de(r5, 1)} %")
-    parts.append(f"Volumen {de(vr, 1)}x")
-    lines.append(" · ".join(parts))
-    lines.append(f"Ø-Volumen {de(av / 1e6, 2)} Mio. · ATR {de(atr, 1)} %" + (" · daytrade-tauglich" if daytrade else " · eher Swing-Beobachtung"))
-    if hot:
-        lines.append("⚠ Schon stark gelaufen: eher Rücksetzer abwarten als hinterherkaufen")
+        why.append(f"5 Tage {de(r5, 1)} %")
+    why.append(f"Volumen {de(vr, 1)}x")
+    lines.append("Warum: " + " · ".join(why))
+    if trend_txt:
+        lines.append(trend_txt)
+    if p and atr and grade != "🔴":
+        lo, hi = p - 1.0 * atr, p - 0.5 * atr
+        stop = lo - 0.5 * atr
+        target = (lo + hi) / 2.0 + 2.0 * ((lo + hi) / 2.0 - stop)
+        pl, _ = plan_line("Plan bei Rücksetzer", lo, hi, stop, target, cur)
+        lines += pl
+        lines.append(f"Ungültig, wenn der Kurs unter {px(stop)} schließt oder der Anstieg ohne Volumen ausläuft")
+    lines.append(("Art: Daytrade möglich (hohe Schwankung, viel Volumen)" if daytrade else "Art: eher Swing, für Daytrade zu wenig Schwankung oder Volumen")
+                 + f" · Ø-Vol. {de(av / 1e6, 2)} Mio.")
     if s.get("stocktwitsTrending") or s.get("wsbTrend"):
-        lines.append("Social-Trend aktiv (Stocktwits/WSB)")
+        lines.append("Social-Trend aktiv (Stocktwits/WSB), Hype-Risiko")
+    if isinstance(d, int) and 0 <= d <= 7 and not earn_soon:
+        lines.append(f"Earnings in {d} Tagen")
     n = first_news(s)
     if n:
         lines.append(f"News: {n}")
-    e = earnings_note(s)
-    if e:
-        lines.append(e)
-    prio = 30 + int(s.get("anomalyScore") or 0) - (5 if hot else 0)
+    lines.append(FOOTER)
+    prio = 30 + int(s.get("anomalyScore") or 0) + (3 if grade == "🟢" else 0) - (6 if grade == "🔴" else 0)
     return {"key": f"surge|{s['ticker']}|{today}", "prio": prio, "text": "\n".join(lines)}
 
 
@@ -111,40 +156,66 @@ def swing_alert(s, week):
     if s.get("rating") != "kaufen" or not liquid(s) or s.get("cashBurn"):
         return None
     rr, tech, dist, rsi = num(s.get("rrRatio")), num(s.get("techscore")), num(s.get("distBuyZone1Pct")), num(s.get("rsi"))
-    if rr is None or tech is None or dist is None or rsi is None:
+    p, zlo, zhi, stop = num(s.get("price")), num(s.get("buyZone1Low")), num(s.get("buyZone1High")), num(s.get("stopLoss"))
+    if None in (rr, tech, dist, rsi, p, zlo, zhi, stop):
         return None
     d = s.get("daysToEarnings")
     if rr < 2.0 or tech < 65 or not (-8.0 <= dist <= 2.0) or rsi > 65:
         return None
     if isinstance(d, int) and 0 <= d <= 7:
         return None
-    lines = [f"🎯 SWING-SETUP · {head(s)}", f"{s.get('setuplabel') or 'Setup'} · Tech {de(tech, 0)} / Funda {de(s.get('fundascore'), 0)}"]
-    lines.append(f"Kaufzone {s.get('buyZone1')} (Abstand {de(dist, 1)} %) · Stopp {de(s.get('stopLoss'))}")
-    lines.append(f"Ziel {s.get('sellZone')} · CRV 1:{de(rr, 1)} · RSI {de(rsi, 0)}")
-    if s.get("swingSetup"):
-        lines.append(f"Chart-Muster: {s.get('swingSetup')} ({s.get('swingDays') or 'wenige Tage'})")
+    cur = s.get("currency") or ""
+    if zlo <= p <= zhi * 1.005:
+        grade, verdict = "🟢", "Einstieg jetzt möglich: Kurs liegt in der Kaufzone (gestaffelt kaufen)"
+    elif p > zhi:
+        grade, verdict = "🟡", f"Fast so weit: Limit-Order bei {px(zhi)} setzen, nicht höher kaufen"
+    else:
+        grade, verdict = "🟡", "Unter der Kaufzone: erst Rückeroberung der Zone abwarten, nicht nachkaufen"
+    sz = s.get("sellZoneMid")
+    target = num(sz) if num(sz) else None
+    lines = [f"🎯 SWING-SETUP · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
+    lines.append(f"Warum: {s.get('setuplabel') or 'Setup'} · Tech {de(tech, 0)} / Funda {de(s.get('fundascore'), 0)} · RSI {de(rsi, 0)}")
+    if target:
+        pl, _ = plan_line("Plan", zlo, zhi, stop, target, cur)
+        lines += pl
+    else:
+        lines.append(f"Plan: Einstieg {px(zlo)}–{px(zhi)} · Stopp {px(stop)} · Ziel {s.get('sellZone')}")
+    lines.append(f"Ungültig, wenn der Kurs unter {px(stop)} schließt. Haltedauer: {s.get('swingDays') or 'einige Tage bis Wochen'}")
     n = first_news(s)
     if n:
         lines.append(f"News: {n}")
-    prio = 20 + int((num(s.get("totalscore")) or 0) / 10)
+    if isinstance(d, int) and d <= 30:
+        lines.append(f"Nächste Earnings in {d} Tagen")
+    lines.append(FOOTER)
+    prio = 20 + int((num(s.get("totalscore")) or 0) / 10) + (3 if grade == "🟢" else 0)
     return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": "\n".join(lines)}
 
 
 def charged_alert(s, week):
     if s.get("buildupLevel") != "Aufgeladen" or not liquid(s):
         return None
-    dp = num(s.get("buildupDistPivotPct"))
-    if dp is None or dp > 3.0:
+    dp, pivot, p = num(s.get("buildupDistPivotPct")), num(s.get("buildupPivot")), num(s.get("price"))
+    if dp is None or dp > 3.0 or not pivot or not p:
         return None
-    lines = [f"⚡ AUFGELADEN · {head(s)}",
-             f"Enge Spanne seit {s.get('buildupDays') or '?'} Tagen, Ausbruchsmarke {de(s.get('buildupPivot'))} ({de(dp, 1)} % entfernt)"]
+    cur = s.get("currency") or ""
+    atr = num(s.get("atr14")) or 0.0
+    lines = [f"⚡ AUSBRUCH-KANDIDAT · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}",
+             "🟡 Heute nichts kaufen: Kursalarm setzen und auf den Ausbruch warten"]
+    lines.append(f"Warum: seit {s.get('buildupDays') or '?'} Tagen enge Spanne, Marke {px(pivot)} nur {de(dp, 1)} % entfernt")
     reasons = ", ".join((s.get("buildupReasons") or [])[:3])
     if reasons:
         lines.append(reasons)
-    lines.append("Erst bei Ausbruch über die Marke mit hohem Volumen interessant")
-    e = earnings_note(s)
-    if e:
-        lines.append(e)
+    if atr:
+        entry = pivot * 1.003
+        stop = pivot - 1.0 * atr
+        target = entry + 2.0 * (entry - stop)
+        pl, _ = plan_line("Plan bei Ausbruch", entry, entry, stop, target, cur)
+        lines += pl
+    lines.append("Bedingung: Schlusskurs über der Marke und Volumen mindestens 1,5x des Schnitts. Ohne Volumen oft Fehlausbruch")
+    d = s.get("daysToEarnings")
+    if isinstance(d, int) and 0 <= d <= 7:
+        lines.append(f"Achtung: Earnings in {d} Tagen")
+    lines.append(FOOTER)
     return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + int(s.get("buildupScore") or 0), "text": "\n".join(lines)}
 
 
@@ -161,7 +232,8 @@ def build_signals():
         for fn, stamp in ((surge_alert, today), (swing_alert, week), (charged_alert, week)):
             try:
                 a = fn(s, stamp)
-            except Exception:
+            except Exception as e:
+                print(f"Signal {s.get('ticker')} übersprungen: {type(e).__name__}")
                 a = None
             if a:
                 out.append(a)

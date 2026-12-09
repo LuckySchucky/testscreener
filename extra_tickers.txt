@@ -10,3 +10,4 @@ TCEHY
 BTQ
 # Deutsche Nebenwerte
 SNG.DE
+SPOT

@@ -1,55 +1,50 @@
 {
- "generated": "2026-12-08T19:40:35.248441+00:00",
+ "generated": "2026-12-09T00:24:09.758678+00:00",
  "alerts": [
   {
-   "key": "anomaly|MANU|2026-12-08",
+   "key": "anomaly|MANU|2026-12-09",
    "prio": 4,
-   "text": "Alarm: Manchester (MANU) 25.04 USD · Volumen 7.2x, Tag +18 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: Manchester (MANU) 24.26 USD · Volumen 8.1x, Tag +14 %, nahe 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|YEXT|2026-12-08",
+   "key": "anomaly|YEXT|2026-12-09",
    "prio": 4,
-   "text": "Alarm: Yext, Inc. (YEXT) 9.12 USD · Volumen 2.5x, Tag +18 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: Yext, Inc. (YEXT) 8.8 USD · Volumen 3.5x, Tag +14 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "focus|APP|2026-12-08",
+   "key": "focus|FOXA|2026-12-09",
    "prio": 3,
-   "text": "Neu in Fokus: Applovin Corporation (APP) 420.0 USD · Score 91.6 · Zone 316.71 – 329.77 · CRV 8.79"
+   "text": "Neu in Fokus: Fox Corporation (FOXA) 71.03 USD · Score 92.8 · Zone 63.41 – 66.03 · CRV 3.38"
   },
   {
-   "key": "focus|VLTO|2026-12-08",
+   "key": "focus|FOX|2026-12-09",
    "prio": 3,
-   "text": "Neu in Fokus: Veralto Corp (VLTO) 118.13 USD · Score 94.8 · Zone 106.17 – 110.55 · CRV 3.04"
+   "text": "Neu in Fokus: Fox Corporation (FOX) 63.73 USD · Score 92.8 · Zone 56.65 – 58.99 · CRV 2.37"
   },
   {
-   "key": "focus|AMGN|2026-12-08",
+   "key": "focus|ADSK|2026-12-09",
    "prio": 3,
-   "text": "Neu in Fokus: Amgen Inc. (AMGN) 482.59 USD · Score 93.6 · Zone 432.38 – 450.21 · CRV 1.67"
+   "text": "Neu in Fokus: Autodesk, Inc. (ADSK) 240.1 USD · Score 73.8 · Zone 237.05 – 246.82 · CRV 3.05"
   },
   {
-   "key": "focus|RCL|2026-12-08",
+   "key": "anomaly|CEC.DE|2026-12-09",
    "prio": 3,
-   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 326.92 USD · Score 93.6 · Zone 294.18 – 306.31 · CRV 2.46"
+   "text": "Früh: CECONOMY AG                   I (CEC.DE) 4.62 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.6x)"
   },
   {
-   "key": "anomaly|FRHC|2026-12-08",
+   "key": "anomaly|LB|2026-12-09",
    "prio": 3,
-   "text": "Früh: Freedom Holding Corp. (FRHC) 169.52 USD · Tag +19 %, stiller Aufbau (3T-Vol 3.1x)"
+   "text": "Früh: LandBridge Corporation (LB) 80.37 USD · Volumen 2.8x, stiller Aufbau (3T-Vol 2.2x)"
   },
   {
-   "key": "anomaly|LB|2026-12-08",
+   "key": "anomaly|SGHT|2026-12-09",
    "prio": 3,
-   "text": "Früh: LandBridge Corporation (LB) 80.21 USD · Volumen 2.4x, stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Früh: Sight Sciences, Inc. (SGHT) 12.65 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.2x)"
   },
   {
-   "key": "anomaly|SGHT|2026-12-08",
+   "key": "charged|DHR|2026-12-09",
    "prio": 3,
-   "text": "Früh: Sight Sciences, Inc. (SGHT) 12.8 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
-  },
-  {
-   "key": "charged|DHR|2026-12-08",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 237.95: Danaher Corporation (DHR) 236.46 USD · seit 23 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 237.95: Danaher Corporation (DHR) 235.62 USD · seit 23 Tagen eng"
   }
  ]
 }

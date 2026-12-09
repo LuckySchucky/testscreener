@@ -1,45 +1,85 @@
 {
- "generated": "2026-12-09T09:00:41.878685+00:00",
+ "generated": "2026-12-09T22:35:51.293182+00:00",
  "alerts": [
   {
-   "key": "anomaly|MANU|2026-12-09",
+   "key": "anomaly|MBX|2026-12-09",
    "prio": 4,
-   "text": "Alarm: Manchester (MANU) 24.26 USD · Volumen 8.1x, Tag +14 %, nahe 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: MBX Biosciences, Inc. (MBX) 80.38 USD · Volumen 8.6x, Tag +64 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|YEXT|2026-12-09",
+   "key": "anomaly|NAVN|2026-12-09",
    "prio": 4,
-   "text": "Alarm: Yext, Inc. (YEXT) 8.8 USD · Volumen 3.5x, Tag +14 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: Navan, Inc. (NAVN) 33.84 USD · Volumen 3.8x, Tag +18 %, neues 52W-Hoch"
   },
   {
-   "key": "focus|AAPL|2026-12-09",
-   "prio": 3,
-   "text": "Neu in Fokus: Apple Inc. (AAPL) 354.05 USD · Score 87.0 · Zone 334.66 – 348.46 · CRV 1.06"
+   "key": "anomaly|CHWY|2026-12-09",
+   "prio": 4,
+   "text": "Alarm: Chewy, Inc. (CHWY) 26.38 USD · Volumen 5.2x, Tag +28 %"
   },
   {
-   "key": "anomaly|ALH|2026-12-09",
-   "prio": 3,
-   "text": "Früh: Alliance Laundry Holdings Inc. (ALH) 26.11 USD · Volumen 4.3x, stiller Aufbau (3T-Vol 2.1x)"
+   "key": "anomaly|MOD|2026-12-09",
+   "prio": 4,
+   "text": "Alarm: Modexus Solutions, Inc. (MOD) 251.0 USD · Volumen 7.0x, Tag +23 %"
   },
   {
-   "key": "anomaly|HOG|2026-12-09",
-   "prio": 3,
-   "text": "Früh: Harley-Davidson, Inc. (HOG) 31.54 USD · Volumen 3.2x, stiller Aufbau (3T-Vol 2.1x)"
+   "key": "anomaly|AVAV|2026-12-09",
+   "prio": 4,
+   "text": "Alarm: AeroVironment, Inc. (AVAV) 140.05 USD · Volumen 5.3x, Tag +34 %"
   },
   {
-   "key": "anomaly|LB|2026-12-09",
-   "prio": 3,
-   "text": "Früh: LandBridge Corporation (LB) 80.37 USD · Volumen 2.8x, stiller Aufbau (3T-Vol 2.2x)"
+   "key": "anomaly|SAX.DE|2026-12-09",
+   "prio": 4,
+   "text": "Alarm: STROEER SE + CO. KGAA (SAX.DE) 43.9 EUR · Volumen 9.0x, Tag +7 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|SGHT|2026-12-09",
-   "prio": 3,
-   "text": "Früh: Sight Sciences, Inc. (SGHT) 12.65 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.2x)"
+   "key": "anomaly|SNG.DE|2026-12-09",
+   "prio": 4,
+   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 45.5 EUR · Volumen 2.7x, Tag +28 %, neues 52W-Hoch"
   },
   {
-   "key": "charged|DHR|2026-12-09",
+   "key": "focus|ALLE|2026-12-09",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 237.95: Danaher Corporation (DHR) 235.62 USD · seit 23 Tagen eng"
+   "text": "Neu in Fokus: Allegion plc (ALLE) 188.63 USD · Score 93.6 · Zone 171.7 – 178.78 · CRV 2.12"
+  },
+  {
+   "key": "focus|AMGN|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: Amgen Inc. (AMGN) 481.92 USD · Score 93.6 · Zone 433.53 – 451.41 · CRV 1.66"
+  },
+  {
+   "key": "focus|HRB|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: H&R Block, Inc. (HRB) 51.94 USD · Score 91.6 · Zone 46.04 – 47.94 · CRV 2.62"
+  },
+  {
+   "key": "focus|CME|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: CME Group Inc. (CME) 323.36 USD · Score 91.2 · Zone 291.46 – 303.48 · CRV 1.87"
+  },
+  {
+   "key": "focus|ITW|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: Illinois Tool Works Inc. (ITW) 285.69 USD · Score 91.2 · Zone 269.68 – 280.8 · CRV 1.67"
+  },
+  {
+   "key": "focus|TPR|2026-12-09",
+   "prio": 3,
+   "text": "Neu in Fokus: Tapestry, Inc. (TPR) 126.37 USD · Score 72.0 · Zone 118.74 – 123.64 · CRV 4.4"
+  },
+  {
+   "key": "anomaly|ARXS|2026-12-09",
+   "prio": 3,
+   "text": "Früh: Arxis, Inc. (ARXS) 53.03 USD · Volumen 8.4x, stiller Aufbau (3T-Vol 3.9x)"
+  },
+  {
+   "key": "charged|TRI|2026-12-09",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 113.93: Thomson Reuters Corp (TRI) 111.63 USD · seit 5 Tagen eng"
+  },
+  {
+   "key": "charged|RCL|2026-12-09",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 341.78: Royal Caribbean Cruises Ltd. (RCL) 336.33 USD · seit 11 Tagen eng"
   }
  ]
 }

@@ -10,7 +10,8 @@ import requests
 DATA_FILE = "data.json"
 ALERTS_FILE = "alerts.json"
 SENT_FILE = "telegram_sent.json"
-MAX_PER_RUN = int(os.environ.get("TELEGRAM_MAX_PER_RUN", "8") or 8)
+MAX_PER_RUN = int(os.environ.get("TELEGRAM_MAX_PER_RUN", "4") or 4)
+MIN_QUALITY = float(os.environ.get("TELEGRAM_MIN_QUALITY", "65") or 65) / 100.0
 RISK_EXAMPLE = float(os.environ.get("TELEGRAM_RISK_EXAMPLE", "100") or 100)
 KEEP_DAYS = 21
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -21,6 +22,8 @@ MIN_AVG_VOL = 500_000
 MIN_TURNOVER = 2_000_000.0
 FOOTER = "Kein Anlagerat. Eigene Prüfung im Chart nötig."
 STAND = ""
+REGIME = ""
+BACKTEST = {}
 
 
 def load_json(path, default):
@@ -78,6 +81,38 @@ def earn_delta(s):
     except Exception:
         d = s.get("daysToEarnings")
         return d if isinstance(d, int) else None
+
+
+class Q:
+    """Zählt bestätigende Merkmale. Das ist keine statistische Wahrscheinlichkeit, sondern eine Übereinstimmungszahl."""
+
+    def __init__(self, maxpts):
+        self.pts = 0
+        self.max = maxpts
+        self.why = []
+
+    def add(self, pts, label):
+        if pts > 0:
+            self.pts += pts
+            self.why.append(label)
+
+    def ok(self):
+        return self.max > 0 and self.pts / self.max >= MIN_QUALITY
+
+    def line(self):
+        return f"Qualität {self.pts}/{self.max}: " + ", ".join(self.why[:6])
+
+
+def hist_line(sig, hz="h10"):
+    try:
+        row = (BACKTEST.get("signals") or {}).get(sig) or {}
+        c = row.get(hz) or {}
+        if (c.get("n") or 0) >= 20 and c.get("hit") is not None:
+            lab = hz[1:] + " Tage"
+            return f"Eigene Historie ({sig}, {lab}): Trefferquote {de(c['hit'], 0)} % bei {c['n']} Fällen, Ø {de(c.get('mean'), 1)} %"
+    except Exception:
+        pass
+    return ""
 
 
 def trend_text(s):
@@ -141,6 +176,16 @@ def surge_alert(s, today):
         grade, verdict = "🟡", "Nur beobachten: noch kein sauberer Einstieg"
     if grade == "🔴":
         return None
+    q = Q(9)
+    q.add(2 if trend_ok else (1 if mixed_ok else 0), "Trend intakt" if trend_ok else "Kurs über SMA 50")
+    q.add(2 if vr >= 5 else (1 if vr >= 3 else 0), f"Volumen {de(vr, 1)}x")
+    q.add(1 if earn_done else 0, "Earnings-Katalysator")
+    q.add(1 if (rs3m is not None and rs3m >= 10) else 0, "starke relative Stärke")
+    q.add(1 if first_news(s) else 0, "News vorhanden")
+    q.add(1 if (r5 is not None and 8 <= r5 <= 25) else 0, "nicht überdehnt")
+    q.add(1 if av >= 1_000_000 else 0, "hohe Liquidität")
+    if not q.ok():
+        return None
 
     lines = [f"🚀 ANSTIEG · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
     why = []
@@ -150,6 +195,7 @@ def surge_alert(s, today):
         why.append(f"5 Tage {de(r5, 1)} %")
     why.append(f"Volumen {de(vr, 1)}x")
     lines.append("Warum: " + " · ".join(why))
+    lines.append(q.line())
     if earn_done:
         lines.append("Anlass: Quartalszahlen bereits gemeldet, der Anstieg ist vermutlich die Reaktion. Das Gap-Risiko ist vorbei, danach folgen oft Rücksetzer oder Fortsetzung")
     if trend_txt:
@@ -170,10 +216,13 @@ def surge_alert(s, today):
     n = first_news(s)
     if n:
         lines.append(f"News: {n}")
+    h = hist_line("Anomalie-Alarm", "h5")
+    if h:
+        lines.append(h)
     if STAND:
         lines.append(f"Datenstand: {STAND}")
     lines.append(FOOTER)
-    prio = 30 + int(s.get("anomalyScore") or 0) + (3 if grade == "🟢" else 0) - (6 if grade == "🔴" else 0)
+    prio = 30 + q.pts * 2 + (3 if grade == "🟢" else 0)
     return {"key": f"surge|{s['ticker']}|{today}", "prio": prio, "text": "\n".join(lines)}
 
 
@@ -196,10 +245,21 @@ def swing_alert(s, week):
         grade, verdict = "🟡", f"Fast so weit: Limit-Order bei {px(zhi)} setzen, nicht höher kaufen"
     else:
         grade, verdict = "🟡", "Unter der Kaufzone: erst Rückeroberung der Zone abwarten, nicht nachkaufen"
+    q = Q(8)
+    q.add(2 if grade == "🟢" else 0, "Kurs in der Kaufzone")
+    q.add(1 if tech >= 80 else 0, f"Tech {de(tech, 0)}")
+    q.add(1 if (num(s.get("fundascore")) or 0) >= 60 else 0, "solide Qualität")
+    q.add(1 if rr >= 3 else 0, f"CRV 1:{de(rr, 1)}")
+    q.add(1 if 40 <= rsi <= 60 else 0, "RSI neutral")
+    q.add(1 if s.get("sma50Rising") else 0, "SMA 50 steigt")
+    q.add(1 if (num(s.get("totalscore")) or 0) >= 75 else 0, "hoher Gesamtscore")
+    if not q.ok():
+        return None
     sz = s.get("sellZoneMid")
     target = num(sz) if num(sz) else None
     lines = [f"🎯 SWING-SETUP · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
     lines.append(f"Warum: {s.get('setuplabel') or 'Setup'} · Tech {de(tech, 0)} / Funda {de(s.get('fundascore'), 0)} · RSI {de(rsi, 0)}")
+    lines.append(q.line())
     if target:
         pl, _ = plan_line("Plan", zlo, zhi, stop, target, cur)
         lines += pl
@@ -211,10 +271,13 @@ def swing_alert(s, week):
         lines.append(f"News: {n}")
     if d is not None and 8 <= d <= 30:
         lines.append(f"Nächste Earnings in {d} Tagen")
+    h = hist_line("Kaufsignal", "h10")
+    if h:
+        lines.append(h)
     if STAND:
         lines.append(f"Datenstand: {STAND}")
     lines.append(FOOTER)
-    prio = 20 + int((num(s.get("totalscore")) or 0) / 10) + (3 if grade == "🟢" else 0)
+    prio = 20 + q.pts * 2 + (3 if grade == "🟢" else 0)
     return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": "\n".join(lines)}
 
 
@@ -226,12 +289,22 @@ def charged_alert(s, week):
         return None
     cur = s.get("currency") or ""
     atr = num(s.get("atr14")) or 0.0
+    q = Q(7)
+    q.add(2 if (num(s.get("buildupScore")) or 0) >= 6 else 0, "starke Verdichtung")
+    q.add(1 if dp <= 1.5 else 0, "sehr nah an der Marke")
+    q.add(1 if (num(s.get("buildupDays")) or 0) >= 10 else 0, "lange Enge")
+    q.add(1 if (p > (num(s.get("sma50")) or 1e18) and p > (num(s.get("sma200")) or 1e18)) else 0, "Trend intakt")
+    q.add(1 if (num(s.get("avgVolume")) or 0) >= 1_000_000 else 0, "hohe Liquidität")
+    q.add(1 if (num(s.get("rs3m")) or 0) > 0 else 0, "relative Stärke")
+    if not q.ok():
+        return None
     lines = [f"⚡ AUSBRUCH-KANDIDAT · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}",
              "🟡 Heute nichts kaufen: Kursalarm setzen und auf den Ausbruch warten"]
     lines.append(f"Warum: seit {s.get('buildupDays') or '?'} Tagen enge Spanne, Marke {px(pivot)} nur {de(dp, 1)} % entfernt")
     reasons = ", ".join((s.get("buildupReasons") or [])[:3])
     if reasons:
         lines.append(reasons)
+    lines.append(q.line())
     if atr:
         entry = pivot * 1.003
         stop = pivot - 1.0 * atr
@@ -242,15 +315,77 @@ def charged_alert(s, week):
     d = earn_delta(s)
     if d is not None and 0 <= d <= 7:
         lines.append(f"Achtung: Earnings in {d} Tagen")
+    h = hist_line("Aufgeladen", "h10")
+    if h:
+        lines.append(h)
     if STAND:
         lines.append(f"Datenstand: {STAND}")
     lines.append(FOOTER)
-    return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + int(s.get("buildupScore") or 0), "text": "\n".join(lines)}
+    return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + q.pts * 2, "text": "\n".join(lines)}
+
+
+def short_alert(s, week):
+    if not s.get("isShortCandidate") or not liquid(s):
+        return None
+    zlo, zhi, stop = num(s.get("shortZone1Low")), num(s.get("shortZone1High")), num(s.get("shortStop"))
+    tgt, rr, p = num(s.get("shortTargetMid")), num(s.get("shortRrRatio")), num(s.get("price"))
+    if None in (zlo, zhi, stop, tgt, rr, p) or rr < 2.0:
+        return None
+    sf = num(s.get("shortFloatPct"))
+    d = earn_delta(s)
+    if (sf is not None and sf >= 15.0) or (d is not None and 0 <= d <= 7):
+        return None
+    if s.get("stocktwitsTrending") or s.get("wsbTrend") or s.get("newsCatalyst"):
+        return None
+    cur = s.get("currency") or ""
+    tech = num(s.get("techscore")) or 50
+    rs3m = num(s.get("rs3m"))
+    q = Q(9)
+    q.add(2 if tech <= 25 else (1 if tech <= 35 else 0), "sehr schwacher Trend")
+    q.add(1 if (rs3m is not None and rs3m <= -10) else 0, "klar schwächer als der Markt")
+    q.add(1 if rr >= 3 else 0, f"CRV 1:{de(rr, 1)}")
+    q.add(1 if s.get("shortSetup") == "Breakdown-Short" else 0, "Breakdown bestätigt")
+    q.add(1 if (sf is not None and sf < 10) else 0, "geringe Short-Quote")
+    q.add(1 if (num(s.get("fundascore")) or 100) <= 50 else 0, "schwache Fundamentaldaten")
+    q.add(1 if (num(s.get("avgVolume")) or 0) >= 1_000_000 else 0, "hohe Liquidität")
+    q.add(1 if REGIME == "Risk-Off" else 0, "Markt im Risk-Off")
+    if not q.ok():
+        return None
+    entry = (zlo + zhi) / 2.0
+    risk = stop - entry
+    if risk <= 0:
+        return None
+    crv = (entry - tgt) / risk
+    if p >= zlo:
+        verdict = f"🟡 Short-Idee, noch nicht am Einstieg: erst bei {px(zlo)}–{px(zhi)} prüfen, nie in einen Anstieg hinein verkaufen"
+    else:
+        verdict = "🟡 Kurs liegt unter der Short-Zone: nicht nachverkaufen, auf einen Rücklauf in die Zone warten"
+    lines = [f"🔻 SHORT-SETUP · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", verdict]
+    lines.append(f"Warum: {s.get('shortSetup') or 'Short-Setup'} · Tech {de(s.get('techscore'), 0)} (schwacher Trend), Funda {de(s.get('fundascore'), 0)}")
+    lines.append(q.line())
+    lines.append(f"Plan: Einstieg {px(zlo)}–{px(zhi)} · Stopp {px(stop)} · Ziel {px(tgt)} (CRV 1:{de(crv, 1)})")
+    lines.append(f"Risiko je Aktie {de(risk, 2)} {cur} → bei {de(RISK_EXAMPLE, 0)} {cur} Verlustrisiko ≈ {int(RISK_EXAMPLE // risk)} Stück")
+    lines.append(f"Ungültig, wenn der Kurs über {px(stop)} schließt. Short-Quote {de(sf, 1) + ' %' if sf is not None else 'unbekannt'}")
+    if s.get("stopInsideGap"):
+        lines.append("Achtung: Der Stopp liegt innerhalb üblicher Kurslücken, der Verlust kann größer ausfallen")
+    n = first_news(s)
+    if n:
+        lines.append(f"News: {n}")
+    if STAND:
+        lines.append(f"Datenstand: {STAND}")
+    h = hist_line("Short-Kandidat", "h10")
+    if h:
+        lines.append(h)
+    lines.append("Short-Verluste sind theoretisch unbegrenzt. " + FOOTER)
+    prio = 15 + q.pts * 2
+    return {"key": f"short|{s['ticker']}|{week}", "prio": prio, "text": "\n".join(lines)}
 
 
 def build_signals():
-    global STAND
+    global STAND, REGIME, BACKTEST
     data = load_json(DATA_FILE, {})
+    REGIME = str(data.get("marketRegime") or "") if isinstance(data, dict) else ""
+    BACKTEST = load_json("backtest.json", {})
     stocks = data.get("stocks") if isinstance(data, dict) else []
     STAND = str(data.get("updated_at") or "") if isinstance(data, dict) else ""
     now = datetime.now(timezone.utc)
@@ -260,7 +395,7 @@ def build_signals():
     for s in stocks or []:
         if not isinstance(s, dict) or not s.get("ticker"):
             continue
-        for fn, stamp in ((surge_alert, today), (swing_alert, week), (charged_alert, week)):
+        for fn, stamp in ((surge_alert, today), (swing_alert, week), (charged_alert, week), (short_alert, week)):
             try:
                 a = fn(s, stamp)
             except Exception as e:

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-10T04:44:54.981923+00:00",
+ "generated": "2026-12-10T05:20:35.248543+00:00",
  "alerts": [
   {
    "key": "anomaly|MBX|2026-12-10",
@@ -27,9 +27,14 @@
    "text": "Alarm: AeroVironment, Inc. (AVAV) 140.05 USD · Volumen 5.4x, Tag +34 %"
   },
   {
-   "key": "focus|CCL|2026-12-10",
+   "key": "focus|CME|2026-12-10",
    "prio": 3,
-   "text": "Neu in Fokus: Carnival Corporation Ltd. (CCL) 29.8 USD · Score 88.8 · Zone 27.06 – 28.18 · CRV 2.77"
+   "text": "Neu in Fokus: CME Group Inc. (CME) 323.36 USD · Score 91.2 · Zone 291.46 – 303.48 · CRV 1.87"
+  },
+  {
+   "key": "focus|ITW|2026-12-10",
+   "prio": 3,
+   "text": "Neu in Fokus: Illinois Tool Works Inc. (ITW) 285.69 USD · Score 91.2 · Zone 269.68 – 280.8 · CRV 1.67"
   },
   {
    "key": "anomaly|ARXS|2026-12-10",

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-10T05:20:35.248543+00:00",
+ "generated": "2026-12-10T06:52:04.804458+00:00",
  "alerts": [
   {
    "key": "anomaly|MBX|2026-12-10",
@@ -12,29 +12,19 @@
    "text": "Alarm: Navan, Inc. (NAVN) 33.84 USD · Volumen 3.8x, Tag +18 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|CHWY|2026-12-10",
-   "prio": 4,
-   "text": "Alarm: Chewy, Inc. (CHWY) 26.38 USD · Volumen 5.2x, Tag +28 %"
-  },
-  {
    "key": "anomaly|MOD|2026-12-10",
    "prio": 4,
    "text": "Alarm: Modexus Solutions, Inc. (MOD) 251.0 USD · Volumen 7.0x, Tag +23 %"
   },
   {
+   "key": "anomaly|CHWY|2026-12-10",
+   "prio": 4,
+   "text": "Alarm: Chewy, Inc. (CHWY) 26.38 USD · Volumen 5.2x, Tag +28 %"
+  },
+  {
    "key": "anomaly|AVAV|2026-12-10",
    "prio": 4,
    "text": "Alarm: AeroVironment, Inc. (AVAV) 140.05 USD · Volumen 5.4x, Tag +34 %"
-  },
-  {
-   "key": "focus|CME|2026-12-10",
-   "prio": 3,
-   "text": "Neu in Fokus: CME Group Inc. (CME) 323.36 USD · Score 91.2 · Zone 291.46 – 303.48 · CRV 1.87"
-  },
-  {
-   "key": "focus|ITW|2026-12-10",
-   "prio": 3,
-   "text": "Neu in Fokus: Illinois Tool Works Inc. (ITW) 285.69 USD · Score 91.2 · Zone 269.68 – 280.8 · CRV 1.67"
   },
   {
    "key": "anomaly|ARXS|2026-12-10",

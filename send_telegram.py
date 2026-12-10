@@ -126,16 +126,21 @@ def surge_alert(s, today):
     trend_ok, trend_txt = trend_text(s)
     daytrade = atrp >= 3.0 and av >= 1_000_000 and vr >= 3.0
 
+    rs3m = num(s.get("rs3m"))
+    sma50 = num(s.get("sma50"))
+    mixed_ok = bool(p and sma50 and p > sma50 and rs3m is not None and rs3m > 0)
     if earn_ahead:
-        grade, verdict = "🔴", "Meiden: Earnings stehen morgen an (Gap-Risiko)"
+        grade, verdict = "🔴", ""
     elif hot:
-        grade, verdict = "🔴", "Nicht hinterherkaufen: Anstieg ist schon sehr weit gelaufen"
+        grade, verdict = "🔴", ""
     elif earn_today:
         grade, verdict = "🟡", "Nur beobachten: Earnings heute, erst prüfen, ob schon gemeldet"
-    elif trend_ok and vr >= 3.0 and (dr or 0) <= 15:
+    elif (trend_ok or mixed_ok) and vr >= 2.5 and (dr or 0) <= 18:
         grade, verdict = "🟢", "Kandidat: erst auf Rücksetzer oder Bestätigung warten, nicht beim Hoch kaufen"
     else:
         grade, verdict = "🟡", "Nur beobachten: noch kein sauberer Einstieg"
+    if grade == "🔴":
+        return None
 
     lines = [f"🚀 ANSTIEG · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
     why = []

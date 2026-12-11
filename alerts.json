@@ -1,15 +1,10 @@
 {
- "generated": "2026-12-11T00:20:23.363034+00:00",
+ "generated": "2026-12-11T06:55:58.403438+00:00",
  "alerts": [
   {
    "key": "anomaly|VKTX|2026-12-11",
    "prio": 4,
    "text": "Alarm: Viking Therapeutics, Inc. (VKTX) 40.39 USD · Volumen 3.8x, Tag +16 %, Range > 2,5x ATR"
-  },
-  {
-   "key": "anomaly|VNDA|2026-12-11",
-   "prio": 4,
-   "text": "Alarm: Vanda Pharmaceuticals Inc. (VNDA) 5.61 USD · Volumen 10.2x, Tag +31 %"
   },
   {
    "key": "anomaly|SAX.DE|2026-12-11",
@@ -22,49 +17,14 @@
    "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 45.5 EUR · Volumen 2.8x, Tag +28 %, neues 52W-Hoch"
   },
   {
+   "key": "anomaly|VNDA|2026-12-11",
+   "prio": 4,
+   "text": "Alarm: Vanda Pharmaceuticals Inc. (VNDA) 5.62 USD · Volumen 10.2x, Tag +32 %"
+  },
+  {
    "key": "anomaly|BIOA|2026-12-11",
    "prio": 4,
    "text": "Alarm: BioAge Labs, Inc. (BIOA) 6.77 USD · Volumen 4.3x, Tag +27 %, Range > 2,5x ATR"
-  },
-  {
-   "key": "focus|VRSK|2026-12-11",
-   "prio": 3,
-   "text": "Neu in Fokus: Verisk Analytics, Inc. (VRSK) 211.29 USD · Score 89.2 · Zone 189.01 – 196.81 · CRV 2.94"
-  },
-  {
-   "key": "focus|ABBV|2026-12-11",
-   "prio": 3,
-   "text": "Neu in Fokus: AbbVie Inc. (ABBV) 293.04 USD · Score 88.0 · Zone 277.03 – 288.46 · CRV 2.25"
-  },
-  {
-   "key": "focus|DRI|2026-12-11",
-   "prio": 3,
-   "text": "Neu in Fokus: Darden Restaurants, Inc. (DRI) 233.13 USD · Score 87.6 · Zone 216.32 – 225.24 · CRV 1.98"
-  },
-  {
-   "key": "focus|BF-B|2026-12-11",
-   "prio": 3,
-   "text": "Neu in Fokus: Brown Forman Inc (BF-B) 28.97 USD · Score 86.4 · Zone 27.84 – 28.99 · CRV 1.45"
-  },
-  {
-   "key": "focus|KO|2026-12-11",
-   "prio": 3,
-   "text": "Neu in Fokus: Coca-Cola Company (The) (KO) 95.18 USD · Score 86.4 · Zone 90.69 – 94.43 · CRV 1.69"
-  },
-  {
-   "key": "focus|COR|2026-12-11",
-   "prio": 3,
-   "text": "Neu in Fokus: Cencora, Inc. (COR) 358.71 USD · Score 85.6 · Zone 329.5 – 343.08 · CRV 2.69"
-  },
-  {
-   "key": "focus|DG|2026-12-11",
-   "prio": 3,
-   "text": "Neu in Fokus: Dollar General Corporation (DG) 134.83 USD · Score 85.6 · Zone 128.42 – 133.71 · CRV 2.55"
-  },
-  {
-   "key": "focus|KR|2026-12-11",
-   "prio": 3,
-   "text": "Neu in Fokus: Kroger Company (The) (KR) 67.63 USD · Score 85.6 · Zone 64.02 – 66.66 · CRV 2.22"
   },
   {
    "key": "anomaly|QNST|2026-12-11",

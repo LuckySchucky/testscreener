@@ -1,55 +1,85 @@
 {
- "generated": "2026-12-10T08:04:15.497432+00:00",
+ "generated": "2026-12-11T00:20:23.363034+00:00",
  "alerts": [
   {
-   "key": "anomaly|MBX|2026-12-10",
+   "key": "anomaly|VKTX|2026-12-11",
    "prio": 4,
-   "text": "Alarm: MBX Biosciences, Inc. (MBX) 80.38 USD · Volumen 8.6x, Tag +64 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: Viking Therapeutics, Inc. (VKTX) 40.39 USD · Volumen 3.8x, Tag +16 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|NAVN|2026-12-10",
+   "key": "anomaly|VNDA|2026-12-11",
    "prio": 4,
-   "text": "Alarm: Navan, Inc. (NAVN) 33.84 USD · Volumen 3.8x, Tag +18 %, neues 52W-Hoch"
+   "text": "Alarm: Vanda Pharmaceuticals Inc. (VNDA) 5.61 USD · Volumen 10.2x, Tag +31 %"
   },
   {
-   "key": "anomaly|MOD|2026-12-10",
+   "key": "anomaly|SAX.DE|2026-12-11",
    "prio": 4,
-   "text": "Alarm: Modexus Solutions, Inc. (MOD) 251.0 USD · Volumen 7.0x, Tag +23 %"
+   "text": "Alarm: STROEER SE + CO. KGAA (SAX.DE) 43.9 EUR · Volumen 9.0x, Tag +7 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|CHWY|2026-12-10",
+   "key": "anomaly|SNG.DE|2026-12-11",
    "prio": 4,
-   "text": "Alarm: Chewy, Inc. (CHWY) 26.38 USD · Volumen 5.2x, Tag +28 %"
+   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 45.5 EUR · Volumen 2.8x, Tag +28 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|AVAV|2026-12-10",
+   "key": "anomaly|BIOA|2026-12-11",
    "prio": 4,
-   "text": "Alarm: AeroVironment, Inc. (AVAV) 140.05 USD · Volumen 5.4x, Tag +34 %"
+   "text": "Alarm: BioAge Labs, Inc. (BIOA) 6.77 USD · Volumen 4.3x, Tag +27 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|ARXS|2026-12-10",
+   "key": "focus|VRSK|2026-12-11",
    "prio": 3,
-   "text": "Früh: Arxis, Inc. (ARXS) 53.03 USD · Volumen 8.4x, stiller Aufbau (3T-Vol 3.9x)"
+   "text": "Neu in Fokus: Verisk Analytics, Inc. (VRSK) 211.29 USD · Score 89.2 · Zone 189.01 – 196.81 · CRV 2.94"
   },
   {
-   "key": "anomaly|ASO|2026-12-10",
+   "key": "focus|ABBV|2026-12-11",
    "prio": 3,
-   "text": "Früh: Academy Sports and Outdoors, In (ASO) 62.76 USD · Tag +4 %, stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Neu in Fokus: AbbVie Inc. (ABBV) 293.04 USD · Score 88.0 · Zone 277.03 – 288.46 · CRV 2.25"
   },
   {
-   "key": "anomaly|BAH|2026-12-10",
+   "key": "focus|DRI|2026-12-11",
    "prio": 3,
-   "text": "Früh: Booz Allen Hamilton Holding Cor (BAH) 107.71 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.0x)"
+   "text": "Neu in Fokus: Darden Restaurants, Inc. (DRI) 233.13 USD · Score 87.6 · Zone 216.32 – 225.24 · CRV 1.98"
   },
   {
-   "key": "charged|TRI|2026-12-10",
+   "key": "focus|BF-B|2026-12-11",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 113.93: Thomson Reuters Corp (TRI) 111.63 USD · seit 5 Tagen eng"
+   "text": "Neu in Fokus: Brown Forman Inc (BF-B) 28.97 USD · Score 86.4 · Zone 27.84 – 28.99 · CRV 1.45"
   },
   {
-   "key": "charged|RCL|2026-12-10",
+   "key": "focus|KO|2026-12-11",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 341.78: Royal Caribbean Cruises Ltd. (RCL) 336.33 USD · seit 11 Tagen eng"
+   "text": "Neu in Fokus: Coca-Cola Company (The) (KO) 95.18 USD · Score 86.4 · Zone 90.69 – 94.43 · CRV 1.69"
+  },
+  {
+   "key": "focus|COR|2026-12-11",
+   "prio": 3,
+   "text": "Neu in Fokus: Cencora, Inc. (COR) 358.71 USD · Score 85.6 · Zone 329.5 – 343.08 · CRV 2.69"
+  },
+  {
+   "key": "focus|DG|2026-12-11",
+   "prio": 3,
+   "text": "Neu in Fokus: Dollar General Corporation (DG) 134.83 USD · Score 85.6 · Zone 128.42 – 133.71 · CRV 2.55"
+  },
+  {
+   "key": "focus|KR|2026-12-11",
+   "prio": 3,
+   "text": "Neu in Fokus: Kroger Company (The) (KR) 67.63 USD · Score 85.6 · Zone 64.02 – 66.66 · CRV 2.22"
+  },
+  {
+   "key": "anomaly|QNST|2026-12-11",
+   "prio": 3,
+   "text": "Früh: QuinStreet, Inc. (QNST) 21.44 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|SLYG.DE|2026-12-11",
+   "prio": 3,
+   "text": "Früh: Shelly Group PLC              R (SLYG.DE) 65.9 EUR · Volumen 2.4x, stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|VRSK|2026-12-11",
+   "prio": 3,
+   "text": "Früh: Verisk Analytics, Inc. (VRSK) 211.29 USD · stiller Aufbau (3T-Vol 2.1x)"
   }
  ]
 }

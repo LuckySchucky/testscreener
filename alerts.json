@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-12T00:38:24.225809+00:00",
+ "generated": "2026-12-12T06:53:54.141254+00:00",
  "alerts": [
   {
    "key": "anomaly|SFIX|2026-12-12",
@@ -9,57 +9,27 @@
   {
    "key": "anomaly|FISN|2026-12-12",
    "prio": 4,
-   "text": "Alarm: Deep Fission, Inc. (FISN) 5.1 USD · Volumen 5.8x, Tag +52 %, Range > 2,5x ATR"
+   "text": "Alarm: Deep Fission, Inc. (FISN) 5.1 USD · Volumen 5.9x, Tag +52 %, Range > 2,5x ATR"
   },
   {
-   "key": "focus|SHOP|2026-12-12",
+   "key": "focus|GE|2026-12-12",
    "prio": 3,
-   "text": "Neu in Fokus: Shopify Inc. (SHOP) 161.28 USD · Score 91.6 · Zone 137.55 – 143.22 · CRV 2.47"
+   "text": "Neu in Fokus: GE Aerospace (GE) 346.19 USD · Score 85.2 · Zone 309.02 – 321.76 · CRV 3.5"
   },
   {
-   "key": "focus|HAS|2026-12-12",
+   "key": "focus|BZ|2026-12-12",
    "prio": 3,
-   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 118.85 USD · Score 97.2 · Zone 107.58 – 112.01 · CRV 2.56"
-  },
-  {
-   "key": "focus|RCL|2026-12-12",
-   "prio": 3,
-   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 330.94 USD · Score 97.2 · Zone 298.06 – 310.35 · CRV 2.36"
-  },
-  {
-   "key": "focus|VLTO|2026-12-12",
-   "prio": 3,
-   "text": "Neu in Fokus: Veralto Corp (VLTO) 115.61 USD · Score 94.8 · Zone 107.42 – 111.85 · CRV 2.75"
-  },
-  {
-   "key": "focus|ALLE|2026-12-12",
-   "prio": 3,
-   "text": "Neu in Fokus: Allegion plc (ALLE) 186.15 USD · Score 93.6 · Zone 172.88 – 180.01 · CRV 1.95"
-  },
-  {
-   "key": "focus|AMGN|2026-12-12",
-   "prio": 3,
-   "text": "Neu in Fokus: Amgen Inc. (AMGN) 472.32 USD · Score 93.6 · Zone 435.86 – 453.83 · CRV 1.57"
-  },
-  {
-   "key": "focus|CBOE|2026-12-12",
-   "prio": 3,
-   "text": "Neu in Fokus: Cboe Global Markets, Inc. (CBOE) 374.47 USD · Score 93.6 · Zone 329.44 – 343.03 · CRV 2.37"
-  },
-  {
-   "key": "focus|UNP|2026-12-12",
-   "prio": 3,
-   "text": "Neu in Fokus: Union Pacific Corporation (UNP) 286.6 USD · Score 74.4 · Zone 283.64 – 295.33 · CRV 2.67"
-  },
-  {
-   "key": "anomaly|BTSG|2026-12-12",
-   "prio": 3,
-   "text": "Früh: BrightSpring Health Services, I (BTSG) 66.18 USD · Volumen 8.3x, stiller Aufbau (3T-Vol 3.3x)"
+   "text": "Neu in Fokus: KANZHUN LIMITED - American Depo (BZ) 15.81 USD · Score 89.4 · Zone 13.49 – 14.05 · CRV 5.12"
   },
   {
    "key": "anomaly|AER|2026-12-12",
    "prio": 3,
    "text": "Früh: AerCap Holdings N.V. (AER) 171.84 USD · Volumen 5.4x, stiller Aufbau (3T-Vol 2.4x)"
+  },
+  {
+   "key": "anomaly|BTSG|2026-12-12",
+   "prio": 3,
+   "text": "Früh: BrightSpring Health Services, I (BTSG) 66.18 USD · Volumen 8.3x, stiller Aufbau (3T-Vol 3.3x)"
   },
   {
    "key": "anomaly|LTH|2026-12-12",

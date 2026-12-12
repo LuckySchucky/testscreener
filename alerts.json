@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-12T06:53:54.141254+00:00",
+ "generated": "2026-12-12T07:20:26.740360+00:00",
  "alerts": [
   {
    "key": "anomaly|SFIX|2026-12-12",
@@ -12,14 +12,9 @@
    "text": "Alarm: Deep Fission, Inc. (FISN) 5.1 USD · Volumen 5.9x, Tag +52 %, Range > 2,5x ATR"
   },
   {
-   "key": "focus|GE|2026-12-12",
+   "key": "focus|AMGN|2026-12-12",
    "prio": 3,
-   "text": "Neu in Fokus: GE Aerospace (GE) 346.19 USD · Score 85.2 · Zone 309.02 – 321.76 · CRV 3.5"
-  },
-  {
-   "key": "focus|BZ|2026-12-12",
-   "prio": 3,
-   "text": "Neu in Fokus: KANZHUN LIMITED - American Depo (BZ) 15.81 USD · Score 89.4 · Zone 13.49 – 14.05 · CRV 5.12"
+   "text": "Neu in Fokus: Amgen Inc. (AMGN) 472.32 USD · Score 93.6 · Zone 435.86 – 453.83 · CRV 1.57"
   },
   {
    "key": "anomaly|AER|2026-12-12",

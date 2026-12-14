@@ -7,6 +7,7 @@
   "FISN",
   "SFIX",
   "SWRD",
+  "VNDA",
   "MBX",
   "RH",
   "WOOF",
@@ -39,7 +40,6 @@
   "SCTX",
   "OBX",
   "CRTO",
-  "APLD",
   "ALIT",
   "BLLN",
   "GENB",
@@ -50,6 +50,7 @@
   "AZUL",
   "MEC",
   "SERV",
+  "GME",
   "UMBF",
   "PBLS",
   "OLN",
@@ -72,6 +73,7 @@
   "VAC",
   "PL",
   "DNTH",
+  "PENG",
   "BTSG",
   "DJT",
   "FAC",
@@ -206,7 +208,9 @@
   "EEFT",
   "QNST",
   "KFY",
+  "WYFI",
   "BMNR",
+  "PGY",
   "WTI",
   "SPHR",
   "NAUT",
@@ -230,6 +234,7 @@
   "SPIR",
   "ANGX",
   "WGS",
+  "BZ",
   "UNFI",
   "DGXX",
   "INNV",
@@ -344,12 +349,7 @@
   "ASO",
   "OCFC",
   "POR",
-  "FIVE",
-  "CLVT",
-  "COCO",
-  "PTRN",
-  "CENX",
-  "MATV"
+  "FIVE"
  ],
  "list": [
   "GKOS",
@@ -2818,5 +2818,5 @@
   "NWAX"
  ],
  "list_updated": "2026-12-08T19:33:06.127933+00:00",
- "scan_updated": "2026-12-12T06:49:52.974185+00:00"
+ "scan_updated": "2026-12-14T08:21:02.147181+00:00"
 }

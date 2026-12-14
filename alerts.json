@@ -1,58 +1,63 @@
 {
- "generated": "2026-12-12T07:20:26.740360+00:00",
+ "generated": "2026-12-14T08:30:22.369396+00:00",
  "alerts": [
   {
-   "key": "anomaly|SFIX|2026-12-12",
+   "key": "anomaly|SFIX|2026-12-14",
    "prio": 4,
    "text": "Alarm: Stitch Fix, Inc. (SFIX) 3.45 USD · Volumen 7.7x, Tag +55 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|FISN|2026-12-12",
+   "key": "anomaly|FISN|2026-12-14",
    "prio": 4,
    "text": "Alarm: Deep Fission, Inc. (FISN) 5.1 USD · Volumen 5.9x, Tag +52 %, Range > 2,5x ATR"
   },
   {
-   "key": "focus|AMGN|2026-12-12",
+   "key": "focus|ALLE|2026-12-14",
    "prio": 3,
-   "text": "Neu in Fokus: Amgen Inc. (AMGN) 472.32 USD · Score 93.6 · Zone 435.86 – 453.83 · CRV 1.57"
+   "text": "Neu in Fokus: Allegion plc (ALLE) 186.15 USD · Score 95.6 · Zone 172.88 – 180.01 · CRV 2.24"
   },
   {
-   "key": "anomaly|AER|2026-12-12",
+   "key": "focus|NXPI|2026-12-14",
+   "prio": 3,
+   "text": "Neu in Fokus: NXP Semiconductors N.V. (NXPI) 252.0 USD · Score 95.6 · Zone 241.15 – 251.09 · CRV 3.28"
+  },
+  {
+   "key": "focus|DHR|2026-12-14",
+   "prio": 3,
+   "text": "Neu in Fokus: Danaher Corporation (DHR) 222.37 USD · Score 74.0 · Zone 221.14 – 230.26 · CRV 2.76"
+  },
+  {
+   "key": "anomaly|AER|2026-12-14",
    "prio": 3,
    "text": "Früh: AerCap Holdings N.V. (AER) 171.84 USD · Volumen 5.4x, stiller Aufbau (3T-Vol 2.4x)"
   },
   {
-   "key": "anomaly|BTSG|2026-12-12",
+   "key": "anomaly|BTSG|2026-12-14",
    "prio": 3,
    "text": "Früh: BrightSpring Health Services, I (BTSG) 66.18 USD · Volumen 8.3x, stiller Aufbau (3T-Vol 3.3x)"
   },
   {
-   "key": "anomaly|LTH|2026-12-12",
+   "key": "anomaly|LTH|2026-12-14",
    "prio": 3,
    "text": "Früh: Life Time Group Holdings, Inc. (LTH) 45.18 USD · Volumen 5.8x, stiller Aufbau (3T-Vol 2.6x)"
   },
   {
-   "key": "anomaly|GKOS|2026-12-12",
+   "key": "anomaly|GKOS|2026-12-14",
    "prio": 3,
    "text": "Früh: Glaukos Corporation (GKOS) 255.85 USD · Volumen 7.0x, stiller Aufbau (3T-Vol 3.0x)"
   },
   {
-   "key": "anomaly|RCEL|2026-12-12",
+   "key": "anomaly|RCEL|2026-12-14",
    "prio": 3,
    "text": "Früh: Avita Medical, Inc. (RCEL) 17.07 USD · Volumen 7.2x, stiller Aufbau (3T-Vol 2.8x)"
   },
   {
-   "key": "anomaly|LYNX|2026-12-12",
+   "key": "anomaly|LYNX|2026-12-14",
    "prio": 3,
    "text": "Früh: Lyntris Inc. (LYNX) 13.81 USD · Volumen 5.8x, stiller Aufbau (3T-Vol 2.4x)"
   },
   {
-   "key": "charged|CHG.DE|2026-12-12",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 46.0: CHAPTERS Group AG             I (CHG.DE) 44.65 EUR · seit 4 Tagen eng"
-  },
-  {
-   "key": "charged|DG|2026-12-12",
+   "key": "charged|DG|2026-12-14",
    "prio": 3,
    "text": "Aufgeladen nahe Pivot 141.89: Dollar General Corporation (DG) 138.26 USD · seit 12 Tagen eng"
   }

@@ -1,75 +1,75 @@
 {
- "generated": "2026-12-14T14:48:13.849536+00:00",
+ "generated": "2026-12-14T16:05:23.999031+00:00",
  "alerts": [
   {
-   "key": "focus|GE|2026-12-14",
-   "prio": 3,
-   "text": "Neu in Fokus: GE Aerospace (GE) 342.3 USD · Score 84.0 · Zone 309.66 – 322.43 · CRV 3.55"
+   "key": "anomaly|YSN.DE|2026-12-14",
+   "prio": 4,
+   "text": "Alarm: SECUNET SECURITY NETWORKS AG  I (YSN.DE) 289.0 EUR · Volumen 3.5x, Tag +12 %, neues 52W-Hoch"
   },
   {
-   "key": "focus|SN|2026-12-14",
+   "key": "focus|LLY|2026-12-14",
    "prio": 3,
-   "text": "Neu in Fokus: SharkNinja, Inc. (SN) 244.71 USD · Score 94.0 · Zone 210.55 – 219.23 · CRV 2.87"
+   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1372.39 USD · Score 96.4 · Zone 1296.76 – 1350.24 · CRV 2.28"
   },
   {
-   "key": "focus|A|2026-12-14",
+   "key": "focus|PG|2026-12-14",
    "prio": 3,
-   "text": "Neu in Fokus: Agilent Technologies, Inc. (A) 176.87 USD · Score 93.6 · Zone 170.8 – 177.84 · CRV 2.54"
+   "text": "Neu in Fokus: Procter & Gamble Company (The) (PG) 173.39 USD · Score 94.8 · Zone 159.82 – 166.41 · CRV 2.21"
   },
   {
-   "key": "focus|ICE|2026-12-14",
+   "key": "focus|AMGN|2026-12-14",
    "prio": 3,
-   "text": "Neu in Fokus: Intercontinental Exchange Inc. (ICE) 180.9 USD · Score 91.2 · Zone 164.06 – 170.83 · CRV 4.21"
+   "text": "Neu in Fokus: Amgen Inc. (AMGN) 474.85 USD · Score 93.6 · Zone 437.29 – 455.33 · CRV 1.57"
   },
   {
-   "key": "focus|NDAQ|2026-12-14",
+   "key": "focus|DLTR|2026-12-14",
    "prio": 3,
-   "text": "Neu in Fokus: Nasdaq, Inc. (NDAQ) 112.11 USD · Score 91.2 · Zone 101.05 – 105.22 · CRV 2.86"
+   "text": "Neu in Fokus: Dollar Tree, Inc. (DLTR) 148.43 USD · Score 92.4 · Zone 131.28 – 136.69 · CRV 1.93"
   },
   {
-   "key": "anomaly|RCEL|2026-12-14",
+   "key": "focus|QLYS|2026-12-14",
    "prio": 3,
-   "text": "Früh: Avita Medical, Inc. (RCEL) 17.85 USD · Tag +5 %, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.7x)"
+   "text": "Neu in Fokus: Qualys, Inc. (QLYS) 238.96 USD · Score 92.0 · Zone 199.3 – 207.52 · CRV 1.94"
   },
   {
-   "key": "anomaly|FROG|2026-12-14",
+   "key": "anomaly|PYXS|2026-12-14",
    "prio": 3,
-   "text": "Früh: JFrog Ltd. (FROG) 109.33 USD · Tag +5 %, stiller Aufbau (3T-Vol 2.4x)"
+   "text": "Früh: Pyxis Oncology, Inc. (PYXS) 2.13 USD · Tag +11 %, stiller Aufbau (3T-Vol 2.5x)"
+  },
+  {
+   "key": "anomaly|QTTB|2026-12-14",
+   "prio": 3,
+   "text": "Früh: Q32 Bio Inc. (QTTB) 10.82 USD · Tag +4 %, stiller Aufbau (3T-Vol 2.2x)"
   },
   {
    "key": "anomaly|SBS.DE|2026-12-14",
    "prio": 3,
-   "text": "Früh: STRATEC SE                    N (SBS.DE) 29.2 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.9x)"
+   "text": "Früh: STRATEC SE                    N (SBS.DE) 29.25 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.9x)"
+  },
+  {
+   "key": "anomaly|OBX|2026-12-14",
+   "prio": 3,
+   "text": "Früh: Obsidian Therapeutics, Inc. (OBX) 17.84 USD · Tag +8 %, stiller Aufbau (3T-Vol 3.2x)"
   },
   {
    "key": "anomaly|ATTO|2026-12-14",
    "prio": 3,
-   "text": "Früh: Attovia Therapeutics, Inc. (ATTO) 16.23 USD · Tag +5 %, stiller Aufbau (3T-Vol 2.4x)"
+   "text": "Früh: Attovia Therapeutics, Inc. (ATTO) 16.51 USD · Tag +6 %, stiller Aufbau (3T-Vol 2.4x)"
   },
   {
-   "key": "anomaly|AER|2026-12-14",
+   "key": "anomaly|ANGX|2026-12-14",
    "prio": 3,
-   "text": "Früh: AerCap Holdings N.V. (AER) 171.84 USD · stiller Aufbau (3T-Vol 2.2x)"
-  },
-  {
-   "key": "anomaly|BTSG|2026-12-14",
-   "prio": 3,
-   "text": "Früh: BrightSpring Health Services, I (BTSG) 68.71 USD · stiller Aufbau (3T-Vol 3.0x)"
+   "text": "Früh: Angel Studios, Inc. (ANGX) 4.49 USD · Tag +4 %, stiller Aufbau (3T-Vol 2.6x)"
   },
   {
    "key": "anomaly|LTH|2026-12-14",
    "prio": 3,
-   "text": "Früh: Life Time Group Holdings, Inc. (LTH) 45.47 USD · stiller Aufbau (3T-Vol 2.3x)"
-  },
-  {
-   "key": "anomaly|GKOS|2026-12-14",
-   "prio": 3,
-   "text": "Früh: Glaukos Corporation (GKOS) 259.64 USD · stiller Aufbau (3T-Vol 2.7x)"
+   "text": "Früh: Life Time Group Holdings, Inc. (LTH) 45.61 USD · stiller Aufbau (3T-Vol 2.3x)"
   },
   {
    "key": "charged|DG|2026-12-14",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 141.89: Dollar General Corporation (DG) 138.38 USD · seit 13 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 141.89: Dollar General Corporation (DG) 141.32 USD · seit 13 Tagen eng"
   }
  ]
 }

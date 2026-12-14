@@ -3136,6 +3136,68 @@ def apply_piotroski(results: list[dict]) -> None:
     print(f"Piotroski: {have} von {len(cands)} Kandidaten mit F-Score ({done} neu, {fail} Fehler, {max(0, len(todo) - PIO_MAX_NEW)} offen)")
 
 
+def build_investment_thesis(item: dict) -> list[str]:
+    thesis: list[str] = []
+    tech = int(item.get("tech_score") or 0)
+    funda = int(item.get("funda_score") or 0)
+    price = float(item.get("price") or 0.0)
+    sma50 = float(item.get("sma50") or price)
+    sma200 = float(item.get("sma200") or sma50)
+    sma50_rising = bool(item.get("sma50Rising", True))
+    rs_3m = item.get("rs3m")
+
+    if item.get("isShortCandidate"):
+        short_kind = item.get("shortSetup") or "Short-Setup"
+        thesis.append(f"{short_kind}: Kurs unter SMA 50/200" + (f" (RS 3M {rs_3m:+.1f}%)" if isinstance(rs_3m, (int, float)) else ""))
+        if funda < 55:
+            thesis.append(f"Schwächere Fundamentaldaten (Funda {funda}) stützen die Abwärtsseite")
+    else:
+        if tech >= 80 and price > sma50 and price > sma200 and sma50_rising:
+            thesis.append("Starker technischer Trend über steigendem SMA 50/200")
+        elif tech >= 65 and price > sma50:
+            thesis.append("Intakter Aufwärtstrend über SMA 50")
+        elif item.get("status") == "Gesunder Rücksetzer" and price > sma200:
+            thesis.append("Gesunder Rücksetzer im übergeordneten Aufwärtstrend (über SMA 200)")
+        elif item.get("status") == "Boden-Check":
+            thesis.append("Bodenbildung im Fokus – Bestätigung abwarten")
+
+        if funda >= 75:
+            thesis.append(f"Überdurchschnittliche Fundamentaldaten (Funda {funda})")
+        elif funda >= 60:
+            thesis.append(f"Solide Fundamentalqualität (Funda {funda})")
+
+    topic = item.get("catalystTopic")
+    if topic:
+        thesis.append(f"Thema / Narrativ: {topic}")
+
+    if item.get("latestUpgrade"):
+        thesis.append(f"Analysten-Update: {item['latestUpgrade']}")
+
+    if item.get("stocktwitsTrending"):
+        rk = item.get("stocktwitsRank")
+        thesis.append(f"Steigende Aufmerksamkeit auf Stocktwits" + (f" (Rang #{rk})" if rk else ""))
+    elif item.get("wsbTrend"):
+        thesis.append("Erhöhte Aktivität im Reddit / WSB-Umfeld")
+
+    ano = item.get("anomalyLevel") or ""
+    bu = item.get("buildupLevel") or ""
+    if ano in ("Alarm", "Anomalie"):
+        reasons = ", ".join((item.get("anomalyReasons") or [])[:2])
+        thesis.append(f"Auffällige Marktbewegung ({ano})" + (f": {reasons}" if reasons else ""))
+    elif bu == "Aufgeladen":
+        pivot = item.get("buildupPivot")
+        thesis.append("Setup stark aufgeladen (Kompression)" + (f" · Pivot {pivot}" if pivot else ""))
+    elif item.get("sec8kRecent"):
+        thesis.append("Aktuelle SEC-8-K-Meldung vorhanden")
+
+    days_earn = item.get("daysToEarnings")
+    if isinstance(days_earn, int) and 0 <= days_earn <= 7:
+        thesis.append(f"Hinweis: Earnings in {days_earn} Tag(en) – Volatilitäts-/Gap-Risiko prüfen")
+    elif item.get("cashBurn"):
+        thesis.append("Hinweis: Negativer Free Cashflow / Cash-Burn prüfen")
+
+    return thesis[:5]
+
 
 def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
     price = float(item.get("price") or 0.0)
@@ -3449,6 +3511,7 @@ def main():
         bd, bd_reasons = compute_score_breakdown(r)
         r["score_breakdown"] = bd
         r["score_reasons"] = bd_reasons
+        r["investment_thesis"] = build_investment_thesis(r)
     breadth = compute_breadth(results)
     print(f"Marktbreite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200")
     sector_radar = build_sector_radar(results, top_n=8)

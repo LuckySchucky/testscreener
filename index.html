@@ -828,6 +828,38 @@
     }
 
 
+
+    .thesis-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .thesis-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .thesis-list {
+      list-style: disc;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    .thesis-list li::marker {
+      color: var(--accent);
+    }
+
     .breakdown-box {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -1689,6 +1721,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         </div>
       </div>
       <div class="verdict-banner" id="mVerdict"></div>
+      <div class="thesis-box" id="mThesisBox"></div>
       <div class="breakdown-box" id="mBreakdownBox"></div>
       <div class="zones-grid" id="mZones"></div>
       <div class="chart-legend" id="mChartLegend"></div>
@@ -2381,6 +2414,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         srZones: Array.isArray(s.srZones) ? s.srZones : [],
         score_breakdown: (s.score_breakdown && typeof s.score_breakdown === 'object') ? s.score_breakdown : null,
         score_reasons: Array.isArray(s.score_reasons) ? s.score_reasons : [],
+        investment_thesis: Array.isArray(s.investment_thesis) ? s.investment_thesis : [],
         piotroski: s.piotroski || null,
         athDistPct: s.athDistPct != null ? Number(s.athDistPct) : null,
         maxDD10y: s.maxDD10y != null ? Number(s.maxDD10y) : null,
@@ -3160,6 +3194,56 @@ body.hide-radar #sectorRadarBar{display:none !important;}
     }
 
 
+
+    function escapeThesisText(v) {
+      return String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    }
+
+    function buildFallbackThesis(s) {
+      const out = [];
+      const tech = getTechScore(s);
+      const funda = getFundaScore(s);
+      if (s.isShortCandidate) {
+        out.push(`${s.shortSetup || 'Short-Setup'}: Abwärtstrend / Widerstand im Blick`);
+        if (funda < 55) out.push(`Schwächere Fundamentaldaten (Funda ${funda})`);
+      } else {
+        if (tech >= 75) out.push(`Starker technischer Trend (Tech ${tech})`);
+        else if (s.status === 'Gesunder Rücksetzer') out.push('Gesunder Rücksetzer im Aufwärtstrend');
+        if (funda >= 75) out.push(`Überdurchschnittliche Fundamentaldaten (Funda ${funda})`);
+        else if (funda >= 60) out.push(`Solide Fundamentalqualität (Funda ${funda})`);
+      }
+      if (s.catalystTopic) out.push(`Thema / Narrativ: ${s.catalystTopic}`);
+      if (s.latestUpgrade) out.push(`Analysten-Update: ${s.latestUpgrade}`);
+      if (s.stocktwitsTrending) out.push(`Steigende Aufmerksamkeit auf Stocktwits${s.stocktwitsRank ? ' (#' + s.stocktwitsRank + ')' : ''}`);
+      else if (s.wsbTrend) out.push('Erhöhte Aktivität im Reddit / WSB-Umfeld');
+      if (typeof s.daysToEarnings === 'number' && s.daysToEarnings <= 7) {
+        out.push(`Hinweis: Earnings in ${s.daysToEarnings} Tag(en) prüfen`);
+      } else if (s.cashBurn) {
+        out.push('Hinweis: Cash-Burn / negativen Free Cashflow prüfen');
+      }
+      return out.slice(0, 5);
+    }
+
+    function renderInvestmentThesis(s) {
+      const box = document.getElementById('mThesisBox');
+      if (!box) return;
+      const lines = (Array.isArray(s.investment_thesis) && s.investment_thesis.length)
+        ? s.investment_thesis
+        : buildFallbackThesis(s);
+
+      if (!lines.length) {
+        box.innerHTML = `<div class="thesis-title">Investment-These</div><div style="font-size:12.5px;color:var(--text-muted);">Keine ausgeprägten Sonderfaktoren – Setup regulär über Scores, Chart und Zonen prüfen.</div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="thesis-title">Investment-These</div>
+        <ul class="thesis-list">
+          ${lines.map(line => `<li>${escapeThesisText(line)}</li>`).join('')}
+        </ul>
+      `;
+    }
+
     function getScoreBreakdown(s) {
       if (s && s.score_breakdown && typeof s.score_breakdown === 'object') {
         return {
@@ -3272,6 +3356,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       const verdictEl = document.getElementById('mVerdict');
       verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
       verdictEl.textContent = verdict.text;
+      renderInvestmentThesis(s);
       renderScoreBreakdown(s);
 
       if (modalDirection === 'short') {

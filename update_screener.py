@@ -3199,6 +3199,16 @@ def build_investment_thesis(item: dict) -> list[str]:
     return thesis[:5]
 
 
+def compute_conviction_score(item: dict, breakdown: dict | None = None) -> int:
+    tech = float(item.get("tech_score") or 0.0)
+    funda = float(item.get("funda_score") or 0.0)
+    bd = breakdown if isinstance(breakdown, dict) else (item.get("score_breakdown") or {})
+    catalyst = float(bd.get("catalyst") if bd.get("catalyst") is not None else 20.0)
+    sentiment = float(bd.get("sentiment") if bd.get("sentiment") is not None else 40.0)
+    raw = 0.35 * tech + 0.30 * funda + 0.20 * catalyst + 0.15 * sentiment
+    return max(0, min(100, int(round(raw))))
+
+
 def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
     price = float(item.get("price") or 0.0)
     sma50 = float(item.get("sma50") or price)
@@ -3511,12 +3521,13 @@ def main():
         bd, bd_reasons = compute_score_breakdown(r)
         r["score_breakdown"] = bd
         r["score_reasons"] = bd_reasons
+        r["conviction_score"] = compute_conviction_score(r, bd)
         r["investment_thesis"] = build_investment_thesis(r)
     breadth = compute_breadth(results)
     print(f"Marktbreite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200")
     sector_radar = build_sector_radar(results, top_n=8)
     results.sort(
-        key=lambda x: (x["is_core"], x.get("stocktwitsTrending", False), x.get("newsCatalyst", False), x["total_score"]),
+        key=lambda x: (x["is_core"], x.get("conviction_score", 0), x["total_score"]),
         reverse=True,
     )
 

@@ -42,6 +42,9 @@ jobs:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python update_screener.py
 
+      - name: Langfrist-Kennzahlen
+        run: python longterm.py
+        
       - name: Telegram-Meldungen senden
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

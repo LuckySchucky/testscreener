@@ -2421,6 +2421,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         srZones: Array.isArray(s.srZones) ? s.srZones : [],
         score_breakdown: (s.score_breakdown && typeof s.score_breakdown === 'object') ? s.score_breakdown : null,
         score_reasons: Array.isArray(s.score_reasons) ? s.score_reasons : [],
+        catalyst_event_labels: Array.isArray(s.catalyst_event_labels) ? s.catalyst_event_labels : [],
         conviction_score: s.conviction_score != null ? Number(s.conviction_score) : null,
         investment_thesis: Array.isArray(s.investment_thesis) ? s.investment_thesis : [],
         piotroski: s.piotroski || null,
@@ -3344,7 +3345,13 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         ['Catalyst', bd.catalyst],
         ['Sentiment', bd.sentiment],
       ];
-      const reasons = Array.isArray(s.score_reasons) ? s.score_reasons : [];
+      const evLabels = Array.isArray(s.catalyst_event_labels) ? s.catalyst_event_labels : [];
+      const baseReasons = Array.isArray(s.score_reasons) ? s.score_reasons : [];
+      const reasons = [...baseReasons];
+      evLabels.forEach(lbl => {
+        const tag = `Event: ${lbl}`;
+        if (!reasons.includes(tag)) reasons.push(tag);
+      });
       const totalVal = Number.isFinite(Number(s.total_score))
         ? Number(s.total_score).toFixed(1).replace('.', ',')
         : (getTechScore(s) * 0.6 + getFundaScore(s) * 0.4).toFixed(1).replace('.', ',');

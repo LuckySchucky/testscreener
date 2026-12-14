@@ -3177,6 +3177,98 @@ def apply_piotroski(results: list[dict]) -> None:
     print(f"Piotroski: {have} von {len(cands)} Kandidaten mit F-Score ({done} neu, {fail} Fehler, {max(0, len(todo) - PIO_MAX_NEW)} offen)")
 
 
+CATALYST_EVENT_PATTERNS = {
+    "share_buyback": (
+        "Aktienrückkauf (Buyback)",
+        re.compile(r"\b(share buyback|stock buyback|buyback program|share repurchase|repurchase program|aktienrückkauf)\b", re.I),
+    ),
+    "spin_off": (
+        "Spin-off / Abspaltung",
+        re.compile(r"\b(spin-?off|spinoff|carve-?out|split-?off|abspaltung)\b", re.I),
+    ),
+    "new_ceo": (
+        "CEO- / Führungswechsel",
+        re.compile(r"\b(names .{0,40} new ceo|appoints .{0,40} ceo|new chief executive|ceo transition|ceo step(?:s|ping) down|ceo to retire|vorstandswechsel|neuer ceo)\b", re.I),
+    ),
+}
+
+
+def detect_catalyst_events(item: dict) -> dict:
+    news_items = item.get("news") or []
+    upgrade_str = str(item.get("latestUpgrade") or "")
+    text_parts = [str(n.get("title") or "") for n in news_items if isinstance(n, dict) and n.get("title")]
+    if upgrade_str:
+        text_parts.append(upgrade_str)
+    combined_text = " ".join(text_parts)
+
+    # 1. Analyst Upgrade
+    upg_upper = upgrade_str.upper()
+    has_upgrade = bool(
+        upgrade_str
+        and ("UPGRADE" in upg_upper or "OUTPERFORM" in upg_upper or "OVERWEIGHT" in upg_upper or "BUY" in upg_upper)
+        and "DOWNGRADE" not in upg_upper
+    )
+
+    # 2. Share Buyback
+    has_buyback = bool(CATALYST_EVENT_PATTERNS["share_buyback"][1].search(combined_text))
+
+    # 3. Spin-off
+    has_spinoff = bool(CATALYST_EVENT_PATTERNS["spin_off"][1].search(combined_text))
+
+    # 4. New CEO / Leadership change (via news or SEC 8-K item 5.02)
+    has_new_ceo = bool(CATALYST_EVENT_PATTERNS["new_ceo"][1].search(combined_text))
+    if not has_new_ceo:
+        for n in news_items:
+            if isinstance(n, dict) and n.get("publisher") == SEC_PUBLISHER and "5.02" in str(n.get("title") or ""):
+                has_new_ceo = True
+                break
+
+    # 5. Insider Buying (via SEC Form 4 / insider purchase headlines if present)
+    has_insider_buying = bool(
+        re.search(r"\b(insider buying|insider purchase(?:s|d)?|form 4|director buys|ceo buys|cfo buys)\b", combined_text, re.I)
+    )
+
+    events = {
+        "insider_buying": has_insider_buying,
+        "share_buyback": has_buyback,
+        "analyst_upgrade": has_upgrade,
+        "spin_off": has_spinoff,
+        "new_ceo": has_new_ceo,
+    }
+
+    labels = []
+    if has_insider_buying:
+        labels.append("Insiderkauf")
+    if has_buyback:
+        labels.append("Aktienrückkauf")
+    if has_upgrade:
+        labels.append("Analysten-Upgrade")
+    if has_spinoff:
+        labels.append("Spin-off")
+    if has_new_ceo:
+        labels.append("CEO-Wechsel")
+
+    # Event-Score (0-100) nach den 5 Katalysator-Ereignissen
+    ev_score = 0
+    if has_insider_buying:
+        ev_score += 30
+    if has_buyback:
+        ev_score += 25
+    if has_upgrade:
+        ev_score += 15
+    if has_spinoff:
+        ev_score += 25
+    if has_new_ceo:
+        ev_score += 10
+    ev_score = max(0, min(100, ev_score))
+
+    return {
+        "events": events,
+        "labels": labels,
+        "event_score": ev_score,
+    }
+
+
 def build_investment_thesis(item: dict) -> list[str]:
     thesis: list[str] = []
     tech = int(item.get("tech_score") or 0)
@@ -3236,6 +3328,10 @@ def build_investment_thesis(item: dict) -> list[str]:
         thesis.append(f"Hinweis: Earnings in {days_earn} Tag(en) – Volatilitäts-/Gap-Risiko prüfen")
     elif item.get("cashBurn"):
         thesis.append("Hinweis: Negativer Free Cashflow / Cash-Burn prüfen")
+
+    ev_labels = detect_catalyst_events(item).get("labels") or []
+    if ev_labels:
+        thesis.append("Katalysator-Ereignisse: " + ", ".join(ev_labels))
 
     return thesis[:5]
 
@@ -3344,6 +3440,9 @@ def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
         catalyst += 8
     elif news_cnt == 1:
         catalyst += 4
+    ev_info = detect_catalyst_events(item)
+    if ev_info["event_score"] > 0:
+        catalyst = max(catalyst, min(100, catalyst + int(round(ev_info["event_score"] * 0.45))))
     catalyst = max(0, min(100, catalyst))
 
     # 5. Sentiment (0-100)
@@ -3416,7 +3515,12 @@ def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
     elif rec in ("STRONG_BUY", "BUY"):
         reasons.append("Analysten-Votum Buy")
 
-    return breakdown, reasons[:4]
+    ev_labels = detect_catalyst_events(item).get("labels") or []
+    for lbl in ev_labels[:2]:
+        if lbl not in reasons:
+            reasons.append(f"Event: {lbl}")
+
+    return breakdown, reasons[:5]
 
 
 def main():
@@ -3559,6 +3663,10 @@ def main():
     fill_isins(results, prev_map)
     for r in results:
         r["smallcap"] = r["ticker"] in smallcap_set
+        ev_data = detect_catalyst_events(r)
+        r["catalyst_events"] = ev_data["events"]
+        r["catalyst_event_labels"] = ev_data["labels"]
+        r["catalyst_event_score"] = ev_data["event_score"]
         bd, bd_reasons = compute_score_breakdown(r)
         r["score_breakdown"] = bd
         r["score_reasons"] = bd_reasons

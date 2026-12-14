@@ -41,7 +41,15 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python update_screener.py
-
+        
+      - name: Verlaufs-Cache laden
+        uses: actions/cache@v4
+        with:
+          path: history_cache.json
+          key: history-cache-${{ github.run_id }}
+          restore-keys: |
+            history-cache-
+            
       - name: Langfrist-Kennzahlen
         run: python longterm.py
         

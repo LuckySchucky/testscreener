@@ -1839,7 +1839,6 @@ def score_stock(
     country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else ("Hong Kong" if sym.endswith(".HK") else "USA")))
     sector = info.get("sector") or "Sonstige"
     industry = info.get("industry") or sector
-    country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else "USA"))
     isin = info.get("isin") or "—"
 
     tail_close = close.tail(60)
@@ -3137,6 +3136,176 @@ def apply_piotroski(results: list[dict]) -> None:
     print(f"Piotroski: {have} von {len(cands)} Kandidaten mit F-Score ({done} neu, {fail} Fehler, {max(0, len(todo) - PIO_MAX_NEW)} offen)")
 
 
+
+def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
+    price = float(item.get("price") or 0.0)
+    sma50 = float(item.get("sma50") or price)
+    sma200 = float(item.get("sma200") or sma50)
+    sma50_rising = bool(item.get("sma50Rising", True))
+    dist_52w = float(item.get("distHighPct") if item.get("distHighPct") is not None else -20.0)
+    rs_3m = float(item.get("rs3m") if item.get("rs3m") is not None else 0.0)
+    ret20d = float(item.get("ret20d") if item.get("ret20d") is not None else 0.0)
+    ret5d = float(item.get("ret5d") if item.get("ret5d") is not None else 0.0)
+    rsi = float(item.get("rsi") if item.get("rsi") is not None else 50.0)
+    ud_vol = float(item.get("upDownVolRatio") if item.get("upDownVolRatio") is not None else 1.0)
+    vol_ratio = float(item.get("volRatio") if item.get("volRatio") is not None else 1.0)
+    funda = int(item.get("funda_score") if item.get("funda_score") is not None else 50)
+
+    # 1. Trend (0-100)
+    trend = 15
+    if price > sma50:
+        trend += 28
+    if price > sma200:
+        trend += 28
+    if sma50 > sma200:
+        trend += 12
+    if sma50_rising:
+        trend += 9
+    if dist_52w >= -10:
+        trend += 8
+    elif dist_52w >= -20:
+        trend += 4
+    trend = max(0, min(100, trend))
+
+    # 2. Qualität (0-100)
+    quality = funda
+    pio = item.get("piotroski")
+    if isinstance(pio, dict) and pio.get("max"):
+        pio_ratio = pio.get("score", 0) / pio["max"]
+        if pio_ratio >= 0.75:
+            quality += 6
+        elif pio_ratio < 0.45:
+            quality -= 6
+    quality = max(0, min(100, int(round(quality))))
+
+    # 3. Momentum (0-100)
+    momentum = 25
+    if rs_3m > 0:
+        momentum += min(30, int(round(rs_3m * 1.5)))
+    elif rs_3m < -10:
+        momentum -= 12
+    if ret20d >= 10:
+        momentum += 14
+    elif ret20d >= 3:
+        momentum += 7
+    elif ret20d < -8:
+        momentum -= 8
+    if 48 <= rsi <= 68:
+        momentum += 14
+    elif 40 <= rsi < 48 or 68 < rsi <= 75:
+        momentum += 7
+    elif rsi < 32:
+        momentum -= 6
+    if ud_vol >= 1.3:
+        momentum += 12
+    elif ud_vol >= 1.1:
+        momentum += 6
+    elif ud_vol < 0.85:
+        momentum -= 6
+    if vol_ratio >= 1.35 and ret5d > 0:
+        momentum += 5
+    momentum = max(0, min(100, momentum))
+
+    # 4. Katalysator (0-100)
+    catalyst = 20
+    ano = item.get("anomalyLevel") or ""
+    if ano == "Alarm":
+        catalyst += 35
+    elif ano == "Anomalie":
+        catalyst += 24
+    elif ano == "Früh":
+        catalyst += 15
+    bu = item.get("buildupLevel") or ""
+    if bu == "Aufgeladen":
+        catalyst += 22
+    elif bu == "Aufbau":
+        catalyst += 12
+    if item.get("newsCatalyst"):
+        catalyst += 18
+    if item.get("sec8kRecent"):
+        catalyst += (-10 if item.get("sec8kWarn") else 12)
+    if item.get("latestUpgrade"):
+        catalyst += 10
+    news_cnt = len(item.get("news") or [])
+    if news_cnt >= 2:
+        catalyst += 8
+    elif news_cnt == 1:
+        catalyst += 4
+    catalyst = max(0, min(100, catalyst))
+
+    # 5. Sentiment (0-100)
+    sentiment = 40
+    if item.get("stocktwitsTrending"):
+        st_rank = item.get("stocktwitsRank")
+        if isinstance(st_rank, int) and st_rank <= 5:
+            sentiment += 32
+        elif isinstance(st_rank, int) and st_rank <= 15:
+            sentiment += 24
+        else:
+            sentiment += 16
+    if item.get("wsbTrend"):
+        wsb_score = item.get("wsbScore")
+        if isinstance(wsb_score, (int, float)) and wsb_score < -0.1:
+            sentiment -= 8
+        else:
+            sentiment += 16
+    rec = str(item.get("analystRec") or "").upper()
+    if rec in ("STRONG_BUY", "BUY"):
+        sentiment += 14
+    elif rec in ("UNDERPERFORM", "SELL"):
+        sentiment -= 14
+    if ud_vol >= 1.25:
+        sentiment += 8
+    elif ud_vol <= 0.8:
+        sentiment -= 8
+    sentiment = max(0, min(100, sentiment))
+
+    breakdown = {
+        "trend": trend,
+        "quality": quality,
+        "momentum": momentum,
+        "catalyst": catalyst,
+        "sentiment": sentiment,
+    }
+
+    reasons = []
+    if price > sma50 and price > sma200 and sma50_rising:
+        reasons.append("Trend über steigendem SMA 50/200")
+    elif price > sma50:
+        reasons.append("Kurs über SMA 50")
+    elif price < sma50 and price < sma200:
+        reasons.append("Unter SMA 50/200")
+
+    if rs_3m >= 8:
+        reasons.append(f"Starke RS 3M (+{rs_3m:.0f}%)")
+    elif rs_3m > 0:
+        reasons.append(f"Outperformer (RS +{rs_3m:.0f}%)")
+    elif rs_3m <= -10:
+        reasons.append(f"Schwache RS ({rs_3m:.0f}%)")
+
+    if quality >= 75:
+        reasons.append(f"Hohe Qualität ({quality})")
+    elif item.get("cashBurn"):
+        reasons.append("Cash-Burn beachten")
+
+    if ano in ("Alarm", "Anomalie"):
+        reasons.append(f"Volumen-/Kurs-{ano}")
+    elif bu == "Aufgeladen":
+        reasons.append("Kompression aufgeladen")
+    elif item.get("newsCatalyst"):
+        reasons.append(f"News-Catalyst ({item.get('catalystTopic') or 'Aktiv'})")
+
+    if item.get("stocktwitsTrending"):
+        rk = item.get("stocktwitsRank")
+        reasons.append(f"Stocktwits Trending{f' #{rk}' if rk else ''}")
+    elif item.get("wsbTrend"):
+        reasons.append("Reddit/WSB-Aktivität")
+    elif rec in ("STRONG_BUY", "BUY"):
+        reasons.append("Analysten-Votum Buy")
+
+    return breakdown, reasons[:4]
+
+
 def main():
     tickers, signal_meta = build_ticker_universe()
     prev_data = load_previous_data("data.json")
@@ -3277,6 +3446,9 @@ def main():
     fill_isins(results, prev_map)
     for r in results:
         r["smallcap"] = r["ticker"] in smallcap_set
+        bd, bd_reasons = compute_score_breakdown(r)
+        r["score_breakdown"] = bd
+        r["score_reasons"] = bd_reasons
     breadth = compute_breadth(results)
     print(f"Marktbreite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200")
     sector_radar = build_sector_radar(results, top_n=8)

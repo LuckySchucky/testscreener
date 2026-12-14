@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T08:30:22.369396+00:00",
+ "generated": "2026-12-14T12:12:28.725984+00:00",
  "alerts": [
   {
    "key": "anomaly|SFIX|2026-12-14",
@@ -12,19 +12,19 @@
    "text": "Alarm: Deep Fission, Inc. (FISN) 5.1 USD · Volumen 5.9x, Tag +52 %, Range > 2,5x ATR"
   },
   {
-   "key": "focus|ALLE|2026-12-14",
+   "key": "focus|RTX|2026-12-14",
    "prio": 3,
-   "text": "Neu in Fokus: Allegion plc (ALLE) 186.15 USD · Score 95.6 · Zone 172.88 – 180.01 · CRV 2.24"
+   "text": "Neu in Fokus: RTX Corporation (RTX) 206.04 USD · Score 82.2 · Zone 189.0 – 196.79 · CRV 3.75"
   },
   {
-   "key": "focus|NXPI|2026-12-14",
+   "key": "focus|CVNA|2026-12-14",
    "prio": 3,
-   "text": "Neu in Fokus: NXP Semiconductors N.V. (NXPI) 252.0 USD · Score 95.6 · Zone 241.15 – 251.09 · CRV 3.28"
+   "text": "Neu in Fokus: Carvana Co. (CVNA) 77.97 USD · Score 82.0 · Zone 65.49 – 68.19 · CRV 4.57"
   },
   {
-   "key": "focus|DHR|2026-12-14",
+   "key": "focus|HAS|2026-12-14",
    "prio": 3,
-   "text": "Neu in Fokus: Danaher Corporation (DHR) 222.37 USD · Score 74.0 · Zone 221.14 – 230.26 · CRV 2.76"
+   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 118.85 USD · Score 97.2 · Zone 107.58 – 112.01 · CRV 2.58"
   },
   {
    "key": "anomaly|AER|2026-12-14",

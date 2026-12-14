@@ -113,7 +113,17 @@ def hist_line(sig, hz="h10"):
     except Exception:
         pass
     return ""
-
+    
+def lt_line(s):
+    a, d, c = num(s.get("athDistPct")), num(s.get("maxDD10y")), num(s.get("cagr10y"))
+    parts = []
+    if a is not None:
+        parts.append(f"Abstand Allzeithoch {de(a, 0)} %")
+    if d is not None:
+        parts.append(f"Max-Drawdown 10 J. {de(d, 0)} %")
+    if c is not None:
+        parts.append(f"Rendite 10 J. {de(c, 1)} % p. a.")
+    return "Langfrist: " + " · ".join(parts) if parts else ""
 
 def trend_text(s):
     p, a50, a200 = num(s.get("price")), num(s.get("sma50")), num(s.get("sma200"))
@@ -260,11 +270,15 @@ def swing_alert(s, week):
     lines = [f"🎯 SWING-SETUP · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
     lines.append(f"Warum: {s.get('setuplabel') or 'Setup'} · Tech {de(tech, 0)} / Funda {de(s.get('fundascore'), 0)} · RSI {de(rsi, 0)}")
     lines.append(q.line())
+    if lt_line(s):
+    lines.append(lt_line(s))
     if target:
         pl, _ = plan_line("Plan", zlo, zhi, stop, target, cur)
         lines += pl
     else:
-        lines.append(f"Plan: Einstieg {px(zlo)}–{px(zhi)} · Stopp {px(stop)} · Ziel {s.get('sellZone')}")
+    if lt_line(s):
+    lines.append(lt_line(s))
+    lines.append(f"Plan: Einstieg {px(zlo)}–{px(zhi)} · Stopp {px(stop)} · Ziel {s.get('sellZone')}")
     lines.append(f"Ungültig, wenn der Kurs unter {px(stop)} schließt. Haltedauer: {s.get('swingDays') or 'einige Tage bis Wochen'}")
     n = first_news(s)
     if n:

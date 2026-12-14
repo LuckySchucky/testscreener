@@ -2288,7 +2288,10 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         volSeries: Array.isArray(s.volSeries) ? s.volSeries : [],
         volAvgSeries: Array.isArray(s.volAvgSeries) ? s.volAvgSeries : [],
         srZones: Array.isArray(s.srZones) ? s.srZones : [],
-        piotroski: s.piotroski || null
+        piotroski: s.piotroski || null,
+        athDistPct: s.athDistPct != null ? Number(s.athDistPct) : null,
+        maxDD10y: s.maxDD10y != null ? Number(s.maxDD10y) : null,
+        cagr10y: s.cagr10y != null ? Number(s.cagr10y) : null
       };
 
       const z = computeFallbackZones(base);
@@ -3171,6 +3174,8 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
         <div class="metric-item"><span>Widerstand (W) / Unterstützung (U)</span><strong>${srText(s)}</strong></div>
         <div class="metric-item"><span>Piotroski F-Score (SEC, US)</span><strong>${pioText(s)}</strong></div>
+        <div class="metric-item"><span>Abstand Allzeithoch / Max-Drawdown 10 J.</span><strong>${s.athDistPct != null ? s.athDistPct + '%' : '—'} / ${s.maxDD10y != null ? s.maxDD10y + '%' : '—'}</strong></div>
+        <div class="metric-item"><span>Rendite p. a. (10 J.)</span><strong>${s.cagr10y != null ? s.cagr10y + '%' : '—'}</strong></div>
       `;
 
       renderChecklist(s, zones, modalDirection);

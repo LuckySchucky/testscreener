@@ -1245,17 +1245,56 @@ def _cached_stock_to_info_like(old: dict) -> dict:
     return info
 
 
-def infer_narrative_from_news(news_items: list[dict], latest_upgrade: str | None) -> str | None:
-    corpus_parts = [n.get("title", "") for n in (news_items or [])]
+SECTOR_NARRATIVE_BLOCKLIST = {
+    "Consumer Cyclical": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
+    "Consumer Defensive": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
+    "Real Estate": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
+    "Financial Services": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
+    "Utilities": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
+    "Basic Materials": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
+}
+
+
+def _kw_in_text(kw: str, text: str) -> bool:
+    pat = r"\b" + re.escape(kw.strip().lower()) + r"\b"
+    return bool(re.search(pat, text))
+
+
+def infer_narrative_from_news(news_items: list[dict], latest_upgrade: str | None, item: dict | None = None) -> str | None:
+    titles = [str(n.get("title") or "").strip() for n in (news_items or []) if str(n.get("title") or "").strip()]
     if latest_upgrade:
-        corpus_parts.append(latest_upgrade)
-    blob = " ".join(corpus_parts).lower()
-    if not blob.strip():
+        titles.append(str(latest_upgrade).strip())
+    if not titles:
         return None
+
+    ticker_base = str((item or {}).get("ticker") or "").split(".")[0].strip().lower()
+    name_tok = _name_token(str((item or {}).get("name") or ""))
+    sector = str((item or {}).get("sector") or "").strip()
+    blocked_labels = SECTOR_NARRATIVE_BLOCKLIST.get(sector, set())
+
+    relevant_titles = []
+    for t in titles:
+        tl = t.lower()
+        has_ticker = bool(ticker_base and len(ticker_base) >= 2 and re.search(r"\b" + re.escape(ticker_base) + r"\b", tl))
+        has_name = bool(name_tok and len(name_tok) >= 3 and name_tok in re.sub(r"[^a-z0-9]", "", _ascii_lower(tl)))
+        if has_ticker or has_name:
+            relevant_titles.append(tl)
+
+    # Nur firmenspezifische Schlagzeilen auswerten; falls keine vorhanden, mindestens 2 Treffer verlangen
+    use_titles = relevant_titles if relevant_titles else [t.lower() for t in titles]
+    min_hits = 1 if relevant_titles else 2
+    blob = " ".join(use_titles)
+
+    best_label = None
+    best_hits = 0
     for label, keywords in NARRATIVE_KEYWORDS:
-        if any(kw in blob for kw in keywords):
-            return label
-    return None
+        if label in blocked_labels:
+            continue
+        hits = sum(1 for kw in keywords if _kw_in_text(kw, blob))
+        if hits >= min_hits and hits > best_hits:
+            best_hits = hits
+            best_label = label
+    return best_label
 
 
 def _extract_recent_news_and_upgrade(sym: str) -> tuple[str, list[dict], str | None]:
@@ -1298,9 +1337,11 @@ def _extract_recent_news_and_upgrade(sym: str) -> tuple[str, list[dict], str | N
             df_upg = upg.sort_index(ascending=False) if hasattr(upg, "sort_index") else upg
             row = df_upg.iloc[0] if hasattr(df_upg, "iloc") else None
             if row is not None:
-                firm = row.get("Firm") or row.get("firm") or ""
-                to_grade = row.get("ToGrade") or row.get("toGrade") or row.get("Current") or ""
-                action = row.get("Action") or row.get("action") or ""
+                firm = str(row.get("Firm") or row.get("firm") or "").strip()
+                to_grade = str(row.get("ToGrade") or row.get("toGrade") or row.get("Current") or "").strip()
+                raw_action = str(row.get("Action") or row.get("action") or "").strip()
+                action_map = {"up": "Upgrade", "down": "Downgrade", "init": "Initiated", "reit": "Reiterated", "main": ""}
+                action = action_map.get(raw_action.lower(), raw_action)
                 dt_str = str(df_upg.index[0])[:10] if hasattr(df_upg, "index") and len(df_upg.index) > 0 else ""
                 parts = [p for p in (firm, action, to_grade) if p]
                 if parts:
@@ -2694,7 +2735,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
                 item[field] = prev_map[sym][field]
         apply_news_flags(item)
 
-        topic = infer_narrative_from_news(item.get("news") or [], item.get("latestUpgrade"))
+        topic = infer_narrative_from_news(item.get("news") or [], item.get("latestUpgrade"), item)
         if not topic and item.get("industry") and item["industry"] != "Sonstige":
             topic = item["industry"]
         item["catalystTopic"] = topic

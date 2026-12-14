@@ -2112,10 +2112,17 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       const catNote = s.catalystTopic ? ` · Thema: ${s.catalystTopic}.` : (stNote ? '.' : '');
       const burnWarn = s.cashBurn ? ' Hinweis: Negativer Free Cashflow / Cash-Burn prüfen!' : '';
 
+      const isBuySignal = s.rating === 'kaufen';
       if (tech >= 70 && funda >= 70) {
+        if (!isBuySignal) {
+          return {
+            cls: 'warn',
+            text: `${prefix}Trend + Qualität (${tech}/${funda}): Starke Trend- & Qualitätswerte (${s.status}), aktuell aber noch ohne aktives Kaufsignal – Rücksetzer zur Kaufzone oder Tagesbestätigung abwarten.${stNote}${catNote}${earnWarn}${burnWarn}`
+          };
+        }
         return {
           cls: (s.daysToEarnings != null && s.daysToEarnings <= 7) || s.cashBurn ? 'warn' : '',
-          text: `${prefix}Trend + Qualität (${tech}/${funda}): Starkes Unternehmen mit Rückenwind im Chart (${s.status}) – sauberer Kandidat für Swing-Fortsetzung.${stNote}${catNote}${earnWarn}${burnWarn}`
+          text: `${prefix}Trend + Qualität (${tech}/${funda}): Starkes Unternehmen mit aktivem Kaufsignal und Rückenwind im Chart (${s.status}) – Kandidat für Swing-Fortsetzung.${stNote}${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech < 50 && funda >= 75) {
@@ -2132,8 +2139,8 @@ body.hide-radar #sectorRadarBar{display:none !important;}
       }
       if (tech >= 55 && funda >= 65) {
         return {
-          cls: (s.daysToEarnings != null && s.daysToEarnings <= 7) || s.cashBurn ? 'warn' : '',
-          text: `${prefix}Solides Zwischenbild (${tech}/${funda}): Ordentliche Substanz bei anlaufendem oder stabilem Trend (${s.status}) – Kaufzone 1 beobachten.${stNote}${catNote}${earnWarn}${burnWarn}`
+          cls: (!isBuySignal || (s.daysToEarnings != null && s.daysToEarnings <= 7) || s.cashBurn) ? 'warn' : '',
+          text: `${prefix}Solides Zwischenbild (${tech}/${funda}): Ordentliche Substanz in Phase „${s.status}“ – ${isBuySignal ? 'Kaufzone 1 beobachten' : 'noch ohne Kaufsignal, Einstiegszone beobachten'}.${stNote}${catNote}${earnWarn}${burnWarn}`
         };
       }
       if (tech < 50 && funda < 55) {
@@ -2382,7 +2389,7 @@ body.hide-radar #sectorRadarBar{display:none !important;}
         stopInsideGap: s.stopInsideGap === true,
         benchmark: s.benchmark || 'S&P 500',
         daysToEarnings: daysEarnNum != null && Number.isFinite(daysEarnNum) ? daysEarnNum : null,
-        latestUpgrade: s.latestUpgrade || null,
+        latestUpgrade: s.latestUpgrade ? String(s.latestUpgrade).replace(/\s*·\s*main\s*·\s*/gi, ' · ') : null,
         news: Array.isArray(s.news) ? s.news : [],
         rsi: s.rsi != null && Number.isFinite(rsiNum) ? rsiNum : null,
         mom3m: s.mom3m != null && Number.isFinite(momNum) ? momNum : null,

@@ -127,6 +127,27 @@ def lt_line(s):
     return "Langfrist: " + " · ".join(parts) if parts else ""
 
 
+def eps_line(s):
+    p = num(s.get("epsSurprisePct"))
+    if p is None:
+        return ""
+    t = f"Letzte Zahlen: {'+' if p >= 0 else ''}{de(p, 1)} % gegen Schätzung"
+    b = s.get("epsBeats")
+    if isinstance(b, int):
+        t += f" · {b} von 4 Quartalen über Schätzung"
+    return t
+
+
+def beat_recent(s):
+    p = num(s.get("epsSurprisePct"))
+    per = str(s.get("epsSurprisePeriod") or "")[:10]
+    try:
+        age = (datetime.now(timezone.utc).date() - datetime.strptime(per, "%Y-%m-%d").date()).days
+    except Exception:
+        return False
+    return p is not None and p >= 5.0 and age <= 130
+
+
 def trend_text(s):
     p, a50, a200 = num(s.get("price")), num(s.get("sma50")), num(s.get("sma200"))
     if not p or not a50 or not a200:
@@ -188,7 +209,7 @@ def surge_alert(s, today):
         grade, verdict = "🟡", "Nur beobachten: noch kein sauberer Einstieg"
     if grade == "🔴":
         return None
-    q = Q(9)
+    q = Q(10)
     q.add(2 if trend_ok else (1 if mixed_ok else 0), "Trend intakt" if trend_ok else "Kurs über SMA 50")
     q.add(2 if vr >= 5 else (1 if vr >= 3 else 0), f"Volumen {de(vr, 1)}x")
     q.add(1 if earn_done else 0, "Earnings-Katalysator")
@@ -196,6 +217,7 @@ def surge_alert(s, today):
     q.add(1 if first_news(s) else 0, "News vorhanden")
     q.add(1 if (r5 is not None and 8 <= r5 <= 25) else 0, "nicht überdehnt")
     q.add(1 if av >= 1_000_000 else 0, "hohe Liquidität")
+    q.add(1 if beat_recent(s) else 0, "Zahlen über Schätzung")
     if not q.ok():
         return None
 
@@ -208,6 +230,8 @@ def surge_alert(s, today):
     why.append(f"Volumen {de(vr, 1)}x")
     lines.append("Warum: " + " · ".join(why))
     lines.append(q.line())
+    if eps_line(s):
+        lines.append(eps_line(s))
     if earn_done:
         lines.append("Anlass: Quartalszahlen bereits gemeldet, der Anstieg ist vermutlich die Reaktion. Das Gap-Risiko ist vorbei, danach folgen oft Rücksetzer oder Fortsetzung")
     if trend_txt:
@@ -257,7 +281,7 @@ def swing_alert(s, week):
         grade, verdict = "🟡", f"Fast so weit: Limit-Order bei {px(zhi)} setzen, nicht höher kaufen"
     else:
         grade, verdict = "🟡", "Unter der Kaufzone: erst Rückeroberung der Zone abwarten, nicht nachkaufen"
-    q = Q(8)
+    q = Q(9)
     q.add(2 if grade == "🟢" else 0, "Kurs in der Kaufzone")
     q.add(1 if tech >= 80 else 0, f"Tech {de(tech, 0)}")
     q.add(1 if (num(s.get("fundascore")) or 0) >= 60 else 0, "solide Qualität")
@@ -265,6 +289,7 @@ def swing_alert(s, week):
     q.add(1 if 40 <= rsi <= 60 else 0, "RSI neutral")
     q.add(1 if s.get("sma50Rising") else 0, "SMA 50 steigt")
     q.add(1 if (num(s.get("totalscore")) or 0) >= 75 else 0, "hoher Gesamtscore")
+    q.add(1 if beat_recent(s) else 0, "Zahlen über Schätzung")
     if not q.ok():
         return None
     sz = s.get("sellZoneMid")
@@ -272,6 +297,8 @@ def swing_alert(s, week):
     lines = [f"🎯 SWING-SETUP · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
     lines.append(f"Warum: {s.get('setuplabel') or 'Setup'} · Tech {de(tech, 0)} / Funda {de(s.get('fundascore'), 0)} · RSI {de(rsi, 0)}")
     lines.append(q.line())
+    if eps_line(s):
+        lines.append(eps_line(s))
     if lt_line(s):
         lines.append(lt_line(s))
     if target:

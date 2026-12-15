@@ -73,6 +73,7 @@ BENCHMARKS = {
 DEFAULT_BENCH = ("^GSPC", "S&P 500")
 SNAPSHOT_FILE = "score_history.json"
 SNAPSHOT_KEEP_DAYS = 400
+WATCHLIST_FILES = ("watchlist.json", "alphapulse-watchlist-backup.json")
 WARNINGS: list[str] = []
 
 SDAX_URL = "https://de.wikipedia.org/wiki/SDAX"

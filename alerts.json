@@ -1,4 +1,45 @@
 {
- "generated": "2026-12-15T10:28:34.275636+00:00",
- "alerts": []
+ "generated": "2026-12-15T11:59:14.811709+00:00",
+ "alerts": [
+  {
+   "key": "anomaly|BRVE|2026-12-15",
+   "prio": 4,
+   "text": "Alarm: Braveheart Bio, Inc. (BRVE) 34.26 USD · Volumen 2.1x, Tag +24 %, neues 52W-Hoch, Range > 2,5x ATR"
+  },
+  {
+   "key": "anomaly|IQMX|2026-12-15",
+   "prio": 4,
+   "text": "Alarm: IQM Quantum Computers Oyj (IQMX) 11.25 USD · Volumen 5.2x, Tag +20 %"
+  },
+  {
+   "key": "anomaly|PSQL|2026-12-15",
+   "prio": 4,
+   "text": "Alarm: Pasqal Holding SA (PSQL) 6.24 USD · Volumen 6.1x, Tag +30 %"
+  },
+  {
+   "key": "anomaly|RCEL|2026-12-15",
+   "prio": 3,
+   "text": "Früh: Avita Medical, Inc. (RCEL) 18.26 USD · Tag +7 %, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.9x)"
+  },
+  {
+   "key": "anomaly|QTTB|2026-12-15",
+   "prio": 3,
+   "text": "Früh: Q32 Bio Inc. (QTTB) 11.13 USD · Tag +7 %, stiller Aufbau (3T-Vol 2.4x)"
+  },
+  {
+   "key": "anomaly|IMMR|2026-12-15",
+   "prio": 3,
+   "text": "Früh: Immersion Corporation (IMMR) 7.09 USD · Volumen 2.7x, stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|NXDR|2026-12-15",
+   "prio": 3,
+   "text": "Früh: Nextdoor Holdings, Inc. (NXDR) 2.41 USD · Tag +5 %, stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|SBS.DE|2026-12-15",
+   "prio": 3,
+   "text": "Früh: STRATEC SE                    N (SBS.DE) 29.2 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.9x)"
+  }
+ ]
 }

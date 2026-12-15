@@ -49,11 +49,6 @@ NARRATIVE_KEYWORDS = [
     ("Upgrade / Deal", ("upgrade", "price target", "contract", "partnership", "acquisition", "guidance")),
 ]
 
-
-BLOCKED_TICKERS = {"ECV.DE", "MACRO"}
-SDAX_URL = "https://de.wikipedia.org/wiki/SDAX"
-RESOLVE_CACHE_FILE = "ticker_resolve_cache.json"
-
 SEED_UNIVERSE = [
     "ORCL", "IREN", "ZENA", "VLN", "RUN", "EOSE", "DFLI", "BTU", "NVVE",
     "DELL", "INTC", "AAPL", "VRT", "CLS", "CRWD", "LLY", "NVDA", "MU",
@@ -521,20 +516,7 @@ def fetch_wiki_tables(url: str):
     resp.raise_for_status()
     return pd.read_html(StringIO(resp.text))
 
-def normalize_ticker(raw_sym: str, default_suffix: str = "") -> str:
-    sym = str(raw_sym or "").split("[")[0].strip().upper()
-    if not sym or sym in ("NAN", "NONE", "-"):
-        return ""
-    if ":" in sym:
-        sym = sym.split(":")[-1].strip()
-    if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
-        return sym
-    if default_suffix:
-        return sym + default_suffix
-    if "." in sym:
-        sym = sym.replace(".", "-")
-    return sym
-    
+
 def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
     try:
         tables = fetch_wiki_tables(url)
@@ -794,24 +776,7 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
         return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
     return out
 
-def _extract_ticker_from_quote(entry):
-    if not isinstance(entry, dict):
-        return ""
 
-    quote_type = str(
-        entry.get("quoteType") or entry.get("typeDisp") or ""
-    ).upper()
-
-    if quote_type and quote_type not in ("EQUITY", "STOCK", "ETF"):
-        return ""
-
-    raw_sym = str(entry.get("symbol") or "").strip().upper()
-
-    if not raw_sym:
-        return ""
-
-    return normalize_ticker(raw_sym)
-    
 def build_buildup_list(results, top_n=15):
     items = [r for r in results if r.get("buildupLevel")]
     order = {"Aufgeladen": 0, "Aufbau": 1}
@@ -837,7 +802,6 @@ def _pick_field_series(block: pd.DataFrame, field: str, fallback_series: pd.Seri
         return fallback_series
     return pd.Series(np.nan, index=block.index)
 
-    
 
 def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
     if df is None or df.empty:
@@ -2599,4 +2563,3 @@ def recover_missing_history_from_prev(
     if restored:
         warn(f"Kurs-Notfall-Cache: {restored} fehlende Kursreihen aus vorheriger data.json ergänzt")
     return restored
-

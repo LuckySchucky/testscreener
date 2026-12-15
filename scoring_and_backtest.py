@@ -12,120 +12,15 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from news_and_events import SEC_HEADERS, SEC_PUBLISHER, _load_sec_cik_map, detect_catalyst_events, warn
-from universe_and_market import SNAPSHOT_FILE, SNAPSHOT_KEEP_DAYS, WATCHLIST_FILES, bench_for
-
-ALERTS_FILE = "alerts.json"
-
-
-def compute_breadth(results: list[dict]) -> dict:
-    n = len(results)
-    if not n:
-        return {"n": 0, "above50": None, "above200": None}
-    a50 = sum(1 for r in results if r.get("price") and r.get("sma50") and r["price"] > r["sma50"])
-    a200 = sum(1 for r in results if r.get("price") and r.get("sma200") and r["price"] > r["sma200"])
-    return {"n": n, "above50": round(100.0 * a50 / n, 1), "above200": round(100.0 * a200 / n, 1)}
-
-
-def build_anomaly_list(results, top_n=15):
-    items = [r for r in results if r.get("anomalyLevel")]
-    order = {"Alarm": 0, "Anomalie": 1, "Früh": 2}
-    items.sort(key=lambda r: (order.get(r["anomalyLevel"], 9), -r.get("anomalyScore", 0)))
-    return [
-        {
-            "ticker": r["ticker"],
-            "name": r["name"],
-            "price": r["price"],
-            "currency": r["currency"],
-            "level": r["anomalyLevel"],
-            "score": r["anomalyScore"],
-            "reasons": r.get("anomalyReasons", []),
-        }
-        for r in items[:top_n]
-    ]
-
-
-def build_buildup_list(results, top_n=15):
-    items = [r for r in results if r.get("buildupLevel")]
-    order = {"Aufgeladen": 0, "Aufbau": 1}
-    items.sort(key=lambda r: (order.get(r["buildupLevel"], 9), -r.get("buildupScore", 0)))
-    return [
-        {
-            "ticker": r["ticker"],
-            "name": r["name"],
-            "price": r["price"],
-            "currency": r["currency"],
-            "level": r["buildupLevel"],
-            "score": r["buildupScore"],
-            "pivot": r.get("buildupPivot"),
-            "distPivotPct": r.get("buildupDistPivotPct"),
-            "days": r.get("buildupDays"),
-            "reasons": r.get("buildupReasons", []),
-        }
-        for r in items[:top_n]
-    ]
-
-
-def _load_watchlist() -> set[str]:
-    for fname in WATCHLIST_FILES:
-        try:
-            if os.path.exists(fname):
-                with open(fname, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                lst = data.get("watchlist") if isinstance(data, dict) else data
-                if isinstance(lst, list):
-                    return {str(x) for x in lst if x}
-        except Exception:
-            pass
-    return set()
-
-
-def build_alerts(results: list[dict], prev_data: dict | None, regime: str, breadth: dict) -> list[dict]:
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    alerts: list[dict] = []
-    prev_regime = prev_data.get("market_regime") if isinstance(prev_data, dict) else None
-    if prev_regime and prev_regime != regime:
-        extra = (
-            f" (Breite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200)"
-            if breadth.get("above50") is not None
-            else ""
-        )
-        alerts.append({"key": f"regime|{regime}|{today}", "prio": 5, "text": f"Marktregime: {prev_regime} -> {regime}{extra}"})
-    for r in results:
-        if r.get("newInFocus"):
-            alerts.append({
-                "key": f"focus|{r['ticker']}|{today}",
-                "prio": 3,
-                "text": f"Neu in Fokus: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Score {r['total_score']} · Zone {r['buyZone1']} · CRV {r['rrRatio']}",
-            })
-    watch = _load_watchlist()
-    if watch:
-        for r in results:
-            if r["ticker"] not in watch:
-                continue
-            dist = r.get("distBuyZone1Pct")
-            if r.get("rating") == "kaufen" and isinstance(dist, (int, float)) and -8.0 <= dist <= 1.0:
-                alerts.append({
-                    "key": f"zone|{r['ticker']}|{today}",
-                    "prio": 4,
-                    "text": f"Watchlist in Kaufzone: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {r['buyZone1']} · Stopp {r['stopLoss']}",
-                })
-            d = r.get("daysToEarnings")
-            if isinstance(d, int) and 0 <= d <= 3:
-                alerts.append({
-                    "key": f"earn|{r['ticker']}|{r.get('earningsDate')}",
-                    "prio": 4,
-                    "text": f"Earnings in {d} Tag(en): {r['name']} ({r['ticker']})",
-                })
-            if r.get("isShortCandidate"):
-                alerts.append({
-                    "key": f"short|{r['ticker']}|{today}",
-                    "prio": 2,
-                    "text": f"Short-Kandidat (Watchlist): {r['name']} ({r['ticker']}) {r.get('shortSetup') or ''} · Zone {r['shortZone1']} · Stopp {r['shortStop']}",
-                })
-    alerts.sort(key=lambda a: -a["prio"])
-    return alerts[:30]
-
+from universe_and_market import (
+    SEC_HEADERS,
+    SEC_PUBLISHER,
+    SNAPSHOT_FILE,
+    SNAPSHOT_KEEP_DAYS,
+    _load_sec_cik_map,
+    bench_for,
+    warn,
+)
 
 def save_score_snapshot(results: list[dict], regime: str, path: str = SNAPSHOT_FILE) -> None:
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -332,6 +227,7 @@ def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL
     done5 = sum(1 for e in entries if "r5" in e)
     print(f"Rückblick-Log: {len(entries)} Signale ({new_cnt} neu), davon {done5} mit 5-Tage-Ergebnis")
 
+
 # ---------------------------------------------------------------------------
 # Piotroski F-Score (SEC EDGAR, nur US-Aktien mit 10-K). Testsignal ohne Einfluss auf Scores.
 # ---------------------------------------------------------------------------
@@ -534,6 +430,132 @@ def apply_piotroski(results: list[dict]) -> None:
             print(f"Piotroski: Cache nicht gespeichert ({e!r})")
     have = sum(1 for r in cands if r.get("piotroski"))
     print(f"Piotroski: {have} von {len(cands)} Kandidaten mit F-Score ({done} neu, {fail} Fehler, {max(0, len(todo) - PIO_MAX_NEW)} offen)")
+
+
+# ---------------------------------------------------------------------------
+# Catalyst-Events, Score-Aufschlüsselung, Conviction-Score & Investment-These
+# ---------------------------------------------------------------------------
+CATALYST_EVENT_PATTERNS = {
+    "share_buyback": (
+        "Aktienrückkauf (Buyback)",
+        re.compile(r"\b(share buyback|stock buyback|buyback program|share repurchase|repurchase program|aktienrückkauf)\b", re.I),
+    ),
+    "spin_off": (
+        "Spin-off / Abspaltung",
+        re.compile(r"\b(spin-?off|spinoff|carve-?out|split-?off|abspaltung)\b", re.I),
+    ),
+    "new_ceo": (
+        "CEO- / Führungswechsel",
+        re.compile(r"\b(names .{0,40} new ceo|appoints .{0,40} ceo|new chief executive|ceo transition|ceo step(?:s|ping) down|ceo to retire|vorstandswechsel|neuer ceo)\b", re.I),
+    ),
+}
+
+
+def _check_structured_insider_buying(sym: str) -> bool:
+    """Prüft strukturierte Insider-Käufe über yfinance (ohne harten Fehler bei fehlenden Daten)."""
+    if not sym or "." in sym:
+        return False
+    try:
+        t = yf.Ticker(sym)
+        ip = getattr(t, "insider_purchases", None)
+        if ip is not None and not getattr(ip, "empty", True):
+            for _, row in ip.iterrows():
+                label = " ".join(str(v) for v in row.values if v is not None).lower()
+                if "purchase" in label or "buy" in label:
+                    nums = [float(v) for v in row.values if isinstance(v, (int, float)) and not math.isnan(float(v))]
+                    if any(n > 0 for n in nums):
+                        return True
+        it = getattr(t, "insider_transactions", None)
+        if it is not None and not getattr(it, "empty", True):
+            cols = {str(c).lower(): c for c in it.columns}
+            txt_col = cols.get("transaction") or cols.get("text") or cols.get("type")
+            if txt_col:
+                for val in it[txt_col].head(12).dropna().astype(str):
+                    vl = val.lower()
+                    if "purchase" in vl or "buy" in vl:
+                        return True
+    except Exception:
+        return False
+    return False
+
+
+def detect_catalyst_events(item: dict) -> dict:
+    news_items = item.get("news") or []
+    upgrade_str = str(item.get("latestUpgrade") or "")
+    text_parts = [str(n.get("title") or "") for n in news_items if isinstance(n, dict) and n.get("title")]
+    if upgrade_str:
+        text_parts.append(upgrade_str)
+    combined_text = " ".join(text_parts)
+
+    # 1. Analyst Upgrade
+    upg_upper = upgrade_str.upper()
+    has_upgrade = bool(
+        upgrade_str
+        and ("UPGRADE" in upg_upper or "OUTPERFORM" in upg_upper or "OVERWEIGHT" in upg_upper or "BUY" in upg_upper)
+        and "DOWNGRADE" not in upg_upper
+    )
+
+    # 2. Share Buyback
+    has_buyback = bool(CATALYST_EVENT_PATTERNS["share_buyback"][1].search(combined_text))
+
+    # 3. Spin-off
+    has_spinoff = bool(CATALYST_EVENT_PATTERNS["spin_off"][1].search(combined_text))
+
+    # 4. New CEO / Leadership change (via news or SEC 8-K item 5.02)
+    has_new_ceo = bool(CATALYST_EVENT_PATTERNS["new_ceo"][1].search(combined_text))
+    if not has_new_ceo:
+        for n in news_items:
+            if isinstance(n, dict) and n.get("publisher") == SEC_PUBLISHER and "5.02" in str(n.get("title") or ""):
+                has_new_ceo = True
+                break
+
+    # 5. Insider Buying (strukturierte Daten falls vorhanden + SEC/News-Muster)
+    has_insider_buying = bool(
+        re.search(r"\b(insider buying|insider purchase(?:s|d)?|form 4|director buys|ceo buys|cfo buys)\b", combined_text, re.I)
+    )
+    if not has_insider_buying and (item.get("is_core") or item.get("rating") == "kaufen" or has_buyback or has_upgrade):
+        has_insider_buying = _check_structured_insider_buying(str(item.get("ticker") or ""))
+
+    events = {
+        "insider_buying": has_insider_buying,
+        "share_buyback": has_buyback,
+        "analyst_upgrade": has_upgrade,
+        "spin_off": has_spinoff,
+        "new_ceo": has_new_ceo,
+    }
+
+    labels = []
+    if has_insider_buying:
+        labels.append("Insiderkauf")
+    if has_buyback:
+        labels.append("Aktienrückkauf")
+    if has_upgrade:
+        labels.append("Analysten-Upgrade")
+    if has_spinoff:
+        labels.append("Spin-off")
+    if has_new_ceo:
+        labels.append("CEO-Wechsel")
+
+    # Event-Score (0-100) nach den 5 Katalysator-Ereignissen
+    ev_score = 0
+    if has_insider_buying:
+        ev_score += 30
+    if has_buyback:
+        ev_score += 25
+    if has_upgrade:
+        ev_score += 15
+    if has_spinoff:
+        ev_score += 25
+    if has_new_ceo:
+        ev_score += 10
+    ev_score = max(0, min(100, ev_score))
+
+    return {
+        "events": events,
+        "labels": labels,
+        "event_score": ev_score,
+    }
+
 
 def build_investment_thesis(item: dict) -> list[str]:
     thesis: list[str] = []

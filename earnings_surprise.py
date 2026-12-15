@@ -92,7 +92,7 @@ def main():
         if (s.get("rating") == "kaufen" or s.get("anomalyLevel") in ("Alarm", "Anomalie")
                 or s.get("buildupLevel") == "Aufgeladen" or s.get("isShortCandidate")):
             cands.append(s)
-    cands.sort(key=lambda s: -(s.get("totalscore") or 0))
+    cands.sort(key=lambda s: -(s.get("total_score") or s.get("totalscore") or 0))
 
     todo = [s["ticker"] for s in cands
             if s["ticker"] not in cache or age_days(cache[s["ticker"]].get("checked", ""), now) >= CACHE_DAYS]

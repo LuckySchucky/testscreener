@@ -427,7 +427,7 @@ def short_alert(s, week):
 def build_signals():
     global STAND, REGIME, BACKTEST
     data = load_json(DATA_FILE, {})
-    REGIME = str(data.get("marketRegime") or "") if isinstance(data, dict) else ""
+    REGIME = str(data.get("market_regime") or data.get("marketRegime") or "") if isinstance(data, dict) else ""
     BACKTEST = load_json("backtest.json", {})
     stocks = data.get("stocks") if isinstance(data, dict) else []
     STAND = str(data.get("updated_at") or "") if isinstance(data, dict) else ""
@@ -438,6 +438,9 @@ def build_signals():
     for s in stocks or []:
         if not isinstance(s, dict) or not s.get("ticker"):
             continue
+        for a, b in (("tech_score", "techscore"), ("funda_score", "fundascore"), ("total_score", "totalscore"), ("setup_label", "setuplabel")):
+            if a in s and b not in s:
+                s[b] = s[a]
         for fn, stamp in ((surge_alert, today), (swing_alert, week), (charged_alert, week), (short_alert, week)):
             try:
                 a = fn(s, stamp)

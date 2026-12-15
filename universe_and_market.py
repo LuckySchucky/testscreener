@@ -1,18 +1,29 @@
 import json
+import math
 import os
+import random
 import re
 import time
 import unicodedata
+import xml.etree.ElementTree as ET
 from collections import defaultdict
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from io import StringIO
+from urllib.parse import quote_plus
 
 import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
 
-from news_and_events import _ascii_lower, _clean_company_name
+from news_and_events import (
+    _ascii_lower,
+    _clean_company_name,
+    _extract_recent_news_and_upgrade,
+    infer_narrative_from_news,
+)
 
 NAME_OVERRIDES = {
     "005930.KS": "Samsung Electronics",

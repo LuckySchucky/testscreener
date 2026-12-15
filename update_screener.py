@@ -1,55 +1,52 @@
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import json
 import os
 import random
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 
-from news_and_events import (
-    FUNDAMENTAL_REFRESH_HOURS,
-    INFO_WORKERS,
-    _cached_stock_to_info_like,
-    apply_reddit_signals,
-    enrich_top_candidates,
-    fetch_info_single,
-    fill_isins,
-    is_previous_data_fresh,
-    load_previous_data,
-)
 from scoring_and_backtest import (
-    ALERTS_FILE,
     apply_piotroski,
-    build_alerts,
-    build_anomaly_list,
-    build_buildup_list,
-    compute_breadth,
     enrich_stock_scores_and_thesis,
     save_score_snapshot,
     update_signal_log,
 )
 from universe_and_market import (
+    ALERTS_FILE,
     BENCHMARKS,
+    FUNDAMENTAL_REFRESH_HOURS,
+    INFO_WORKERS,
     SMALLCAP_CACHE_FILE,
     SMALLCAP_SCAN_REFRESH_HOURS,
     WARNINGS,
+    _cached_stock_to_info_like,
     _load_json_file,
     _save_json_file,
     apply_previous_scan_diff,
+    apply_reddit_signals,
     bench_for,
+    build_alerts,
+    build_anomaly_list,
+    build_buildup_list,
     build_sector_radar,
     build_ticker_universe,
+    compute_breadth,
     download_history_batches,
+    enrich_top_candidates,
     evaluate_market_regime,
-    fetch_tiingo_history_fallback,
+    fetch_info_single,
     fetch_russell2000_list,
+    fill_isins,
     hist_ret_3m,
+    is_previous_data_fresh,
+    load_previous_data,
     mark_dynamic_focus_list,
-    recover_missing_history_from_prev,
     score_stock,
     select_active_smallcaps,
     smallcap_cache_is_fresh,
     warn,
 )
+
 
 def main():
     tickers, signal_meta = build_ticker_universe()
@@ -65,10 +62,6 @@ def main():
     else:
         sc_candidates = [s for s in sc_cached if s not in tickers_set]
     history_map = download_history_batches(tickers + sc_candidates)
-    missing_after_yh = [s for s in (tickers + sc_candidates) if s not in history_map]
-    if missing_after_yh:
-        history_map.update(fetch_tiingo_history_fallback(missing_after_yh))
-    recover_missing_history_from_prev(tickers + sc_candidates, history_map, prev_stocks)
 
     if sc_cached is None:
         sc_chosen = select_active_smallcaps(sc_candidates, history_map, signal_meta)
@@ -102,7 +95,7 @@ def main():
     print(f"EUR/USD Referenzkurs: {eurusd_rate}")
     eurhkd_rate = float(prev_data.get("eur_hkd") or 9.0) if isinstance(prev_data, dict) else 9.0
     hk_hist = history_map.get("EURHKD=X")
-    if hk_hist is not None and len(hk_hist["Close"].dropna()) > 0:
+    if hk_hist is not None and len(hk_hist["Close"]) > 0:
         hk_val = float(hk_hist["Close"].dropna().iloc[-1])
         if hk_val > 1:
             eurhkd_rate = round(hk_val, 4)
@@ -243,6 +236,7 @@ def main():
         f"Aufbau: {sum(1 for r in results if r.get('buildupLevel') == 'Aufbau')}"
     )
     print(f"Fertig! {len(results)} Aktien ({short_cnt} Short-Kandidaten) in data.json gespeichert.")
+
 
 if __name__ == "__main__":
     main()

@@ -1,75 +1,80 @@
 {
- "generated": "2026-12-14T16:05:23.999031+00:00",
+ "generated": "2026-12-15T03:46:46.416011+00:00",
  "alerts": [
   {
-   "key": "anomaly|YSN.DE|2026-12-14",
+   "key": "anomaly|BRVE|2026-12-15",
    "prio": 4,
-   "text": "Alarm: SECUNET SECURITY NETWORKS AG  I (YSN.DE) 289.0 EUR · Volumen 3.5x, Tag +12 %, neues 52W-Hoch"
+   "text": "Alarm: Braveheart Bio, Inc. (BRVE) 34.26 USD · Volumen 2.1x, Tag +24 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "focus|LLY|2026-12-14",
-   "prio": 3,
-   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1372.39 USD · Score 96.4 · Zone 1296.76 – 1350.24 · CRV 2.28"
+   "key": "anomaly|IQMX|2026-12-15",
+   "prio": 4,
+   "text": "Alarm: IQM Quantum Computers Oyj (IQMX) 11.25 USD · Volumen 5.2x, Tag +20 %"
   },
   {
-   "key": "focus|PG|2026-12-14",
-   "prio": 3,
-   "text": "Neu in Fokus: Procter & Gamble Company (The) (PG) 173.39 USD · Score 94.8 · Zone 159.82 – 166.41 · CRV 2.21"
+   "key": "anomaly|PSQL|2026-12-15",
+   "prio": 4,
+   "text": "Alarm: Pasqal Holding SA (PSQL) 6.24 USD · Volumen 6.1x, Tag +30 %"
   },
   {
-   "key": "focus|AMGN|2026-12-14",
+   "key": "focus|CME|2026-12-15",
    "prio": 3,
-   "text": "Neu in Fokus: Amgen Inc. (AMGN) 474.85 USD · Score 93.6 · Zone 437.29 – 455.33 · CRV 1.57"
+   "text": "Neu in Fokus: CME Group Inc. (CME) 315.01 USD · Score 91.2 · Zone 293.42 – 305.52 · CRV 1.71"
   },
   {
-   "key": "focus|DLTR|2026-12-14",
+   "key": "focus|SHOP|2026-12-15",
    "prio": 3,
-   "text": "Neu in Fokus: Dollar Tree, Inc. (DLTR) 148.43 USD · Score 92.4 · Zone 131.28 – 136.69 · CRV 1.93"
+   "text": "Neu in Fokus: Shopify Inc. (SHOP) 164.23 USD · Score 91.6 · Zone 138.38 – 144.08 · CRV 2.5"
   },
   {
-   "key": "focus|QLYS|2026-12-14",
+   "key": "focus|LMT|2026-12-15",
    "prio": 3,
-   "text": "Neu in Fokus: Qualys, Inc. (QLYS) 238.96 USD · Score 92.0 · Zone 199.3 – 207.52 · CRV 1.94"
+   "text": "Neu in Fokus: Lockheed Martin Corporation (LMT) 610.31 USD · Score 94.8 · Zone 563.99 – 587.25 · CRV 3.27"
   },
   {
-   "key": "anomaly|PYXS|2026-12-14",
+   "key": "focus|MSI|2026-12-15",
    "prio": 3,
-   "text": "Früh: Pyxis Oncology, Inc. (PYXS) 2.13 USD · Tag +11 %, stiller Aufbau (3T-Vol 2.5x)"
+   "text": "Neu in Fokus: Motorola Solutions, Inc. (MSI) 554.59 USD · Score 90.0 · Zone 491.36 – 511.62 · CRV 2.65"
   },
   {
-   "key": "anomaly|QTTB|2026-12-14",
+   "key": "focus|TRGP|2026-12-15",
    "prio": 3,
-   "text": "Früh: Q32 Bio Inc. (QTTB) 10.82 USD · Tag +4 %, stiller Aufbau (3T-Vol 2.2x)"
+   "text": "Neu in Fokus: Targa Resources, Inc. (TRGP) 294.98 USD · Score 93.4 · Zone 283.96 – 295.67 · CRV 2.58"
   },
   {
-   "key": "anomaly|SBS.DE|2026-12-14",
+   "key": "focus|VRSK|2026-12-15",
    "prio": 3,
-   "text": "Früh: STRATEC SE                    N (SBS.DE) 29.25 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.9x)"
+   "text": "Neu in Fokus: Verisk Analytics, Inc. (VRSK) 211.84 USD · Score 89.2 · Zone 190.77 – 198.64 · CRV 3.03"
   },
   {
-   "key": "anomaly|OBX|2026-12-14",
+   "key": "focus|DHR|2026-12-15",
    "prio": 3,
-   "text": "Früh: Obsidian Therapeutics, Inc. (OBX) 17.84 USD · Tag +8 %, stiller Aufbau (3T-Vol 3.2x)"
+   "text": "Neu in Fokus: Danaher Corporation (DHR) 223.59 USD · Score 73.2 · Zone 220.88 – 229.99 · CRV 2.86"
   },
   {
-   "key": "anomaly|ATTO|2026-12-14",
+   "key": "anomaly|SBS.DE|2026-12-15",
    "prio": 3,
-   "text": "Früh: Attovia Therapeutics, Inc. (ATTO) 16.51 USD · Tag +6 %, stiller Aufbau (3T-Vol 2.4x)"
+   "text": "Früh: STRATEC SE                    N (SBS.DE) 28.95 EUR · Volumen 8.0x, stiller Aufbau (3T-Vol 2.9x)"
   },
   {
-   "key": "anomaly|ANGX|2026-12-14",
+   "key": "anomaly|RCEL|2026-12-15",
    "prio": 3,
-   "text": "Früh: Angel Studios, Inc. (ANGX) 4.49 USD · Tag +4 %, stiller Aufbau (3T-Vol 2.6x)"
+   "text": "Früh: Avita Medical, Inc. (RCEL) 18.26 USD · Tag +7 %, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.9x)"
   },
   {
-   "key": "anomaly|LTH|2026-12-14",
+   "key": "anomaly|HYQ.DE|2026-12-15",
    "prio": 3,
-   "text": "Früh: Life Time Group Holdings, Inc. (LTH) 45.61 USD · stiller Aufbau (3T-Vol 2.3x)"
+   "text": "Früh: Hypoport SE                   N (HYQ.DE) 84.05 EUR · Volumen 3.8x, stiller Aufbau (3T-Vol 2.1x)"
   },
   {
-   "key": "charged|DG|2026-12-14",
+   "key": "anomaly|QTTB|2026-12-15",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 141.89: Dollar General Corporation (DG) 141.32 USD · seit 13 Tagen eng"
+   "text": "Früh: Q32 Bio Inc. (QTTB) 11.13 USD · Tag +7 %, stiller Aufbau (3T-Vol 2.4x)"
+  },
+  {
+   "key": "anomaly|IMMR|2026-12-15",
+   "prio": 3,
+   "text": "Früh: Immersion Corporation (IMMR) 7.09 USD · Volumen 2.7x, stiller Aufbau (3T-Vol 2.1x)"
   }
  ]
 }

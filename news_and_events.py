@@ -24,53 +24,6 @@ ENRICH_WORKERS = 5
 MAX_ENRICH_STOCKS = 110
 MAX_ISIN_LOOKUPS = 80
 
-FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
-SEC_CONTACT = os.environ.get("SEC_CONTACT", "").strip() or "alphapulse-screener@users.noreply.github.com"
-SEC_HEADERS = {"User-Agent": f"AlphaPulse Screener {SEC_CONTACT}", "Accept-Encoding": "gzip, deflate"}
-FINNHUB_DAYS = 7
-FINNHUB_MAX_CALLS = 100
-FINNHUB_PER_STOCK = 4
-FINNHUB_TIME_BUDGET_S = 200
-EDGAR_DAYS = 14
-EDGAR_TIME_BUDGET_S = 150
-GNEWS_MAX_CALLS = 30
-GNEWS_PER_STOCK = 3
-GNEWS_PAUSE_S = 1.5
-GNEWS_TIME_BUDGET_S = 90
-GNEWS_EDITIONS = {
-    ".DE": {"hl": "de", "gl": "DE", "ceid": "DE:de", "word": "Aktie"},
-    ".PA": {"hl": "fr", "gl": "FR", "ceid": "FR:fr", "word": "action"},
-}
-GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
-GDELT_MAX_CALLS = 0
-GDELT_PER_STOCK = 3
-GDELT_PAUSE_S = 5.5
-GDELT_TIME_BUDGET_S = 140
-GDELT_COUNTRIES = {
-    ".DE": "germany", ".PA": "france", ".AS": "netherlands", ".MI": "italy",
-    ".MC": "spain", ".L": "unitedkingdom", ".SW": "switzerland",
-}
-EXTRA_NEWS_REFRESH_HOURS = 6
-MAX_NEWS_PER_STOCK = 6
-SEC_PUBLISHER = "SEC EDGAR"
-REDDIT_PUBLISHER = "Reddit (ApeWisdom/Tradestie)"
-APEWISDOM_URL = "https://apewisdom.io/api/v1.0/filter/all-stocks"
-APEWISDOM_PAGES = 2
-WSB_TOP_RANK = 50
-TRADESTIE_URL = "https://tradestie.com/api/v1/apps/reddit"
-US_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
-
-SEC_ITEM_LABELS = {
-    "1.01": "Wesentlicher Vertrag", "1.02": "Vertrag beendet", "1.03": "Insolvenz / Gläubigerschutz",
-    "1.05": "Cyber-Vorfall", "2.01": "Übernahme / Verkauf abgeschlossen", "2.02": "Quartalszahlen",
-    "2.03": "Neue Schulden", "2.04": "Kreditklausel ausgelöst", "2.05": "Restrukturierung",
-    "2.06": "Wertminderung", "3.01": "Delisting-Hinweis", "3.02": "Aktienausgabe (Verwässerung)",
-    "3.03": "Änderung Aktionärsrechte", "4.01": "Wechsel Wirtschaftsprüfer", "4.02": "Bilanz nicht verlässlich",
-    "5.01": "Kontrollwechsel", "5.02": "Wechsel Management / Vorstand", "5.03": "Satzungsänderung",
-    "5.07": "Abstimmung Hauptversammlung", "7.01": "Mitteilung (Reg FD)", "8.01": "Sonstige Ereignisse",
-}
-SEC_WARN_ITEMS = {"1.03", "1.05", "2.04", "2.06", "3.01", "3.02", "4.02"}
-
 LEGAL_SUFFIX_RE = re.compile(
     r"\b(AG & Co\. KGaA|SE & Co\. KGaA|AG & Co\.|& Co\. KGaA|KGaA|AG|SE|S\.A\.|N\.V\.|NV|Group|Holding|Stiftung)\b\.?",
     re.IGNORECASE,
@@ -86,30 +39,6 @@ NARRATIVE_KEYWORDS = [
     ("Squeeze / Momentum", ("short squeeze", "short interest", "retail traders", "meme", "surge", "soars")),
     ("Upgrade / Deal", ("upgrade", "price target", "contract", "partnership", "acquisition", "guidance")),
 ]
-
-SECTOR_NARRATIVE_BLOCKLIST = {
-    "Consumer Cyclical": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
-    "Consumer Defensive": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
-    "Real Estate": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
-    "Financial Services": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
-    "Utilities": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
-    "Basic Materials": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
-}
-
-CATALYST_EVENT_PATTERNS = {
-    "share_buyback": (
-        "Aktienrückkauf (Buyback)",
-        re.compile(r"\b(share buyback|stock buyback|buyback program|share repurchase|repurchase program|aktienrückkauf)\b", re.I),
-    ),
-    "spin_off": (
-        "Spin-off / Abspaltung",
-        re.compile(r"\b(spin-?off|spinoff|carve-?out|split-?off|abspaltung)\b", re.I),
-    ),
-    "new_ceo": (
-        "CEO- / Führungswechsel",
-        re.compile(r"\b(names .{0,40} new ceo|appoints .{0,40} ceo|new chief executive|ceo transition|ceo step(?:s|ping) down|ceo to retire|vorstandswechsel|neuer ceo)\b", re.I),
-    ),
-}
 
 
 def warn(msg: str) -> None:
@@ -130,52 +59,6 @@ def _clean_company_name(name: str) -> str:
     core = re.sub(r"\s+", " ", core).strip(" &.,-")
     core = re.sub(r"\s*&\s*Co\.?$", "", core).strip(" &.,-")
     return core or name
-
-
-def _name_token(name: str) -> str:
-    words = str(name).split()
-    return re.sub(r"[^a-z0-9]", "", _ascii_lower(words[0])) if words else ""
-
-
-def _title_matches(token: str, title: str) -> bool:
-    if len(token) < 3:
-        return True
-    return token in re.sub(r"[^a-z0-9]", "", _ascii_lower(title))
-
-
-def _norm_title(t: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", str(t).lower())[:60]
-
-
-def _kw_in_text(kw: str, text: str) -> bool:
-    pat = r"\b" + re.escape(kw.strip().lower()) + r"\b"
-    return bool(re.search(pat, text))
-
-
-def _is_us_ticker(sym: str) -> bool:
-    return bool(US_TICKER_RE.match(sym or ""))
-
-
-def _gnews_edition(sym: str) -> dict | None:
-    for suf, ed in GNEWS_EDITIONS.items():
-        if sym.endswith(suf):
-            return ed
-    return None
-
-
-def _gdelt_country(sym: str) -> str | None:
-    for suf, country in GDELT_COUNTRIES.items():
-        if sym.endswith(suf):
-            return country
-    return None
-
-
-def _parse_iso_ts(val) -> datetime | None:
-    try:
-        dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
-        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-    except Exception:
-        return None
 
 
 def load_previous_data(path: str = "data.json") -> dict | None:
@@ -314,12 +197,28 @@ def _cached_stock_to_info_like(old: dict) -> dict:
     return info
 
 
+SECTOR_NARRATIVE_BLOCKLIST = {
+    "Consumer Cyclical": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
+    "Consumer Defensive": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
+    "Real Estate": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
+    "Financial Services": {"Halbleiter / Chips", "Biotech / FDA", "Quanten", "Defense / Space"},
+    "Utilities": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
+    "Basic Materials": {"Halbleiter / Chips", "Biotech / FDA", "Quanten"},
+}
+
+
+def _kw_in_text(kw: str, text: str) -> bool:
+    pat = r"\b" + re.escape(kw.strip().lower()) + r"\b"
+    return bool(re.search(pat, text))
+
+
 def infer_narrative_from_news(news_items: list[dict], latest_upgrade: str | None, item: dict | None = None) -> str | None:
     titles = [str(n.get("title") or "").strip() for n in (news_items or []) if str(n.get("title") or "").strip()]
     if latest_upgrade:
         titles.append(str(latest_upgrade).strip())
     if not titles:
         return None
+
     ticker_base = str((item or {}).get("ticker") or "").split(".")[0].strip().lower()
     name_tok = _name_token(str((item or {}).get("name") or ""))
     sector = str((item or {}).get("sector") or "").strip()
@@ -333,6 +232,7 @@ def infer_narrative_from_news(news_items: list[dict], latest_upgrade: str | None
         if has_ticker or has_name:
             relevant_titles.append(tl)
 
+    # Nur firmenspezifische Schlagzeilen auswerten; falls keine vorhanden, mindestens 2 Treffer verlangen
     use_titles = relevant_titles if relevant_titles else [t.lower() for t in titles]
     min_hits = 1 if relevant_titles else 2
     blob = " ".join(use_titles)
@@ -403,30 +303,125 @@ def _extract_recent_news_and_upgrade(sym: str) -> tuple[str, list[dict], str | N
 
     return sym, news_items, latest_upgrade
 
+# ---------------------------------------------------------------------------
+# Zusatz-News: Finnhub (US), SEC EDGAR (US, 8-K), Google News RSS und GDELT (Europa)
+# ---------------------------------------------------------------------------
+FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
+SEC_CONTACT = os.environ.get("SEC_CONTACT", "").strip() or "alphapulse-screener@users.noreply.github.com"
+SEC_HEADERS = {"User-Agent": f"AlphaPulse Screener {SEC_CONTACT}", "Accept-Encoding": "gzip, deflate"}
+FINNHUB_DAYS = 7
+FINNHUB_MAX_CALLS = 100
+FINNHUB_PER_STOCK = 4
+FINNHUB_TIME_BUDGET_S = 200
+EDGAR_DAYS = 14
+EDGAR_TIME_BUDGET_S = 150
+GNEWS_MAX_CALLS = 30
+GNEWS_PER_STOCK = 3
+GNEWS_PAUSE_S = 1.5
+GNEWS_TIME_BUDGET_S = 90
+GNEWS_EDITIONS = {
+    ".DE": {"hl": "de", "gl": "DE", "ceid": "DE:de", "word": "Aktie"},
+    ".PA": {"hl": "fr", "gl": "FR", "ceid": "FR:fr", "word": "action"},
+}
+GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+GDELT_MAX_CALLS = 0
+GDELT_PER_STOCK = 3
+GDELT_PAUSE_S = 5.5
+GDELT_TIME_BUDGET_S = 140
+GDELT_COUNTRIES = {
+    ".DE": "germany", ".PA": "france", ".AS": "netherlands", ".MI": "italy",
+    ".MC": "spain", ".L": "unitedkingdom", ".SW": "switzerland",
+}
+EXTRA_NEWS_REFRESH_HOURS = 6
+MAX_NEWS_PER_STOCK = 6
+SEC_PUBLISHER = "SEC EDGAR"
+REDDIT_PUBLISHER = "Reddit (ApeWisdom/Tradestie)"
+APEWISDOM_URL = "https://apewisdom.io/api/v1.0/filter/all-stocks"
+APEWISDOM_PAGES = 2
+WSB_TOP_RANK = 50
+TRADESTIE_URL = "https://tradestie.com/api/v1/apps/reddit"
+US_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
+
+SEC_ITEM_LABELS = {
+    "1.01": "Wesentlicher Vertrag", "1.02": "Vertrag beendet", "1.03": "Insolvenz / Gläubigerschutz",
+    "1.05": "Cyber-Vorfall", "2.01": "Übernahme / Verkauf abgeschlossen", "2.02": "Quartalszahlen",
+    "2.03": "Neue Schulden", "2.04": "Kreditklausel ausgelöst", "2.05": "Restrukturierung",
+    "2.06": "Wertminderung", "3.01": "Delisting-Hinweis", "3.02": "Aktienausgabe (Verwässerung)",
+    "3.03": "Änderung Aktionärsrechte", "4.01": "Wechsel Wirtschaftsprüfer", "4.02": "Bilanz nicht verlässlich",
+    "5.01": "Kontrollwechsel", "5.02": "Wechsel Management / Vorstand", "5.03": "Satzungsänderung",
+    "5.07": "Abstimmung Hauptversammlung", "7.01": "Mitteilung (Reg FD)", "8.01": "Sonstige Ereignisse",
+}
+SEC_WARN_ITEMS = {"1.03", "1.05", "2.04", "2.06", "3.01", "3.02", "4.02"}
+
+
+def _is_us_ticker(sym: str) -> bool:
+    return bool(US_TICKER_RE.match(sym or ""))
+
+
+def _gnews_edition(sym: str) -> dict | None:
+    for suf, ed in GNEWS_EDITIONS.items():
+        if sym.endswith(suf):
+            return ed
+    return None
+
+
+def _gdelt_country(sym: str) -> str | None:
+    for suf, country in GDELT_COUNTRIES.items():
+        if sym.endswith(suf):
+            return country
+    return None
+
+
+def _parse_iso_ts(val) -> datetime | None:
+    try:
+        dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def _name_token(name: str) -> str:
+    words = str(name).split()
+    return re.sub(r"[^a-z0-9]", "", _ascii_lower(words[0])) if words else ""
+
+
+def _title_matches(token: str, title: str) -> bool:
+    if len(token) < 3:
+        return True
+    return token in re.sub(r"[^a-z0-9]", "", _ascii_lower(title))
+
 
 def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     if not FINNHUB_KEY:
+        warn("FINNHUB_API_KEY fehlt, Finnhub-News übersprungen")
         return out
     today = datetime.now(timezone.utc).date()
     start = (today - timedelta(days=FINNHUB_DAYS)).isoformat()
     t0 = time.time()
+    calls = 0
     for sym in symbols[:FINNHUB_MAX_CALLS]:
         if time.time() - t0 > FINNHUB_TIME_BUDGET_S:
+            print("Finnhub: Zeitbudget erreicht, Rest im nächsten Lauf")
             break
-        try:
-            resp = requests.get(
-                "https://finnhub.io/api/v1/company-news",
-                params={"symbol": sym.replace("-", "."), "from": start, "to": today.isoformat(), "token": FINNHUB_KEY},
-                timeout=15,
-            )
-            if resp.status_code == 429:
-                time.sleep(12)
-                continue
-            resp.raise_for_status()
-            data = resp.json()
-        except Exception:
-            continue
+        params = {"symbol": sym.replace("-", "."), "from": start, "to": today.isoformat(), "token": FINNHUB_KEY}
+        data = None
+        for attempt in range(2):
+            try:
+                resp = requests.get("https://finnhub.io/api/v1/company-news", params=params, timeout=15)
+                calls += 1
+                if resp.status_code == 429:
+                    time.sleep(12)
+                    continue
+                if resp.status_code in (401, 403):
+                    warn(f"Finnhub: Zugriff verweigert (HTTP {resp.status_code}), Schlüssel prüfen")
+                    return out
+                resp.raise_for_status()
+                data = resp.json()
+                break
+            except Exception as e:
+                print(f"Finnhub {sym}: {e}")
+                break
         time.sleep(1.1)
         if not isinstance(data, list):
             continue
@@ -445,6 +440,7 @@ def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
             if len(items) >= FINNHUB_PER_STOCK:
                 break
         out[sym] = items
+    print(f"Finnhub-News: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen ({calls} Abrufe)")
     return out
 
 
@@ -454,7 +450,8 @@ def _load_sec_cik_map() -> dict[str, int]:
         resp.raise_for_status()
         raw = resp.json()
         return {str(v.get("ticker", "")).upper(): int(v["cik_str"]) for v in raw.values() if isinstance(v, dict) and v.get("cik_str")}
-    except Exception:
+    except Exception as e:
+        warn(f"SEC-Tickerliste nicht ladbar: {e}")
         return {}
 
 
@@ -481,6 +478,7 @@ def fetch_edgar_events(symbols: list[str]) -> dict[str, list[dict]]:
     t0 = time.time()
     for sym in symbols:
         if time.time() - t0 > EDGAR_TIME_BUDGET_S:
+            print("EDGAR: Zeitbudget erreicht, Rest im nächsten Lauf")
             break
         cik = cik_map.get(sym.upper())
         if not cik:
@@ -489,10 +487,12 @@ def fetch_edgar_events(symbols: list[str]) -> dict[str, list[dict]]:
         try:
             resp = requests.get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", headers=SEC_HEADERS, timeout=20)
             if resp.status_code in (403, 429):
+                warn(f"EDGAR: HTTP {resp.status_code}, Abruf gestoppt (SEC_CONTACT gesetzt?)")
                 break
             resp.raise_for_status()
             rec = (resp.json().get("filings") or {}).get("recent") or {}
-        except Exception:
+        except Exception as e:
+            print(f"EDGAR {sym}: {e}")
             continue
         forms = rec.get("form") or []
         dates = rec.get("filingDate") or []
@@ -517,6 +517,7 @@ def fetch_edgar_events(symbols: list[str]) -> dict[str, list[dict]]:
             if len(events) >= 2:
                 break
         out[sym] = events
+    print(f"EDGAR 8-K: {sum(len(v) for v in out.values())} Meldungen bei {sum(1 for v in out.values() if v)} Werten ({len(out)} geprüft)")
     return out
 
 
@@ -549,10 +550,12 @@ def _parse_gnews_rss(xml_text: str, name: str) -> list[dict]:
 
 
 def fetch_google_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
+    """Inoffizieller Feed. Drosselung ist normal und wird nur im Log vermerkt, nicht als Datenwarnung."""
     out: dict[str, list[dict]] = {}
     t0 = time.time()
     for sym, name in items[:GNEWS_MAX_CALLS]:
         if time.time() - t0 > GNEWS_TIME_BUDGET_S:
+            print("Google News: Zeitbudget erreicht, Rest im nächsten Lauf")
             break
         ed = _gnews_edition(sym)
         core = _clean_company_name(name or "")
@@ -561,12 +564,14 @@ def fetch_google_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
         try:
             resp = requests.get(_gnews_query_url(core, ed), headers={"User-Agent": HEADERS["User-Agent"]}, timeout=15)
             if resp.status_code in (403, 429, 503):
+                print(f"Google News: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
                 break
             resp.raise_for_status()
             out[sym] = _parse_gnews_rss(resp.text, core)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"Google News {sym}: {e}")
         time.sleep(GNEWS_PAUSE_S)
+    print(f"Google News: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen")
     return out
 
 
@@ -593,34 +598,49 @@ def _parse_gdelt_articles(data: dict, name: str) -> list[dict]:
 
 
 def fetch_gdelt_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
+    """GDELT DOC 2.0: kostenlos, ohne Schlüssel. Drosselung wird nur im Log vermerkt."""
     out: dict[str, list[dict]] = {}
     t0 = time.time()
     for sym, name in items[:GDELT_MAX_CALLS]:
         if time.time() - t0 > GDELT_TIME_BUDGET_S:
+            print("GDELT: Zeitbudget erreicht, Rest im nächsten Lauf")
             break
         country = _gdelt_country(sym)
         core = _clean_company_name(name or "")
         if not country or not core:
             continue
+        params = {
+            "query": f'"{core}" sourcecountry:{country}',
+            "mode": "artlist", "format": "json", "maxrecords": 15,
+            "timespan": "7d", "sort": "datedesc",
+        }
         try:
-            resp = requests.get(
-                GDELT_URL,
-                params={"query": f'"{core}" sourcecountry:{country}', "mode": "artlist", "format": "json", "maxrecords": 15, "timespan": "7d", "sort": "datedesc"},
-                headers={"User-Agent": HEADERS["User-Agent"]},
-                timeout=25,
-            )
+            resp = requests.get(GDELT_URL, params=params, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=25)
             if resp.status_code in (403, 429, 503):
+                print(f"GDELT: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
                 break
             resp.raise_for_status()
             body = (resp.text or "").strip()
-            out[sym] = _parse_gdelt_articles(json.loads(body), core) if body.startswith("{") else []
-        except Exception:
-            pass
+            if not body:
+                out[sym] = []
+            elif body.startswith("{"):
+                out[sym] = _parse_gdelt_articles(json.loads(body), core)
+            else:
+                print(f"GDELT: unerwartete Antwort ({body[:60]!r}), vermutlich gedrosselt, Abrufe gestoppt")
+                break
+        except Exception as e:
+            print(f"GDELT {sym}: {e}")
         time.sleep(GDELT_PAUSE_S)
+    print(f"GDELT: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen")
     return out
 
 
+def _norm_title(t: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(t).lower())[:60]
+
+
 def merge_news(base: list[dict], extra: list[dict], edgar: list[dict]) -> list[dict]:
+    """8-K zuerst, danach alle übrigen Meldungen nach Datum, ohne Doppelte."""
     cutoff = (datetime.now(timezone.utc) - timedelta(days=EDGAR_DAYS)).strftime("%Y-%m-%d")
     fresh_edgar = list(edgar or [])
     old_edgar = [n for n in (base or []) if n.get("publisher") == SEC_PUBLISHER and str(n.get("date", "")) >= cutoff]
@@ -655,6 +675,9 @@ def apply_news_flags(item: dict) -> None:
     item["sec8kWarn"] = recent and warn_flag
 
 
+# ---------------------------------------------------------------------------
+# Reddit / WallStreetBets: ApeWisdom (Erwähnungen) und Tradestie (Stimmung), nur Testsignal
+# ---------------------------------------------------------------------------
 def _reddit_norm(sym) -> str:
     return str(sym or "").strip().upper().replace(".", "-")
 
@@ -674,21 +697,24 @@ def fetch_apewisdom() -> dict[str, dict]:
             resp = requests.get(url, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=20)
             resp.raise_for_status()
             rows = resp.json().get("results") or []
-        except Exception:
+        except Exception as e:
+            print(f"ApeWisdom nicht ladbar (Seite {page}): {e}")
             break
         for r in rows:
             if not isinstance(r, dict):
                 continue
             sym = _reddit_norm(r.get("ticker"))
-            if sym and sym not in out:
-                out[sym] = {
-                    "rank": _to_int(r.get("rank")),
-                    "mentions": _to_int(r.get("mentions")),
-                    "upvotes": _to_int(r.get("upvotes")),
-                    "rank24h": _to_int(r.get("rank_24h_ago")),
-                    "mentions24h": _to_int(r.get("mentions_24h_ago")),
-                }
+            if not sym or sym in out:
+                continue
+            out[sym] = {
+                "rank": _to_int(r.get("rank")),
+                "mentions": _to_int(r.get("mentions")),
+                "upvotes": _to_int(r.get("upvotes")),
+                "rank24h": _to_int(r.get("rank_24h_ago")),
+                "mentions24h": _to_int(r.get("mentions_24h_ago")),
+            }
         time.sleep(0.5)
+    print(f"ApeWisdom: {len(out)} Aktien mit Reddit-Erwähnungen")
     return out
 
 
@@ -698,7 +724,8 @@ def fetch_tradestie() -> dict[str, dict]:
         resp = requests.get(TRADESTIE_URL, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=20)
         resp.raise_for_status()
         rows = resp.json()
-    except Exception:
+    except Exception as e:
+        print(f"Tradestie nicht ladbar: {e}")
         return out
     if not isinstance(rows, list):
         return out
@@ -706,22 +733,27 @@ def fetch_tradestie() -> dict[str, dict]:
         if not isinstance(r, dict):
             continue
         sym = _reddit_norm(r.get("ticker"))
-        if sym:
-            score = r.get("sentiment_score")
-            out[sym] = {
-                "comments": r.get("no_of_comments") if isinstance(r.get("no_of_comments"), int) else None,
-                "sentiment": str(r.get("sentiment") or ""),
-                "score": float(score) if isinstance(score, (int, float)) else None,
-            }
+        if not sym:
+            continue
+        score = r.get("sentiment_score")
+        out[sym] = {
+            "comments": r.get("no_of_comments") if isinstance(r.get("no_of_comments"), int) else None,
+            "sentiment": str(r.get("sentiment") or ""),
+            "score": float(score) if isinstance(score, (int, float)) else None,
+        }
+    print(f"Tradestie: {len(out)} WSB-Aktien mit Stimmung")
     return out
 
 
 def apply_reddit_signals(results: list[dict]) -> None:
+    """Testsignal ohne Einfluss auf Scores. Setzt wsbTrend und fügt eine Zeile in die News ein."""
     try:
         ape = fetch_apewisdom()
         tra = fetch_tradestie()
-    except Exception:
+    except Exception as e:
+        print(f"Reddit-Signale übersprungen: {e}")
         return
+    flagged = 0
     for item in results:
         news = [n for n in (item.get("news") or []) if n.get("publisher") != REDDIT_PUBLISHER]
         item["wsbTrend"] = False
@@ -740,6 +772,8 @@ def apply_reddit_signals(results: list[dict]) -> None:
             txt = f"Reddit-Rang {a['rank']}"
             if a.get("mentions") is not None:
                 txt += f" mit {a['mentions']} Erwähnungen"
+                if a.get("mentions24h") is not None:
+                    txt += f" (24 h zuvor: {a['mentions24h']})"
             parts.append(txt)
         if t and t.get("sentiment"):
             item["wsbSentiment"] = t["sentiment"]
@@ -747,6 +781,8 @@ def apply_reddit_signals(results: list[dict]) -> None:
             txt = f"WSB-Stimmung {t['sentiment'].lower()}"
             if t.get("score") is not None:
                 txt += f" ({t['score']:+.2f})"
+            if t.get("comments") is not None:
+                txt += f", {t['comments']} Kommentare"
             parts.append(txt)
         item["wsbTrend"] = True
         if parts:
@@ -757,6 +793,8 @@ def apply_reddit_signals(results: list[dict]) -> None:
                 "url": "",
             })
         item["news"] = news[:MAX_NEWS_PER_STOCK]
+        flagged += 1
+    print(f"Reddit-Signal: {flagged} Aktien im Scanner als WSB-Trend markiert")
 
 
 def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fresh: bool) -> None:
@@ -796,6 +834,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
 
     enriched_map = {}
     if to_fetch:
+        print(f"Lade frische News & Analysten-Updates für {len(to_fetch)} Fokus-/Social-/Short-/Kaufen-Werte...")
         with ThreadPoolExecutor(max_workers=ENRICH_WORKERS) as executor:
             futures = {executor.submit(_extract_recent_news_and_upgrade, sym): sym for sym in to_fetch}
             for fut in as_completed(futures):
@@ -831,6 +870,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
 
     done = {"extraNewsAt": set(), "gnewsAt": set(), "gdeltAt": set()}
     if us_syms:
+        print(f"Zusatz-News (Finnhub, SEC EDGAR) für {len(us_syms)} US-Werte...")
         fh_map = fetch_finnhub_news(us_syms)
         ed_map = fetch_edgar_events(us_syms)
         for sym in us_syms:
@@ -840,6 +880,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
             enriched_map[sym] = (merge_news(base_news, fh_map.get(sym) or [], ed_map.get(sym) or []), upg)
             done["extraNewsAt"].add(sym)
     if g_items:
+        print(f"Zusatz-News (Google News) für {min(len(g_items), GNEWS_MAX_CALLS)} Werte...")
         g_map = fetch_google_news(g_items)
         for sym, _name in g_items:
             if sym in g_map:
@@ -847,6 +888,7 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
                 enriched_map[sym] = (merge_news(base_news, g_map[sym], []), upg)
                 done["gnewsAt"].add(sym)
     if d_items and GDELT_MAX_CALLS > 0:
+        print(f"Zusatz-News (GDELT) für {min(len(d_items), GDELT_MAX_CALLS)} Werte...")
         d_map = fetch_gdelt_news(d_items)
         for sym, _name in d_items:
             if sym in d_map:
@@ -869,11 +911,11 @@ def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fres
             elif sym in prev_map and prev_map[sym].get(field):
                 item[field] = prev_map[sym][field]
         apply_news_flags(item)
+
         topic = infer_narrative_from_news(item.get("news") or [], item.get("latestUpgrade"), item)
         if not topic and item.get("industry") and item["industry"] != "Sonstige":
             topic = item["industry"]
         item["catalystTopic"] = topic
-
 
 def fill_isins(results: list[dict], prev_map: dict) -> None:
     lookups = 0
@@ -897,8 +939,24 @@ def fill_isins(results: list[dict], prev_map: dict) -> None:
             pass
         time.sleep(0.4)
 
+CATALYST_EVENT_PATTERNS = {
+    "share_buyback": (
+        "Aktienrückkauf (Buyback)",
+        re.compile(r"\b(share buyback|stock buyback|buyback program|share repurchase|repurchase program|aktienrückkauf)\b", re.I),
+    ),
+    "spin_off": (
+        "Spin-off / Abspaltung",
+        re.compile(r"\b(spin-?off|spinoff|carve-?out|split-?off|abspaltung)\b", re.I),
+    ),
+    "new_ceo": (
+        "CEO- / Führungswechsel",
+        re.compile(r"\b(names .{0,40} new ceo|appoints .{0,40} ceo|new chief executive|ceo transition|ceo step(?:s|ping) down|ceo to retire|vorstandswechsel|neuer ceo)\b", re.I),
+    ),
+}
+
 
 def _check_structured_insider_buying(sym: str) -> bool:
+    """Prüft strukturierte Insider-Käufe über yfinance (ohne harten Fehler bei fehlenden Daten)."""
     if not sym or "." in sym:
         return False
     try:
@@ -933,14 +991,21 @@ def detect_catalyst_events(item: dict) -> dict:
         text_parts.append(upgrade_str)
     combined_text = " ".join(text_parts)
 
+    # 1. Analyst Upgrade
     upg_upper = upgrade_str.upper()
     has_upgrade = bool(
         upgrade_str
         and ("UPGRADE" in upg_upper or "OUTPERFORM" in upg_upper or "OVERWEIGHT" in upg_upper or "BUY" in upg_upper)
         and "DOWNGRADE" not in upg_upper
     )
+
+    # 2. Share Buyback
     has_buyback = bool(CATALYST_EVENT_PATTERNS["share_buyback"][1].search(combined_text))
+
+    # 3. Spin-off
     has_spinoff = bool(CATALYST_EVENT_PATTERNS["spin_off"][1].search(combined_text))
+
+    # 4. New CEO / Leadership change (via news or SEC 8-K item 5.02)
     has_new_ceo = bool(CATALYST_EVENT_PATTERNS["new_ceo"][1].search(combined_text))
     if not has_new_ceo:
         for n in news_items:
@@ -948,6 +1013,7 @@ def detect_catalyst_events(item: dict) -> dict:
                 has_new_ceo = True
                 break
 
+    # 5. Insider Buying (strukturierte Daten falls vorhanden + SEC/News-Muster)
     has_insider_buying = bool(
         re.search(r"\b(insider buying|insider purchase(?:s|d)?|form 4|director buys|ceo buys|cfo buys)\b", combined_text, re.I)
     )
@@ -961,6 +1027,7 @@ def detect_catalyst_events(item: dict) -> dict:
         "spin_off": has_spinoff,
         "new_ceo": has_new_ceo,
     }
+
     labels = []
     if has_insider_buying:
         labels.append("Insiderkauf")
@@ -973,11 +1040,22 @@ def detect_catalyst_events(item: dict) -> dict:
     if has_new_ceo:
         labels.append("CEO-Wechsel")
 
-    ev_score = (
-        (30 if has_insider_buying else 0)
-        + (25 if has_buyback else 0)
-        + (15 if has_upgrade else 0)
-        + (25 if has_spinoff else 0)
-        + (10 if has_new_ceo else 0)
-    )
-    return {"events": events, "labels": labels, "event_score": max(0, min(100, ev_score))}
+    # Event-Score (0-100) nach den 5 Katalysator-Ereignissen
+    ev_score = 0
+    if has_insider_buying:
+        ev_score += 30
+    if has_buyback:
+        ev_score += 25
+    if has_upgrade:
+        ev_score += 15
+    if has_spinoff:
+        ev_score += 25
+    if has_new_ceo:
+        ev_score += 10
+    ev_score = max(0, min(100, ev_score))
+
+    return {
+        "events": events,
+        "labels": labels,
+        "event_score": ev_score,
+    }

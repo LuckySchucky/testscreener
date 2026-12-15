@@ -2,11 +2,11 @@
  "chosen": [
   "MEI",
   "RH",
+  "PSQL",
   "SFIX",
   "FISN",
   "MOD",
   "WOOF",
-  "VNDA",
   "MBX",
   "BIRK",
   "INDP",
@@ -47,6 +47,7 @@
   "NX",
   "ALMS",
   "TTI",
+  "TRLV",
   "XPRO",
   "QFIN",
   "DMRA",
@@ -172,7 +173,6 @@
   "SRPT",
   "DJT",
   "DNTH",
-  "IMMX",
   "FLNG",
   "UNFI",
   "PGY",
@@ -273,6 +273,7 @@
   "CAL",
   "INSW",
   "CHDN",
+  "CRSP",
   "RCUS",
   "EVLV",
   "MRVI",
@@ -348,8 +349,7 @@
   "LEGN",
   "CENX",
   "BKD",
-  "VLY",
-  "PWP"
+  "VLY"
  ],
  "list": [
   "GKOS",
@@ -2818,5 +2818,5 @@
   "NWAX"
  ],
  "list_updated": "2026-12-08T19:33:06.127933+00:00",
- "scan_updated": "2026-12-15T03:42:23.195406+00:00"
+ "scan_updated": "2026-12-15T10:23:44.718308+00:00"
 }

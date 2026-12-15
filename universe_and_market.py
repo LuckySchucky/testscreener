@@ -49,6 +49,8 @@ NARRATIVE_KEYWORDS = [
     ("Upgrade / Deal", ("upgrade", "price target", "contract", "partnership", "acquisition", "guidance")),
 ]
 
+
+BLOCKED_TICKERS = {"ECV.DE", "MACRO"}
 SDAX_URL = "https://de.wikipedia.org/wiki/SDAX"
 RESOLVE_CACHE_FILE = "ticker_resolve_cache.json"
 
@@ -792,7 +794,24 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
         return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
     return out
 
+def _extract_ticker_from_quote(entry):
+    if not isinstance(entry, dict):
+        return ""
 
+    quote_type = str(
+        entry.get("quoteType") or entry.get("typeDisp") or ""
+    ).upper()
+
+    if quote_type and quote_type not in ("EQUITY", "STOCK", "ETF"):
+        return ""
+
+    raw_sym = str(entry.get("symbol") or "").strip().upper()
+
+    if not raw_sym:
+        return ""
+
+    return normalize_ticker(raw_sym)
+    
 def build_buildup_list(results, top_n=15):
     items = [r for r in results if r.get("buildupLevel")]
     order = {"Aufgeladen": 0, "Aufbau": 1}
@@ -818,6 +837,7 @@ def _pick_field_series(block: pd.DataFrame, field: str, fallback_series: pd.Seri
         return fallback_series
     return pd.Series(np.nan, index=block.index)
 
+    
 
 def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
     if df is None or df.empty:

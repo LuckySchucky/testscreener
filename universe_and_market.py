@@ -49,6 +49,9 @@ NARRATIVE_KEYWORDS = [
     ("Upgrade / Deal", ("upgrade", "price target", "contract", "partnership", "acquisition", "guidance")),
 ]
 
+SDAX_URL = "https://de.wikipedia.org/wiki/SDAX"
+RESOLVE_CACHE_FILE = "ticker_resolve_cache.json"
+
 SEED_UNIVERSE = [
     "ORCL", "IREN", "ZENA", "VLN", "RUN", "EOSE", "DFLI", "BTU", "NVVE",
     "DELL", "INTC", "AAPL", "VRT", "CLS", "CRWD", "LLY", "NVDA", "MU",

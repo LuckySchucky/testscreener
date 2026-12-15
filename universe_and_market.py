@@ -1,11 +1,10 @@
 import json
-import math
 import os
-import random
 import re
 import time
+import unicodedata
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from io import StringIO
 
 import numpy as np
@@ -13,7 +12,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from news_and_events import HEADERS, _ascii_lower, _clean_company_name, warn
+from news_and_events import _ascii_lower, _clean_company_name
 
 NAME_OVERRIDES = {
     "005930.KS": "Samsung Electronics",
@@ -95,15 +94,218 @@ MAX_ISIN_LOOKUPS = 80
 SNAPSHOT_FILE = "score_history.json"
 SNAPSHOT_KEEP_DAYS = 400
 
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+}
+
+
+def fetch_wiki_tables(url: str):
+    resp = requests.get(url, headers=HEADERS, timeout=25)
+    resp.raise_for_status()
+    return pd.read_html(StringIO(resp.text))
+
+
+def normalize_ticker(raw_sym: str, default_suffix: str = "") -> str:
+    sym = raw_sym.split("[")[0].strip().upper()
+    if not sym or sym in ("NAN", "NONE", "-"):
+        return ""
+
+    if ":" in sym:
+        sym = sym.split(":")[-1].strip()
+
+    if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
+        return sym
+
+    if default_suffix:
+        return sym + default_suffix
+
+    if "." in sym:
+        sym = sym.replace(".", "-")
+
+    return sym
+
+
+def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
+    try:
+        tables = fetch_wiki_tables(url)
+    except Exception as e:
+        warn(f"Index-Liste nicht ladbar: {url} ({e})")
+        return []
+
+    best_symbols = []
+    candidate_cols = ["Symbol", "Ticker", "Ticker symbol", "WKN / Symbol", "Epic", "Code"]
+
+    for df in tables:
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = [" ".join([str(c) for c in col]).strip() for col in df.columns]
+
+        matched_col = None
+        for col in df.columns:
+            col_str = str(col).strip()
+            if any(c.lower() == col_str.lower() or c.lower() in col_str.lower() for c in candidate_cols):
+                matched_col = col
+                break
+
+        if matched_col is not None and len(df) >= 15:
+            raw_vals = df[matched_col].dropna().astype(str).tolist()
+            cleaned = []
+            for raw in raw_vals:
+                sym = normalize_ticker(raw, suffix)
+                if sym:
+                    cleaned.append(sym)
+
+            if len(cleaned) > len(best_symbols):
+                best_symbols = cleaned
+
+    if len(best_symbols) < 15:
+        warn(f"Index-Liste liefert kaum Ticker: {url} ({len(best_symbols)})")
+    print(f"{url} -> {len(best_symbols)} Ticker extrahiert")
+    return best_symbols
+
+
+def _extract_ticker_from_quote(entry: dict) -> str:
+    if not isinstance(entry, dict):
+        return ""
+    quote_type = str(entry.get("quoteType") or entry.get("typeDisp") or "").upper()
+    if quote_type and quote_type not in ("EQUITY", "STOCK", "ETF"):
+        return ""
+    raw_sym = str(entry.get("symbol") or "").strip().upper()
+    if not raw_sym or raw_sym.startswith("^") or "=" in raw_sym or raw_sym in NON_EQUITY_SYMBOLS:
+        return ""
+    return normalize_ticker(raw_sym)
+
+
+def fetch_stocktwits_trending() -> dict[str, dict]:
+    trending: dict[str, dict] = {}
+    url = "https://api.stocktwits.com/api/2/trending/symbols.json"
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=15)
+        if resp.status_code == 200:
+            data = resp.json()
+            symbols = data.get("symbols") if isinstance(data, dict) else []
+            for rank, item in enumerate(symbols or [], 1):
+                if not isinstance(item, dict):
+                    continue
+                raw_sym = str(item.get("symbol") or "").strip().upper()
+                if not raw_sym or "." in raw_sym or "-" in raw_sym:
+                    continue
+                sym = normalize_ticker(raw_sym)
+                if sym and sym not in NON_EQUITY_SYMBOLS:
+                    trending[sym] = {
+                        "rank": rank,
+                        "watchlistCount": int(item.get("watchlist_count") or 0),
+                    }
+    except Exception as e:
+        warn(f"Stocktwits-Trending nicht ladbar: {e}")
+
+    if not trending:
+        warn("Stocktwits-Trending leer")
+    print(f"Stocktwits Trending geladen: {len(trending)} Symbole")
+    return trending
+
+
+def fetch_yahoo_movers() -> set[str]:
+    movers: set[str] = set()
+    screen_fn = getattr(yf, "screen", None)
+    if screen_fn is None:
+        return movers
+
+    for scr_name in ("day_gainers", "most_actives"):
+        try:
+            res = screen_fn(scr_name, count=25)
+            quotes = res.get("quotes") if isinstance(res, dict) else []
+            for q in quotes or []:
+                sym = _extract_ticker_from_quote(q)
+                if sym:
+                    movers.add(sym)
+        except Exception as e:
+            print(f"Yahoo-Screener '{scr_name}' übersprungen: {e}")
+        time.sleep(0.3)
+
+    print(f"Yahoo Market Movers geladen: {len(movers)} Symbole")
+    return movers
+
+
+NAME_TO_TICKER = {"ROBINHOOD": "HOOD", "BLOOM": "BE", "CIPHER": "CIFR", "BROADCOM": "AVGO"}
+VALID_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
+BLOCKED_TICKERS = {"ECV.DE", "MACRO"}
+
+
+def sanitize_symbol(sym: str) -> str:
+    sym = NAME_TO_TICKER.get(sym, sym)
+    if sym in BLOCKED_TICKERS:
+        return ""
+    if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
+        return sym
+    return sym if VALID_TICKER_RE.match(sym) else ""
+
+
+def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DISCOVERED_TICKERS) -> tuple[dict[str, dict], set[str]]:
+    existing_set = set(existing_tickers)
+    st_trending = fetch_stocktwits_trending()
+    yh_movers = fetch_yahoo_movers()
+
+    news_hits: set[str] = set()
+    search_cls = getattr(yf, "Search", None)
+    if search_cls is not None:
+        for query in GENERIC_CATALYST_QUERIES:
+            try:
+                res = search_cls(query, max_results=12, news_count=8)
+                quotes = getattr(res, "quotes", None) or []
+                for q in quotes:
+                    sym = _extract_ticker_from_quote(q)
+                    if sym:
+                        news_hits.add(sym)
+            except Exception as e:
+                print(f"News-Suche '{query}' übersprungen: {e}")
+            time.sleep(0.35)
+
+    st_trending = {sanitize_symbol(k): v for k, v in st_trending.items() if sanitize_symbol(k)}
+    yh_movers = {s for s in map(sanitize_symbol, yh_movers) if s}
+    news_hits = {s for s in map(sanitize_symbol, news_hits) if s}
+
+    combined_priority = list(st_trending.keys()) + list(yh_movers) + list(news_hits)
+    new_symbols: set[str] = set()
+    for sym in combined_priority:
+        if sym not in existing_set and sym not in new_symbols:
+            if len(new_symbols) >= max_new:
+                break
+            new_symbols.add(sym)
+
+    signal_meta: dict[str, dict] = {}
+    all_signal_syms = set(st_trending.keys()) | yh_movers | news_hits
+    for sym in all_signal_syms:
+        signal_meta[sym] = {
+            "stocktwits": sym in st_trending,
+            "stRank": st_trending[sym]["rank"] if sym in st_trending else None,
+            "yahooMover": sym in yh_movers,
+            "newsHit": sym in news_hits,
+        }
+
+    print(f"Dynamische Signal-Erkennung: {len(signal_meta)} aktive Momentum-/Hype-Werte ({len(new_symbols)} neu)")
+    return signal_meta, new_symbols
+
+
+SDAX_URL = "https://de.wikipedia.org/wiki/SDAX"
+RESOLVE_CACHE_FILE = "ticker_resolve_cache.json"
+LEGAL_SUFFIX_RE = re.compile(
+    r"\b(AG & Co\. KGaA|SE & Co\. KGaA|AG & Co\.|& Co\. KGaA|KGaA|AG|SE|S\.A\.|N\.V\.|NV|Group|Holding|Stiftung)\b\.?",
+    re.IGNORECASE,
+)
+
+IWM_CSV_URLS = [
+    "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
+    "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1521942788811.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
+]
+IWM_FALLBACK_URL = "https://stockanalysis.com/list/russell-2000-stocks/"
 SMALLCAP_CACHE_FILE = "smallcap_cache.json"
 SMALLCAP_LIST_REFRESH_DAYS = 7
 SMALLCAP_SCAN_REFRESH_HOURS = 6
 MAX_SMALLCAP_KEEP = 350
 MIN_SMALLCAP_LIST = 1000
+ALERTS_FILE = "alerts.json"
 WATCHLIST_FILES = ("watchlist.json", "alphapulse-watchlist-backup.json")
-TIINGO_API_KEY = os.environ.get("TIINGO_API_KEY", "").strip()
-TIINGO_MAX_FALLBACK_TICKERS = 40
-
 
 def _load_json_file(path: str) -> dict:
     try:
@@ -511,44 +713,7 @@ def load_theme_tickers(path: str = "themes.json") -> list[str]:
                 out.append(sym)
     return list(dict.fromkeys(out))
 
-def fetch_wiki_tables(url: str):
-    resp = requests.get(url, headers=HEADERS, timeout=25)
-    resp.raise_for_status()
-    return pd.read_html(StringIO(resp.text))
 
-
-def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
-    try:
-        tables = fetch_wiki_tables(url)
-    except Exception as e:
-        warn(f"Index-Liste nicht ladbar: {url} ({e})")
-        return []
-
-    best_symbols = []
-    candidate_cols = ["Symbol", "Ticker", "Ticker symbol", "WKN / Symbol", "Epic", "Code"]
-
-    for df in tables:
-        if isinstance(df.columns, pd.MultiIndex):
-            df.columns = [" ".join([str(c) for c in col]).strip() for col in df.columns]
-
-        matched_col = None
-        for col in df.columns:
-            col_str = str(col).strip()
-            if any(c.lower() == col_str.lower() or c.lower() in col_str.lower() for c in candidate_cols):
-                matched_col = col
-                break
-
-        if matched_col is not None and len(df) >= 15:
-            raw_vals = df[matched_col].dropna().astype(str).tolist()
-            cleaned = [sym for sym in (normalize_ticker(raw, suffix) for raw in raw_vals) if sym]
-            if len(cleaned) > len(best_symbols):
-                best_symbols = cleaned
-
-    if len(best_symbols) < 15:
-        warn(f"Index-Liste liefert kaum Ticker: {url} ({len(best_symbols)})")
-    print(f"{url} -> {len(best_symbols)} Ticker extrahiert")
-    return best_symbols
-    
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
     nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")
@@ -2471,95 +2636,3 @@ def fill_isins(results: list[dict], prev_map: dict) -> None:
         time.sleep(0.4)
     have = sum(1 for r in results if r.get("isin") not in (None, "", "—"))
     print(f"ISIN vorhanden: {have}/{len(results)} (neue Abfragen: {lookups})")
-
-
-def _tiingo_symbol(sym: str) -> str:
-    if not sym or "." in sym or sym.startswith("^") or "=" in sym:
-        return ""
-    return sym.replace("-", "").lower()
-
-
-def fetch_tiingo_history_fallback(
-    missing_tickers: list[str],
-    max_tickers: int = TIINGO_MAX_FALLBACK_TICKERS,
-) -> dict[str, pd.DataFrame]:
-    if not TIINGO_API_KEY or not missing_tickers:
-        return {}
-    recovered: dict[str, pd.DataFrame] = {}
-    start_date = (datetime.now(timezone.utc) - timedelta(days=370)).strftime("%Y-%m-%d")
-    attempted = 0
-    for sym in missing_tickers:
-        if attempted >= max_tickers:
-            break
-        t_sym = _tiingo_symbol(sym)
-        if not t_sym:
-            continue
-        attempted += 1
-        try:
-            url = f"https://api.tiingo.com/tiingo/daily/{t_sym}/prices"
-            resp = requests.get(
-                url,
-                params={"startDate": start_date, "token": TIINGO_API_KEY},
-                headers={"Content-Type": "application/json", "User-Agent": HEADERS["User-Agent"]},
-                timeout=15,
-            )
-            if resp.status_code == 429:
-                warn("Tiingo-Fallback: Rate-Limit erreicht")
-                break
-            if resp.status_code != 200:
-                continue
-            rows = resp.json()
-            if not isinstance(rows, list) or len(rows) < 60:
-                continue
-            df = pd.DataFrame(rows)
-            if "close" not in df.columns or "date" not in df.columns:
-                continue
-            idx = pd.to_datetime(df["date"], errors="coerce")
-            close_s = pd.to_numeric(df.get("adjClose", df["close"]), errors="coerce")
-            high_s = pd.to_numeric(df.get("adjHigh", df.get("high", close_s)), errors="coerce")
-            low_s = pd.to_numeric(df.get("adjLow", df.get("low", close_s)), errors="coerce")
-            vol_s = pd.to_numeric(df.get("adjVolume", df.get("volume", 0.0)), errors="coerce").fillna(0.0)
-            sub = pd.DataFrame({"Close": close_s, "High": high_s, "Low": low_s, "Volume": vol_s}, index=idx).dropna(subset=["Close"])
-            if len(sub) >= 60:
-                recovered[sym] = sub.sort_index()
-        except Exception:
-            continue
-        time.sleep(0.25)
-    if recovered:
-        print(f"Tiingo-Fallback: {len(recovered)} fehlende Kursreihen wiederhergestellt")
-    return recovered
-
-
-def recover_missing_history_from_prev(
-    tickers: list[str],
-    history_map: dict[str, pd.DataFrame],
-    prev_stocks: list[dict] | None,
-) -> int:
-    if not prev_stocks:
-        return 0
-    prev_by_sym = {
-        s.get("ticker"): s
-        for s in prev_stocks
-        if isinstance(s, dict) and s.get("ticker") and isinstance(s.get("history"), list) and len(s["history"]) >= 60
-    }
-    restored = 0
-    end_day = pd.Timestamp(datetime.now(timezone.utc).date())
-    for sym in tickers:
-        if sym in history_map:
-            continue
-        old = prev_by_sym.get(sym)
-        if not old:
-            continue
-        pts = [float(x) for x in old["history"] if isinstance(x, (int, float)) and math.isfinite(float(x)) and float(x) > 0]
-        if len(pts) < 60:
-            continue
-        dates = pd.bdate_range(end=end_day, periods=len(pts))
-        avg_vol = float(old.get("avgVolume") or 0.0)
-        history_map[sym] = pd.DataFrame(
-            {"Close": pts, "High": pts, "Low": pts, "Volume": [avg_vol] * len(pts)},
-            index=dates,
-        )
-        restored += 1
-    if restored:
-        warn(f"Kurs-Notfall-Cache: {restored} fehlende Kursreihen aus vorheriger data.json ergänzt")
-    return restored

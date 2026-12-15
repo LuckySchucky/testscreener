@@ -1,8 +1,8 @@
 import json
+import math
 import os
 import re
 import time
-import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
 from io import StringIO
@@ -12,7 +12,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from news_and_events import _ascii_lower, _clean_company_name
+from news_and_events import HEADERS, _ascii_lower, _clean_company_name, warn
 
 NAME_OVERRIDES = {
     "005930.KS": "Samsung Electronics",
@@ -23,11 +23,8 @@ MOMENTUM_RET20D = 15.0
 MOMENTUM_RET5D = 8.0
 RECOVERY_MIN_RET10D = 3.0
 BATCH_SIZE = 125
-INFO_WORKERS = 4
-ENRICH_WORKERS = 5
-MAX_ENRICH_STOCKS = 110
-FUNDAMENTAL_REFRESH_HOURS = 24
 MAX_DISCOVERED_TICKERS = 95
+ANOMALY_MIN_TURNOVER = 150_000.0
 
 GENERIC_CATALYST_QUERIES = [
     "stock rally contract deal",
@@ -35,17 +32,6 @@ GENERIC_CATALYST_QUERIES = [
     "analyst upgrade price target raised",
     "breakout surge volume stock",
     "FDA approval clinical trial breakthrough",
-]
-
-NARRATIVE_KEYWORDS = [
-    ("Quanten", ("quantum", "qubit", "ionq", "rigetti", "d-wave")),
-    ("AI / Cloud", ("artificial intelligence", "ai ", "data center", "datacenter", "hyperscaler", "llm", "inference")),
-    ("Halbleiter / Chips", ("semiconductor", "chip", "wafer", "foundry", "gpu", "memory", "dram", "hbm", "nand")),
-    ("Energie / Nuklear", ("nuclear", "uranium", "smr", "reactor", "grid", "solar", "battery", "energy")),
-    ("Biotech / FDA", ("fda", "phase 1", "phase 2", "phase 3", "clinical", "trial", "biotech", "oncology", "drug")),
-    ("Defense / Space", ("defense", "military", "drone", "missile", "satellite", "space", "aerospace", "pentagon")),
-    ("Squeeze / Momentum", ("short squeeze", "short interest", "retail traders", "meme", "surge", "soars")),
-    ("Upgrade / Deal", ("upgrade", "price target", "contract", "partnership", "acquisition", "guidance")),
 ]
 
 SEED_UNIVERSE = [
@@ -66,7 +52,7 @@ SEED_UNIVERSE = [
     "BMW.DE", "VOW3.DE", "BAS.DE", "BAYN.DE", "AIR.PA", "MC.PA", "OR.PA",
     "SAN.PA", "RMS.PA", "KER.PA", "AI.PA", "DG.PA", "BNP.PA", "CS.PA",
     "HAG.DE", "NDA.DE", "AFX.DE", "KRN.DE", "LEG.DE", "P911.DE",
-    "DHER.DE", "HFG.DE", "TMV.DE", "SGL.DE", "WAF.DE", "SZG.DE", "G1A.DE"
+    "DHER.DE", "HFG.DE", "TMV.DE", "SGL.DE", "WAF.DE", "SZG.DE", "G1A.DE",
 ]
 
 NON_EQUITY_SYMBOLS = {
@@ -74,30 +60,56 @@ NON_EQUITY_SYMBOLS = {
     "GLD", "SLV", "USO", "UNG", "UUP", "TLT", "HYG", "LQD", "SPY", "QQQ",
     "IWM", "DIA", "VOO", "VTI", "XBI", "XLF", "XLE", "XLK", "XLV", "XLI",
     "XLP", "XLY", "XLB", "XLU", "XLRE", "ARKK", "SQQQ", "TQQQ", "UVXY", "VXX",
-    "MACRO"
+    "MACRO",
 }
 
 KNOWN_SUFFIXES = (".DE", ".PA", ".AS", ".KS", ".L", ".SW", ".TO", ".HK", ".MI", ".MC")
-
-WARNINGS: list[str] = []
-
-
-def warn(msg: str) -> None:
-    print(f"WARNUNG: {msg}")
-    WARNINGS.append(msg)
-
-
-BENCHMARKS = {".DE": ("^GDAXI", "DAX"), ".PA": ("^FCHI", "CAC 40"),
-              ".KS": ("^KS11", "KOSPI"), ".HK": ("^HSI", "Hang Seng")}
+BENCHMARKS = {
+    ".DE": ("^GDAXI", "DAX"),
+    ".PA": ("^FCHI", "CAC 40"),
+    ".KS": ("^KS11", "KOSPI"),
+    ".HK": ("^HSI", "Hang Seng"),
+}
 DEFAULT_BENCH = ("^GSPC", "S&P 500")
-MAX_ISIN_LOOKUPS = 80
 SNAPSHOT_FILE = "score_history.json"
 SNAPSHOT_KEEP_DAYS = 400
+WARNINGS: list[str] = []
+
+SDAX_URL = "https://de.wikipedia.org/wiki/SDAX"
+RESOLVE_CACHE_FILE = "ticker_resolve_cache.json"
+IWM_CSV_URLS = [
+    "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
+    "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1521942788811.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
+]
+IWM_FALLBACK_URL = "https://stockanalysis.com/list/russell-2000-stocks/"
+SMALLCAP_CACHE_FILE = "smallcap_cache.json"
+SMALLCAP_LIST_REFRESH_DAYS = 7
+SMALLCAP_SCAN_REFRESH_HOURS = 6
+MAX_SMALLCAP_KEEP = 350
+MIN_SMALLCAP_LIST = 1000
+NAME_TO_TICKER = {"ROBINHOOD": "HOOD", "BLOOM": "BE", "CIPHER": "CIFR", "BROADCOM": "AVGO"}
+VALID_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
+BLOCKED_TICKERS = {"ECV.DE", "MACRO"}
 
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-}
+def _load_json_file(path: str) -> dict:
+    try:
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except Exception:
+        pass
+    return {}
+
+
+def _save_json_file(path: str, data: dict) -> None:
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
+    except Exception:
+        pass
 
 
 def fetch_wiki_tables(url: str):
@@ -110,20 +122,24 @@ def normalize_ticker(raw_sym: str, default_suffix: str = "") -> str:
     sym = raw_sym.split("[")[0].strip().upper()
     if not sym or sym in ("NAN", "NONE", "-"):
         return ""
-
     if ":" in sym:
         sym = sym.split(":")[-1].strip()
-
     if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
         return sym
-
     if default_suffix:
         return sym + default_suffix
-
     if "." in sym:
         sym = sym.replace(".", "-")
-
     return sym
+
+
+def sanitize_symbol(sym: str) -> str:
+    sym = NAME_TO_TICKER.get(sym, sym)
+    if sym in BLOCKED_TICKERS:
+        return ""
+    if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
+        return sym
+    return sym if VALID_TICKER_RE.match(sym) else ""
 
 
 def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
@@ -132,35 +148,21 @@ def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
     except Exception as e:
         warn(f"Index-Liste nicht ladbar: {url} ({e})")
         return []
-
     best_symbols = []
     candidate_cols = ["Symbol", "Ticker", "Ticker symbol", "WKN / Symbol", "Epic", "Code"]
-
     for df in tables:
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = [" ".join([str(c) for c in col]).strip() for col in df.columns]
-
         matched_col = None
         for col in df.columns:
-            col_str = str(col).strip()
-            if any(c.lower() == col_str.lower() or c.lower() in col_str.lower() for c in candidate_cols):
+            if any(c.lower() in str(col).strip().lower() for c in candidate_cols):
                 matched_col = col
                 break
-
         if matched_col is not None and len(df) >= 15:
-            raw_vals = df[matched_col].dropna().astype(str).tolist()
-            cleaned = []
-            for raw in raw_vals:
-                sym = normalize_ticker(raw, suffix)
-                if sym:
-                    cleaned.append(sym)
-
+            cleaned = [normalize_ticker(raw, suffix) for raw in df[matched_col].dropna().astype(str).tolist()]
+            cleaned = [s for s in cleaned if s]
             if len(cleaned) > len(best_symbols):
                 best_symbols = cleaned
-
-    if len(best_symbols) < 15:
-        warn(f"Index-Liste liefert kaum Ticker: {url} ({len(best_symbols)})")
-    print(f"{url} -> {len(best_symbols)} Ticker extrahiert")
     return best_symbols
 
 
@@ -178,13 +180,11 @@ def _extract_ticker_from_quote(entry: dict) -> str:
 
 def fetch_stocktwits_trending() -> dict[str, dict]:
     trending: dict[str, dict] = {}
-    url = "https://api.stocktwits.com/api/2/trending/symbols.json"
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get("https://api.stocktwits.com/api/2/trending/symbols.json", headers=HEADERS, timeout=15)
         if resp.status_code == 200:
             data = resp.json()
-            symbols = data.get("symbols") if isinstance(data, dict) else []
-            for rank, item in enumerate(symbols or [], 1):
+            for rank, item in enumerate((data.get("symbols") if isinstance(data, dict) else []) or [], 1):
                 if not isinstance(item, dict):
                     continue
                 raw_sym = str(item.get("symbol") or "").strip().upper()
@@ -192,16 +192,9 @@ def fetch_stocktwits_trending() -> dict[str, dict]:
                     continue
                 sym = normalize_ticker(raw_sym)
                 if sym and sym not in NON_EQUITY_SYMBOLS:
-                    trending[sym] = {
-                        "rank": rank,
-                        "watchlistCount": int(item.get("watchlist_count") or 0),
-                    }
+                    trending[sym] = {"rank": rank, "watchlistCount": int(item.get("watchlist_count") or 0)}
     except Exception as e:
         warn(f"Stocktwits-Trending nicht ladbar: {e}")
-
-    if not trending:
-        warn("Stocktwits-Trending leer")
-    print(f"Stocktwits Trending geladen: {len(trending)} Symbole")
     return trending
 
 
@@ -210,121 +203,51 @@ def fetch_yahoo_movers() -> set[str]:
     screen_fn = getattr(yf, "screen", None)
     if screen_fn is None:
         return movers
-
     for scr_name in ("day_gainers", "most_actives"):
         try:
             res = screen_fn(scr_name, count=25)
-            quotes = res.get("quotes") if isinstance(res, dict) else []
-            for q in quotes or []:
+            for q in (res.get("quotes") if isinstance(res, dict) else []) or []:
                 sym = _extract_ticker_from_quote(q)
                 if sym:
                     movers.add(sym)
-        except Exception as e:
-            print(f"Yahoo-Screener '{scr_name}' übersprungen: {e}")
+        except Exception:
+            pass
         time.sleep(0.3)
-
-    print(f"Yahoo Market Movers geladen: {len(movers)} Symbole")
     return movers
-
-
-NAME_TO_TICKER = {"ROBINHOOD": "HOOD", "BLOOM": "BE", "CIPHER": "CIFR", "BROADCOM": "AVGO"}
-VALID_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
-BLOCKED_TICKERS = {"ECV.DE", "MACRO"}
-
-
-def sanitize_symbol(sym: str) -> str:
-    sym = NAME_TO_TICKER.get(sym, sym)
-    if sym in BLOCKED_TICKERS:
-        return ""
-    if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
-        return sym
-    return sym if VALID_TICKER_RE.match(sym) else ""
 
 
 def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DISCOVERED_TICKERS) -> tuple[dict[str, dict], set[str]]:
     existing_set = set(existing_tickers)
-    st_trending = fetch_stocktwits_trending()
-    yh_movers = fetch_yahoo_movers()
-
+    st_trending = {sanitize_symbol(k): v for k, v in fetch_stocktwits_trending().items() if sanitize_symbol(k)}
+    yh_movers = {s for s in map(sanitize_symbol, fetch_yahoo_movers()) if s}
     news_hits: set[str] = set()
     search_cls = getattr(yf, "Search", None)
     if search_cls is not None:
         for query in GENERIC_CATALYST_QUERIES:
             try:
                 res = search_cls(query, max_results=12, news_count=8)
-                quotes = getattr(res, "quotes", None) or []
-                for q in quotes:
-                    sym = _extract_ticker_from_quote(q)
+                for q in getattr(res, "quotes", None) or []:
+                    sym = sanitize_symbol(_extract_ticker_from_quote(q))
                     if sym:
                         news_hits.add(sym)
-            except Exception as e:
-                print(f"News-Suche '{query}' übersprungen: {e}")
+            except Exception:
+                pass
             time.sleep(0.35)
-
-    st_trending = {sanitize_symbol(k): v for k, v in st_trending.items() if sanitize_symbol(k)}
-    yh_movers = {s for s in map(sanitize_symbol, yh_movers) if s}
-    news_hits = {s for s in map(sanitize_symbol, news_hits) if s}
-
-    combined_priority = list(st_trending.keys()) + list(yh_movers) + list(news_hits)
     new_symbols: set[str] = set()
-    for sym in combined_priority:
+    for sym in list(st_trending.keys()) + list(yh_movers) + list(news_hits):
         if sym not in existing_set and sym not in new_symbols:
             if len(new_symbols) >= max_new:
                 break
             new_symbols.add(sym)
-
     signal_meta: dict[str, dict] = {}
-    all_signal_syms = set(st_trending.keys()) | yh_movers | news_hits
-    for sym in all_signal_syms:
+    for sym in set(st_trending.keys()) | yh_movers | news_hits:
         signal_meta[sym] = {
             "stocktwits": sym in st_trending,
             "stRank": st_trending[sym]["rank"] if sym in st_trending else None,
             "yahooMover": sym in yh_movers,
             "newsHit": sym in news_hits,
         }
-
-    print(f"Dynamische Signal-Erkennung: {len(signal_meta)} aktive Momentum-/Hype-Werte ({len(new_symbols)} neu)")
     return signal_meta, new_symbols
-
-
-SDAX_URL = "https://de.wikipedia.org/wiki/SDAX"
-RESOLVE_CACHE_FILE = "ticker_resolve_cache.json"
-LEGAL_SUFFIX_RE = re.compile(
-    r"\b(AG & Co\. KGaA|SE & Co\. KGaA|AG & Co\.|& Co\. KGaA|KGaA|AG|SE|S\.A\.|N\.V\.|NV|Group|Holding|Stiftung)\b\.?",
-    re.IGNORECASE,
-)
-
-IWM_CSV_URLS = [
-    "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
-    "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1521942788811.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
-]
-IWM_FALLBACK_URL = "https://stockanalysis.com/list/russell-2000-stocks/"
-SMALLCAP_CACHE_FILE = "smallcap_cache.json"
-SMALLCAP_LIST_REFRESH_DAYS = 7
-SMALLCAP_SCAN_REFRESH_HOURS = 6
-MAX_SMALLCAP_KEEP = 350
-MIN_SMALLCAP_LIST = 1000
-ALERTS_FILE = "alerts.json"
-WATCHLIST_FILES = ("watchlist.json", "alphapulse-watchlist-backup.json")
-
-def _load_json_file(path: str) -> dict:
-    try:
-        if os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return data
-    except Exception as e:
-        print(f"{path} nicht lesbar: {e}")
-    return {}
-
-
-def _save_json_file(path: str, data: dict) -> None:
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
-    except Exception as e:
-        print(f"{path} nicht speicherbar: {e}")
 
 
 def _resolve_name_to_ticker(name: str, suffix: str = ".DE") -> str:
@@ -333,23 +256,14 @@ def _resolve_name_to_ticker(name: str, suffix: str = ".DE") -> str:
         return ""
     cleaned = _clean_company_name(name)
     words = cleaned.split(" ")
-    queries = list(dict.fromkeys([
-        cleaned,
-        _ascii_lower(cleaned),
-        " ".join(words[:2]),
-        cleaned + " AG",
-        str(name),
-    ]))
+    queries = list(dict.fromkeys([cleaned, _ascii_lower(cleaned), " ".join(words[:2]), cleaned + " AG", str(name)]))
     first_word = re.sub(r"[^a-z0-9&]", "", _ascii_lower(words[0])) if words and words[0] else ""
-
     for query in queries:
         if not query.strip():
             continue
         try:
-            res = search_cls(query, max_results=15, news_count=0)
-            quotes = getattr(res, "quotes", None) or []
-        except Exception as e:
-            print(f"Ticker-Suche '{query}' fehlgeschlagen: {e}")
+            quotes = getattr(search_cls(query, max_results=15, news_count=0), "quotes", None) or []
+        except Exception:
             continue
         for q in quotes:
             if not isinstance(q, dict):
@@ -358,8 +272,7 @@ def _resolve_name_to_ticker(name: str, suffix: str = ".DE") -> str:
             sym = str(q.get("symbol") or "").upper()
             if qt != "EQUITY" or not sym.endswith(suffix):
                 continue
-            label = _ascii_lower(str(q.get("shortname") or "") + " " + str(q.get("longname") or ""))
-            label = re.sub(r"[^a-z0-9& ]", "", label)
+            label = re.sub(r"[^a-z0-9& ]", "", _ascii_lower(str(q.get("shortname") or "") + " " + str(q.get("longname") or "")))
             if first_word and first_word not in label:
                 continue
             return sym
@@ -373,7 +286,6 @@ def resolve_index_by_names(url: str, label: str, suffix: str = ".DE") -> list[st
     except Exception as e:
         warn(f"{label}-Liste nicht ladbar: {e}")
         return []
-
     names: list[str] = []
     for df in tables:
         if isinstance(df.columns, pd.MultiIndex):
@@ -384,16 +296,12 @@ def resolve_index_by_names(url: str, label: str, suffix: str = ".DE") -> list[st
                 v = v.strip()
                 if v and v.lower() not in ("nan", "name"):
                     names.append(v)
-
     names = list(dict.fromkeys(names))
     if len(names) < 30:
-        warn(f"{label}: nur {len(names)} Namen gefunden")
         return []
-
     cache = _load_json_file(RESOLVE_CACHE_FILE)
     symbols: list[str] = []
     new_hits = 0
-    misses = []
     for name in names:
         key = f"{label}|{name}"
         sym = cache.get(key)
@@ -405,29 +313,16 @@ def resolve_index_by_names(url: str, label: str, suffix: str = ".DE") -> list[st
                 new_hits += 1
         if sym:
             symbols.append(sym)
-        else:
-            misses.append(name)
-
     if new_hits:
         _save_json_file(RESOLVE_CACHE_FILE, cache)
-    print(f"{label}: {len(symbols)}/{len(names)} Namen zu Tickern aufgelöst (neu: {new_hits})")
-    if misses:
-        print(f"{label}: nicht aufgelöst: {'; '.join(misses[:15])}{' ...' if len(misses) > 15 else ''}")
-    if len(symbols) < 0.6 * len(names):
-        warn(f"{label}: nur {len(symbols)} von {len(names)} Werten als Ticker gefunden")
     return symbols
 
 
 def _parse_ishares_csv(text: str) -> list[str]:
     lines = text.splitlines()
-    start = None
-    for i, ln in enumerate(lines):
-        norm = ln.lstrip("\ufeff").replace('"', "").strip().lower()
-        if norm.startswith("ticker,"):
-            start = i
-            break
+    start = next((i for i, ln in enumerate(lines) if ln.lstrip("\ufeff").replace('"', "").strip().lower().startswith("ticker,")), None)
     if start is None:
-        raise ValueError("Kopfzeile 'Ticker' nicht gefunden (vermutlich HTML statt CSV): " + text[:120].replace("\n", " "))
+        raise ValueError("Kopfzeile 'Ticker' nicht gefunden")
     df = pd.read_csv(StringIO("\n".join(lines[start:])), on_bad_lines="skip")
     df.columns = [str(c).strip() for c in df.columns]
     if "Asset Class" in df.columns:
@@ -444,7 +339,6 @@ def _yahoo_smallcap_screen(max_pages: int = 12) -> list[str]:
     screen_fn = getattr(yf, "screen", None)
     eq_cls = getattr(yf, "EquityQuery", None)
     if screen_fn is None or eq_cls is None:
-        print("Yahoo-Screener (EquityQuery) nicht verfügbar – yfinance zu alt?")
         return []
     out: list[str] = []
     try:
@@ -456,8 +350,7 @@ def _yahoo_smallcap_screen(max_pages: int = 12) -> list[str]:
             eq_cls("gt", ["avgdailyvol3m", 300_000]),
         ])
         for page in range(max_pages):
-            res = screen_fn(query, offset=page * 250, size=250, sortField="avgdailyvol3m", sortAsc=False)
-            quotes = res.get("quotes") if isinstance(res, dict) else []
+            quotes = (screen_fn(query, offset=page * 250, size=250, sortField="avgdailyvol3m", sortAsc=False) or {}).get("quotes") or []
             if not quotes:
                 break
             for q in quotes:
@@ -465,11 +358,9 @@ def _yahoo_smallcap_screen(max_pages: int = 12) -> list[str]:
                 if sym:
                     out.append(sym)
             time.sleep(0.5)
-    except Exception as e:
-        print(f"Yahoo-Small-Cap-Screener fehlgeschlagen: {e!r}")
-    out = list(dict.fromkeys(out))
-    print(f"Yahoo-Small-Cap-Screener: {len(out)} Ticker")
-    return out
+    except Exception:
+        pass
+    return list(dict.fromkeys(out))
 
 
 def _yahoo_german_screen(max_pages: int = 3, keep: int = 250) -> list[str]:
@@ -486,8 +377,7 @@ def _yahoo_german_screen(max_pages: int = 3, keep: int = 250) -> list[str]:
             eq_cls("gt", ["avgdailyvol3m", 20_000]),
         ])
         for page in range(max_pages):
-            res = screen_fn(query, offset=page * 250, size=250, sortField="avgdailyvol3m", sortAsc=False)
-            quotes = res.get("quotes") if isinstance(res, dict) else []
+            quotes = (screen_fn(query, offset=page * 250, size=250, sortField="avgdailyvol3m", sortAsc=False) or {}).get("quotes") or []
             if not quotes:
                 break
             for q in quotes:
@@ -495,11 +385,9 @@ def _yahoo_german_screen(max_pages: int = 3, keep: int = 250) -> list[str]:
                 if sym and sym.endswith(".DE"):
                     out.append(sym)
             time.sleep(0.5)
-    except Exception as e:
-        print(f"Yahoo-Deutschland-Screener fehlgeschlagen: {e!r}")
-    out = list(dict.fromkeys(out))[:keep]
-    print(f"Yahoo-Deutschland-Screener: {len(out)} Ticker")
-    return out
+    except Exception:
+        pass
+    return list(dict.fromkeys(out))[:keep]
 
 
 def fetch_russell2000_list() -> list[str]:
@@ -510,36 +398,22 @@ def fetch_russell2000_list() -> list[str]:
         age_days = 999.0
     if cache.get("list") and age_days < SMALLCAP_LIST_REFRESH_DAYS and len(cache["list"]) >= MIN_SMALLCAP_LIST:
         return list(cache["list"])
-
     symbols: list[str] = []
     for url in IWM_CSV_URLS:
         try:
             resp = requests.get(url, headers={**HEADERS, "Accept": "text/csv,*/*", "Referer": "https://www.ishares.com/"}, timeout=40)
-            print(f"IWM-Holdings: HTTP {resp.status_code}, {len(resp.text)} Zeichen")
             resp.raise_for_status()
             symbols = _parse_ishares_csv(resp.text)
             if len(symbols) >= MIN_SMALLCAP_LIST:
                 break
-        except Exception as e:
-            print(f"IWM-Holdings (iShares) nicht ladbar: {e!r}")
-
+        except Exception:
+            pass
     if len(symbols) < MIN_SMALLCAP_LIST:
-        merged = list(symbols)
-        merged += extract_symbols_from_tables(IWM_FALLBACK_URL)
-        merged += _yahoo_smallcap_screen()
-        symbols = list(dict.fromkeys(merged))
-
-    symbols = list(dict.fromkeys(symbols))
-    if len(symbols) < MIN_SMALLCAP_LIST:
-        warn(f"Russell-2000-Liste unvollständig ({len(symbols)} Ticker)")
-        if len(symbols) < len(cache.get("list") or []):
-            return list(cache["list"])
-        return symbols
-
-    cache["list"] = symbols
-    cache["list_updated"] = datetime.now(timezone.utc).isoformat()
-    _save_json_file(SMALLCAP_CACHE_FILE, cache)
-    print(f"Russell 2000 / Small-Cap-Universum: {len(symbols)} Ticker geladen")
+        symbols = list(dict.fromkeys(symbols + extract_symbols_from_tables(IWM_FALLBACK_URL) + _yahoo_smallcap_screen()))
+    if len(symbols) >= MIN_SMALLCAP_LIST:
+        cache["list"] = symbols
+        cache["list_updated"] = datetime.now(timezone.utc).isoformat()
+        _save_json_file(SMALLCAP_CACHE_FILE, cache)
     return symbols
 
 
@@ -575,114 +449,11 @@ def select_active_smallcaps(candidates: list[str], history_map: dict, signal_met
         ret20 = price / float(close.iloc[-21]) - 1.0
         meta = signal_meta.get(sym) or {}
         news = bool(meta.get("stocktwits") or meta.get("yahooMover") or meta.get("newsHit"))
-        trigger = news or vol_ratio >= 1.8 or abs(ret5) >= 0.08 or abs(ret20) >= 0.25
-        if not trigger:
+        if not (news or vol_ratio >= 1.8 or abs(ret5) >= 0.08 or abs(ret20) >= 0.25):
             continue
-        activity = (3.0 if news else 0.0) + min(vol_ratio, 4.0) + abs(ret5) * 10.0 + abs(ret20) * 3.0
-        scored.append((activity, sym))
-
+        scored.append(((3.0 if news else 0.0) + min(vol_ratio, 4.0) + abs(ret5) * 10.0 + abs(ret20) * 3.0, sym))
     scored.sort(reverse=True)
     return [s for _, s in scored[:MAX_SMALLCAP_KEEP]]
-
-
-def compute_breadth(results: list[dict]) -> dict:
-    n = len(results)
-    if not n:
-        return {"n": 0, "above50": None, "above200": None}
-    a50 = sum(1 for r in results if r.get("price") and r.get("sma50") and r["price"] > r["sma50"])
-    a200 = sum(1 for r in results if r.get("price") and r.get("sma200") and r["price"] > r["sma200"])
-    return {"n": n, "above50": round(100.0 * a50 / n, 1), "above200": round(100.0 * a200 / n, 1)}
-
-
-def _load_watchlist() -> set[str]:
-    for fname in WATCHLIST_FILES:
-        try:
-            if os.path.exists(fname):
-                with open(fname, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                lst = data.get("watchlist") if isinstance(data, dict) else data
-                if isinstance(lst, list):
-                    return {str(x) for x in lst if x}
-        except Exception as e:
-            print(f"Watchlist-Datei {fname} nicht lesbar: {e}")
-    return set()
-
-
-def build_alerts(results: list[dict], prev_data: dict | None, regime: str, breadth: dict) -> list[dict]:
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    alerts: list[dict] = []
-
-    prev_regime = prev_data.get("market_regime") if isinstance(prev_data, dict) else None
-    if prev_regime and prev_regime != regime:
-        extra = ""
-        if breadth.get("above50") is not None:
-            extra = f" (Breite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200)"
-        alerts.append({"key": f"regime|{regime}|{today}", "prio": 5, "text": f"Marktregime: {prev_regime} -> {regime}{extra}"})
-
-    for r in results:
-        if r.get("newInFocus"):
-            alerts.append({
-                "key": f"focus|{r['ticker']}|{today}", "prio": 3,
-                "text": f"Neu in Fokus: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Score {r['total_score']} · Zone {r['buyZone1']} · CRV {r['rrRatio']}",
-            })
-
-    watch = _load_watchlist()
-    if watch:
-        for r in results:
-            if r["ticker"] not in watch:
-                continue
-            dist = r.get("distBuyZone1Pct")
-            if r.get("rating") == "kaufen" and isinstance(dist, (int, float)) and -8.0 <= dist <= 1.0:
-                alerts.append({
-                    "key": f"zone|{r['ticker']}|{today}", "prio": 4,
-                    "text": f"Watchlist in Kaufzone: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {r['buyZone1']} · Stopp {r['stopLoss']}",
-                })
-            d = r.get("daysToEarnings")
-            if isinstance(d, int) and 0 <= d <= 3:
-                alerts.append({
-                    "key": f"earn|{r['ticker']}|{r.get('earningsDate')}", "prio": 4,
-                    "text": f"Earnings in {d} Tag(en): {r['name']} ({r['ticker']})",
-                })
-            if r.get("isShortCandidate"):
-                alerts.append({
-                    "key": f"short|{r['ticker']}|{today}", "prio": 2,
-                    "text": f"Short-Kandidat (Watchlist): {r['name']} ({r['ticker']}) {r.get('shortSetup') or ''} · Zone {r['shortZone1']} · Stopp {r['shortStop']}",
-                })
-
-    anomalies = [r for r in results if r.get("anomalyLevel") in ("Alarm", "Früh")]
-    anomalies.sort(key=lambda r: (r["anomalyLevel"] != "Alarm", -r.get("anomalyScore", 0)))
-    for r in anomalies[:8]:
-        alerts.append({
-            "key": f"anomaly|{r['ticker']}|{today}",
-            "prio": 4 if r["anomalyLevel"] == "Alarm" else 3,
-            "text": f"{r['anomalyLevel']}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · " + ", ".join(r.get("anomalyReasons", [])),
-        })
-
-    prev_levels = {}
-    if isinstance(prev_data, dict) and isinstance(prev_data.get("stocks"), list):
-        prev_levels = {s.get("ticker"): s.get("buildupLevel") for s in prev_data["stocks"] if isinstance(s, dict)}
-    for r in results:
-        if prev_levels.get(r["ticker"]) and r.get("anomalyLevel") in ("Alarm", "Anomalie"):
-            alerts.append({
-                "key": f"breakout|{r['ticker']}|{today}", "prio": 5,
-                "text": f"Ausbruch nach Aufbau: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · " + ", ".join(r.get("anomalyReasons", [])),
-            })
-
-    charged = [
-        r for r in results
-        if r.get("buildupLevel") == "Aufgeladen"
-        and isinstance(r.get("buildupDistPivotPct"), (int, float))
-        and r["buildupDistPivotPct"] <= 3.0
-    ]
-    charged.sort(key=lambda r: -r.get("buildupScore", 0))
-    for r in charged[:8]:
-        alerts.append({
-            "key": f"charged|{r['ticker']}|{today}", "prio": 3,
-            "text": f"Aufgeladen nahe Pivot {r.get('buildupPivot')}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · seit {r.get('buildupDays')} Tagen eng",
-        })
-
-    alerts.sort(key=lambda a: -a["prio"])
-    return alerts[:30]
 
 
 def load_extra_tickers(path: str = "extra_tickers.txt") -> list[str]:
@@ -691,12 +462,7 @@ def load_extra_tickers(path: str = "extra_tickers.txt") -> list[str]:
             raw = f.read().replace(",", "\n").splitlines()
     except FileNotFoundError:
         return []
-    out = []
-    for line in raw:
-        sym = line.split("#")[0].strip().upper()
-        if sym:
-            out.append(sym)
-    return list(dict.fromkeys(out))
+    return list(dict.fromkeys([line.split("#")[0].strip().upper() for line in raw if line.split("#")[0].strip()]))
 
 
 def load_theme_tickers(path: str = "themes.json") -> list[str]:
@@ -708,9 +474,8 @@ def load_theme_tickers(path: str = "themes.json") -> list[str]:
     out = []
     for th in data.get("themes", []):
         for sym in th.get("tickers", []):
-            sym = str(sym).strip().upper()
-            if sym:
-                out.append(sym)
+            if str(sym).strip():
+                out.append(str(sym).strip().upper())
     return list(dict.fromkeys(out))
 
 
@@ -721,320 +486,95 @@ def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     mdax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/MDAX", suffix=".DE")
     sdax = resolve_index_by_names(SDAX_URL, "SDAX")
     cac40 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/CAC_40", suffix=".PA")
+    de_small = _yahoo_german_screen()
 
     base_combined = []
     seen = set()
-
-    de_small = _yahoo_german_screen()
     for sym in SEED_UNIVERSE + load_extra_tickers() + load_theme_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40 + de_small:
         if sym and sym not in seen and sym not in BLOCKED_TICKERS:
             seen.add(sym)
             base_combined.append(sym)
 
-    base_limit = max(100, MAX_TICKERS - MAX_DISCOVERED_TICKERS)
-    base_pool = base_combined[:base_limit]
+    base_pool = base_combined[: max(100, MAX_TICKERS - MAX_DISCOVERED_TICKERS)]
     signal_meta, new_symbols = discover_dynamic_signals(base_pool, max_new=MAX_DISCOVERED_TICKERS)
-
     final_pool = list(base_pool)
     final_seen = set(final_pool)
     for sym in new_symbols:
         if sym not in final_seen and len(final_pool) < MAX_TICKERS:
             final_seen.add(sym)
             final_pool.append(sym)
-
-    print(f"Gesamtpool aktiv: {len(final_pool)} eindeutige Ticker")
     return final_pool, signal_meta
-
-
-def compute_rsi_series(series: pd.Series, period: int = 14) -> pd.Series:
-    delta = series.diff()
-    gain = delta.clip(lower=0).ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
-    loss = (-delta.clip(upper=0)).ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
-    rs = gain / loss.replace(0, np.nan)
-    return 100 - (100 / (1 + rs))
-
-
-ANOMALY_MIN_TURNOVER = 150_000.0
-
-
-def detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200):
-    out = {"level": "", "score": 0, "reasons": []}
-    try:
-        n = len(close)
-        if n < 30 or price <= 0 or avg_vol_20 <= 0:
-            return out
-        if price * avg_vol_20 < ANOMALY_MIN_TURNOVER:
-            return out
-
-        prev_close = float(close.iloc[-2])
-        day_ret = ((price / prev_close) - 1.0) * 100.0 if prev_close > 0 else 0.0
-        ret3d = ((price / float(close.iloc[-4])) - 1.0) * 100.0 if n > 4 else 0.0
-        vol3 = float(volume.tail(3).mean())
-        vol3_ratio = vol3 / avg_vol_20
-        prior_high = float(high.iloc[-253:-1].max()) if n > 30 else 0.0
-        day_range = float(high.iloc[-1]) - float(low.iloc[-1])
-
-        score = 0
-        reasons = []
-
-        if vol_ratio >= 5:
-            score += 3
-            reasons.append(f"Volumen {vol_ratio:.1f}x")
-        elif vol_ratio >= 3:
-            score += 2
-            reasons.append(f"Volumen {vol_ratio:.1f}x")
-        elif vol_ratio >= 2:
-            score += 1
-            reasons.append(f"Volumen {vol_ratio:.1f}x")
-
-        if day_ret >= 15:
-            score += 3
-            reasons.append(f"Tag +{day_ret:.0f} %")
-        elif day_ret >= 8:
-            score += 2
-            reasons.append(f"Tag +{day_ret:.0f} %")
-        elif day_ret >= 4:
-            score += 1
-            reasons.append(f"Tag +{day_ret:.0f} %")
-
-        if prior_high > 0 and price >= prior_high:
-            score += 2
-            reasons.append("neues 52W-Hoch")
-        elif prior_high > 0 and price >= prior_high * 0.95:
-            score += 1
-            reasons.append("nahe 52W-Hoch")
-
-        if atr14 > 0 and day_range >= 2.5 * atr14 and day_ret > 0:
-            score += 1
-            reasons.append("Range > 2,5x ATR")
-
-        quiet_build = bool(
-            vol3_ratio >= 2.0
-            and abs(ret3d) <= 6.0
-            and price > sma50
-            and price > sma200 * 0.9
-        )
-        if quiet_build:
-            reasons.append(f"stiller Aufbau (3T-Vol {vol3_ratio:.1f}x)")
-
-        out["score"] = score
-        out["reasons"] = reasons
-        if score >= 6:
-            out["level"] = "Alarm"
-        elif score >= 4:
-            out["level"] = "Anomalie"
-        elif quiet_build:
-            out["level"] = "Früh"
-    except Exception:
-        return {"level": "", "score": 0, "reasons": []}
-    return out
-
-
-def build_anomaly_list(results, top_n=15):
-    items = [r for r in results if r.get("anomalyLevel")]
-    order = {"Alarm": 0, "Anomalie": 1, "Früh": 2}
-    items.sort(key=lambda r: (order.get(r["anomalyLevel"], 9), -r.get("anomalyScore", 0)))
-    return [
-        {
-            "ticker": r["ticker"], "name": r["name"], "price": r["price"], "currency": r["currency"],
-            "level": r["anomalyLevel"], "score": r["anomalyScore"],
-            "reasons": r.get("anomalyReasons", []),
-        }
-        for r in items[:top_n]
-    ]
-
-
-def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
-    out = {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
-    try:
-        n = len(close)
-        if n < 80 or price <= 0:
-            return out
-        avg_vol_50 = float(volume.tail(50).mean())
-        if avg_vol_50 <= 0 or price * avg_vol_50 < ANOMALY_MIN_TURNOVER:
-            return out
-
-        sma20 = close.rolling(20).mean()
-        std20 = close.rolling(20).std()
-        bw = (4.0 * std20 / sma20).dropna()
-        if len(bw) < 60:
-            return out
-        window = bw.tail(120)
-        cur_bw = float(bw.iloc[-1])
-        pct_rank = float((window <= cur_bw).mean())
-        thr = float(window.quantile(0.25))
-        days = 0
-        for v in reversed(bw.tolist()):
-            if v <= thr:
-                days += 1
-            else:
-                break
-
-        tr = high - low
-        r50 = float(tr.tail(50).mean())
-        range_ratio = float(tr.tail(5).mean()) / r50 if r50 > 0 else 1.0
-        avg_range_pct = (r50 / price) * 100.0
-        vol10_ratio = float(volume.tail(10).mean()) / avg_vol_50
-        ret10 = ((price / float(close.iloc[-11])) - 1.0) * 100.0
-
-        if ret10 > 25.0:
-            return out
-
-        obv = (np.sign(close.diff().fillna(0.0)) * volume).cumsum()
-        obv_chg = float(obv.iloc[-1] - obv.iloc[-21])
-        vol20_sum = float(volume.tail(20).sum())
-        rng = (high - low).replace(0, np.nan)
-        mfm = (((close - low) - (high - close)) / rng).fillna(0.0)
-        cmf = float((mfm * volume).tail(20).sum() / vol20_sum) if vol20_sum > 0 else 0.0
-        high60 = float(high.tail(60).max())
-        dist60 = ((price / high60) - 1.0) * 100.0 if high60 > 0 else -100.0
-        higher_lows = float(low.tail(10).min()) >= float(low.iloc[-20:-10].min())
-        pivot = float(high.tail(20).max())
-
-        compressed = pct_rank <= 0.35
-        score = 0
-        reasons = []
-        if pct_rank <= 0.20:
-            score += 2
-            reasons.append(f"Bollinger-Kompression (unteres {pct_rank * 100:.0f} %)")
-        elif compressed:
-            score += 1
-            reasons.append(f"leichte Kompression ({pct_rank * 100:.0f} %)")
-        if days >= 3:
-            score += 1
-            reasons.append(f"seit {days} Tagen eng")
-        if range_ratio <= 0.6:
-            score += 1
-            reasons.append("Tagesspanne schrumpft")
-        if obv_chg > 0 and abs(ret10) <= 8.0:
-            score += 1
-            reasons.append("OBV steigt bei flachem Kurs")
-        if cmf >= 0.10:
-            score += 1
-            reasons.append(f"Geldzufluss (CMF {cmf:.2f})")
-        if up_down_vol_ratio >= 1.3:
-            score += 1
-            reasons.append(f"Up/Down-Volumen {up_down_vol_ratio:.1f}")
-        if vol10_ratio <= 0.7:
-            score += 1
-            reasons.append("Volumen trocknet aus")
-        if dist60 >= -15.0:
-            score += 1
-            reasons.append("nahe 60T-Hoch")
-        if higher_lows:
-            score += 1
-            reasons.append("höhere Tiefs")
-
-        out["score"] = score
-        out["reasons"] = reasons
-        out["pivot"] = round(pivot, 2)
-        out["distPivotPct"] = round(((pivot / price) - 1.0) * 100.0, 1)
-        out["days"] = days
-
-        uptrend_ok = price > sma50 and dist60 >= -15.0
-        explosive_ok = avg_range_pct >= 2.5
-        if uptrend_ok and explosive_ok and pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.9 and score >= 6:
-            out["level"] = "Aufgeladen"
-        elif uptrend_ok and compressed and range_ratio <= 0.85 and score >= 6:
-            out["level"] = "Aufbau"
-    except Exception:
-        return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
-    return out
-
-
-def build_buildup_list(results, top_n=15):
-    items = [r for r in results if r.get("buildupLevel")]
-    order = {"Aufgeladen": 0, "Aufbau": 1}
-    items.sort(key=lambda r: (order.get(r["buildupLevel"], 9), -r.get("buildupScore", 0)))
-    return [
-        {
-            "ticker": r["ticker"], "name": r["name"], "price": r["price"], "currency": r["currency"],
-            "level": r["buildupLevel"], "score": r["buildupScore"], "pivot": r.get("buildupPivot"),
-            "distPivotPct": r.get("buildupDistPivotPct"), "days": r.get("buildupDays"),
-            "reasons": r.get("buildupReasons", []),
-        }
-        for r in items[:top_n]
-    ]
 
 
 def _pick_field_series(block: pd.DataFrame, field: str, fallback_series: pd.Series | None = None) -> pd.Series:
     if field in block:
         s = block[field]
-        if isinstance(s, pd.DataFrame):
-            s = s.iloc[:, 0]
-        return s
-    if fallback_series is not None:
-        return fallback_series
-    return pd.Series(np.nan, index=block.index)
+        return s.iloc[:, 0] if isinstance(s, pd.DataFrame) else s
+    return fallback_series if fallback_series is not None else pd.Series(np.nan, index=block.index)
 
 
 def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
     if df is None or df.empty:
         return None
-
     if not isinstance(df.columns, pd.MultiIndex):
         if "Close" not in df.columns:
             return None
         close_s = df["Close"]
-        high_s = df["High"] if "High" in df.columns else close_s
-        low_s = df["Low"] if "Low" in df.columns else close_s
-        vol_s = df["Volume"] if "Volume" in df.columns else pd.Series(0.0, index=df.index)
-        sub = pd.DataFrame({"Close": close_s, "High": high_s, "Low": low_s, "Volume": vol_s}).dropna(subset=["Close"])
+        sub = pd.DataFrame({
+            "Close": close_s,
+            "High": df["High"] if "High" in df.columns else close_s,
+            "Low": df["Low"] if "Low" in df.columns else close_s,
+            "Volume": df["Volume"] if "Volume" in df.columns else pd.Series(0.0, index=df.index),
+        }).dropna(subset=["Close"])
         return sub if len(sub) >= 60 else None
 
     lvl0 = set(df.columns.get_level_values(0))
     lvl1 = set(df.columns.get_level_values(1))
-
     if sym in lvl0:
         block = df[sym]
         close_s = _pick_field_series(block, "Close")
-        high_s = _pick_field_series(block, "High", close_s)
-        low_s = _pick_field_series(block, "Low", close_s)
-        vol_s = _pick_field_series(block, "Volume", pd.Series(0.0, index=block.index))
+        sub = pd.DataFrame({
+            "Close": close_s,
+            "High": _pick_field_series(block, "High", close_s),
+            "Low": _pick_field_series(block, "Low", close_s),
+            "Volume": _pick_field_series(block, "Volume", pd.Series(0.0, index=block.index)),
+        }).dropna(subset=["Close"])
     elif "Close" in lvl0:
         close_s = df["Close"][sym] if sym in df["Close"].columns else pd.Series(dtype=float)
-        high_s = df["High"][sym] if ("High" in lvl0 and sym in df["High"].columns) else close_s
-        low_s = df["Low"][sym] if ("Low" in lvl0 and sym in df["Low"].columns) else close_s
-        vol_s = df["Volume"][sym] if ("Volume" in lvl0 and sym in df["Volume"].columns) else pd.Series(0.0, index=close_s.index)
+        sub = pd.DataFrame({
+            "Close": close_s,
+            "High": df["High"][sym] if ("High" in lvl0 and sym in df["High"].columns) else close_s,
+            "Low": df["Low"][sym] if ("Low" in lvl0 and sym in df["Low"].columns) else close_s,
+            "Volume": df["Volume"][sym] if ("Volume" in lvl0 and sym in df["Volume"].columns) else pd.Series(0.0, index=close_s.index),
+        }).dropna(subset=["Close"])
     elif "Close" in lvl1:
         extracted = {}
         for field in ("Close", "High", "Low", "Volume"):
             matches = [c for c in df.columns if c[1] == field and (c[0] == sym or len(lvl0) == 1)]
             if matches:
                 s = df[matches[0]]
-                if isinstance(s, pd.DataFrame):
-                    s = s.iloc[:, 0]
-                extracted[field] = s
+                extracted[field] = s.iloc[:, 0] if isinstance(s, pd.DataFrame) else s
         if "Close" not in extracted:
             return None
         close_s = extracted["Close"]
-        high_s = extracted.get("High", close_s)
-        low_s = extracted.get("Low", close_s)
-        vol_s = extracted.get("Volume", pd.Series(0.0, index=close_s.index))
+        sub = pd.DataFrame({
+            "Close": close_s,
+            "High": extracted.get("High", close_s),
+            "Low": extracted.get("Low", close_s),
+            "Volume": extracted.get("Volume", pd.Series(0.0, index=close_s.index)),
+        }).dropna(subset=["Close"])
     else:
         return None
-
-    sub = pd.DataFrame({"Close": close_s, "High": high_s, "Low": low_s, "Volume": vol_s}).dropna(subset=["Close"])
     return sub if len(sub) >= 60 else None
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
     all_tickers = list(dict.fromkeys(["^GSPC", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
     history_map: dict[str, pd.DataFrame] = {}
-
     for i in range(0, len(all_tickers), BATCH_SIZE):
-        chunk = all_tickers[i:i + BATCH_SIZE]
-        print(f"Lade Kurs-Batch {i // BATCH_SIZE + 1}/{(len(all_tickers) - 1) // BATCH_SIZE + 1} ({len(chunk)} Ticker)...")
+        chunk = all_tickers[i : i + BATCH_SIZE]
         try:
-            df = yf.download(
-                chunk,
-                period="1y",
-                interval="1d",
-                group_by="ticker",
-                auto_adjust=True,
-                threads=True,
-                progress=False,
-            )
+            df = yf.download(chunk, period="1y", interval="1d", group_by="ticker", auto_adjust=True, threads=True, progress=False)
             for sym in chunk:
                 sub = _extract_single_history(df, sym)
                 if sub is not None:
@@ -1042,186 +582,8 @@ def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
         except Exception as e:
             warn(f"Kurs-Batch-Fehler bei Block {i}: {e}")
         time.sleep(0.9)
-
     return history_map
 
-
-def load_previous_data(path: str = "data.json") -> dict | None:
-    if not os.path.exists(path):
-        return None
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else None
-    except Exception:
-        return None
-
-
-def is_previous_data_fresh(prev_data: dict | None, max_age_hours: float = FUNDAMENTAL_REFRESH_HOURS) -> bool:
-    if not prev_data or not isinstance(prev_data.get("stocks"), list) or not prev_data["stocks"]:
-        return False
-    updated_str = str(prev_data.get("updated_at") or "").replace(" UTC", "").strip()
-    if not updated_str:
-        return False
-    try:
-        dt = datetime.strptime(updated_str, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
-        age_hours = (datetime.now(timezone.utc) - dt).total_seconds() / 3600.0
-        return 0 <= age_hours < max_age_hours
-    except Exception:
-        return False
-
-
-def _parse_earnings_date(raw_val) -> datetime | None:
-    if raw_val is None:
-        return None
-    if isinstance(raw_val, (list, tuple, pd.Series, np.ndarray)):
-        for elem in raw_val:
-            dt = _parse_earnings_date(elem)
-            if dt is not None:
-                return dt
-        return None
-    if isinstance(raw_val, (int, float)) and not isinstance(raw_val, bool):
-        if math.isnan(raw_val) or raw_val <= 0:
-            return None
-        ts = raw_val / 1000.0 if raw_val > 1e11 else raw_val
-        try:
-            return datetime.fromtimestamp(ts, tz=timezone.utc)
-        except Exception:
-            return None
-    if isinstance(raw_val, datetime):
-        return raw_val if raw_val.tzinfo else raw_val.replace(tzinfo=timezone.utc)
-    if isinstance(raw_val, pd.Timestamp):
-        if pd.isna(raw_val):
-            return None
-        dt = raw_val.to_pydatetime()
-        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-    if isinstance(raw_val, str):
-        s = raw_val.strip()
-        if not s:
-            return None
-        try:
-            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-        except Exception:
-            return None
-    return None
-
-
-def _extract_next_earnings(t: yf.Ticker, info: dict) -> tuple[str | None, int | None]:
-    now = datetime.now(timezone.utc)
-    candidates = []
-
-    for key in ("earningsTimestamp", "earningsTimestampStart", "earningsTimestampEnd"):
-        dt = _parse_earnings_date(info.get(key))
-        if dt is not None:
-            candidates.append(dt)
-
-    try:
-        cal = getattr(t, "calendar", None)
-        if isinstance(cal, dict):
-            for k in ("Earnings Date", "earningsDate"):
-                dt = _parse_earnings_date(cal.get(k))
-                if dt is not None:
-                    candidates.append(dt)
-        elif cal is not None and not getattr(cal, "empty", True):
-            for idx_label in ("Earnings Date", "earningsDate"):
-                if hasattr(cal, "index") and idx_label in cal.index:
-                    row = cal.loc[idx_label]
-                    vals = row.tolist() if hasattr(row, "tolist") else [row]
-                    for v in vals:
-                        dt = _parse_earnings_date(v)
-                        if dt is not None:
-                            candidates.append(dt)
-    except Exception:
-        pass
-
-    future_dates = [d for d in candidates if (d - now).days >= -1]
-    if not future_dates:
-        return None, None
-
-    nearest = min(future_dates, key=lambda d: abs((d - now).total_seconds()))
-    days_left = max(0, int(round((nearest - now).total_seconds() / 86400.0)))
-    return nearest.strftime("%Y-%m-%d"), days_left
-
-
-def fetch_info_single(sym: str) -> tuple[str, dict]:
-    time.sleep(random.uniform(0.10, 0.30))
-    try:
-        t = yf.Ticker(sym)
-        fi = getattr(t, "fast_info", None)
-        q_type = str(getattr(fi, "quote_type", "") or "").upper() if fi is not None else ""
-        if q_type and q_type not in ("EQUITY", "STOCK"):
-            return sym, {"quoteType": q_type}
-        info = dict(t.info or {})
-
-        if not info.get("targetMeanPrice"):
-            try:
-                pt = getattr(t, "analyst_price_targets", None)
-                if isinstance(pt, dict):
-                    if pt.get("mean") is not None:
-                        info["targetMeanPrice"] = pt.get("mean")
-                    if pt.get("high") is not None:
-                        info["targetHighPrice"] = pt.get("high")
-                    if pt.get("low") is not None:
-                        info["targetLowPrice"] = pt.get("low")
-                elif pt is not None and not getattr(pt, "empty", True):
-                    row = pt.iloc[-1] if hasattr(pt, "iloc") else pt
-                    for src_k, dst_k in (
-                        ("mean", "targetMeanPrice"),
-                        ("high", "targetHighPrice"),
-                        ("low", "targetLowPrice"),
-                    ):
-                        if src_k in row and row[src_k] is not None:
-                            info[dst_k] = float(row[src_k])
-            except Exception as e:
-                print(f"Analystenziele {sym}: {e}")
-
-        e_date, e_days = _extract_next_earnings(t, info)
-        info["_earningsDate"] = e_date
-        info["_daysToEarnings"] = e_days
-
-        return sym, info
-    except Exception as e:
-        print(f"Info-Abruf fehlgeschlagen {sym}: {e}")
-        return sym, {}
-
-
-def _cached_stock_to_info_like(old: dict) -> dict:
-    info = {}
-    if old.get("name"):
-        info["shortName"] = old["name"]
-    if old.get("currency"):
-        info["currency"] = old["currency"]
-    if old.get("sector"):
-        info["sector"] = old["sector"]
-    if old.get("industry"):
-        info["industry"] = old["industry"]
-    if old.get("country"):
-        info["country"] = old["country"]
-    if old.get("isin") and old.get("isin") != "—":
-        info["isin"] = old["isin"]
-    if isinstance(old.get("revGrowth"), (int, float)):
-        info["revenueGrowth"] = old["revGrowth"] / 100.0
-    if isinstance(old.get("roe"), (int, float)):
-        info["returnOnEquity"] = old["roe"] / 100.0
-    if isinstance(old.get("profitMargin"), (int, float)):
-        info["profitMargins"] = old["profitMargin"] / 100.0
-    if isinstance(old.get("forwardPE"), (int, float)):
-        info["forwardPE"] = old["forwardPE"]
-    if isinstance(old.get("targetMean"), (int, float)):
-        info["targetMeanPrice"] = old["targetMean"]
-    if isinstance(old.get("targetHigh"), (int, float)):
-        info["targetHighPrice"] = old["targetHigh"]
-    if isinstance(old.get("targetLow"), (int, float)):
-        info["targetLowPrice"] = old["targetLow"]
-    if old.get("analystRec") and old.get("analystRec") != "—":
-        info["recommendationKey"] = old["analystRec"]
-    if isinstance(old.get("shortFloatPct"), (int, float)):
-        info["shortPercentOfFloat"] = old["shortFloatPct"] / 100.0
-    info["_earningsDate"] = old.get("earningsDate")
-    info["_daysToEarnings"] = old.get("daysToEarnings")
-    info["_cachedCashBurn"] = bool(old.get("cashBurn"))
-    return info
 
 def bench_for(sym: str) -> tuple[str, str]:
     for suf, b in BENCHMARKS.items():
@@ -1241,70 +603,57 @@ def hist_ret_3m(hist: pd.DataFrame | None) -> float | None:
 
 def compute_atr14(close: pd.Series, high: pd.Series, low: pd.Series, period: int = 14) -> float:
     prev_close = close.shift(1)
-    tr1 = (high - low).abs()
-    tr2 = (high - prev_close).abs()
-    tr3 = (low - prev_close).abs()
-    tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+    tr = pd.concat([(high - low).abs(), (high - prev_close).abs(), (low - prev_close).abs()], axis=1).max(axis=1)
     atr_s = tr.rolling(window=period).mean()
     val = atr_s.iloc[-1] if len(atr_s) > 0 and pd.notna(atr_s.iloc[-1]) else (high.tail(period) - low.tail(period)).mean()
     return float(val) if pd.notna(val) and val > 0 else float(close.iloc[-1] * 0.025)
 
 
+def compute_rsi_series(series: pd.Series, period: int = 14) -> pd.Series:
+    delta = series.diff()
+    gain = delta.clip(lower=0).ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    loss = (-delta.clip(upper=0)).ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    rs = gain / loss.replace(0, np.nan)
+    return 100 - (100 / (1 + rs))
+
+
 def evaluate_market_regime(sp500_hist: pd.DataFrame | None) -> dict:
     if sp500_hist is None or len(sp500_hist["Close"]) < 50:
         return {"regime": "Neutral", "mom3m": 0.0, "aboveSma50": True, "aboveSma200": True}
-
     c = sp500_hist["Close"].dropna()
     price = float(c.iloc[-1])
-    sma20_s = c.rolling(20).mean()
-    sma50_s = c.rolling(50).mean()
-    sma20 = float(sma20_s.iloc[-1]) if pd.notna(sma20_s.iloc[-1]) else price
-    sma50 = float(sma50_s.iloc[-1]) if pd.notna(sma50_s.iloc[-1]) else price
-    sma200 = float(c.rolling(200).mean().iloc[-1]) if len(c) >= 200 and pd.notna(c.rolling(200).mean().iloc[-1]) else sma50
+    sma20 = float(c.rolling(20).mean().iloc[-1])
+    sma50 = float(c.rolling(50).mean().iloc[-1])
+    sma200 = float(c.rolling(200).mean().iloc[-1]) if len(c) >= 200 else sma50
     mom3m = ((price - float(c.iloc[-63])) / float(c.iloc[-63])) * 100.0 if len(c) >= 63 else 0.0
     ret10d = ((price - float(c.iloc[-11])) / float(c.iloc[-11])) * 100.0 if len(c) >= 11 else 0.0
-
     above20 = price > sma20
     above50 = price > sma50
     above200 = price > sma200
-
     if above50 and above200 and mom3m >= 0:
         regime = "Risk-On"
     elif (not above50) and (not above200):
-        regime = "Risk-Off"
-        if above20 and ret10d >= RECOVERY_MIN_RET10D:
-            regime = "Erholung"
+        regime = "Erholung" if (above20 and ret10d >= RECOVERY_MIN_RET10D) else "Risk-Off"
     else:
         regime = "Selektiv"
-
-    return {
-        "regime": regime,
-        "mom3m": round(mom3m, 1),
-        "ret10d": round(ret10d, 1),
-        "aboveSma20": above20,
-        "aboveSma50": above50,
-        "aboveSma200": above200,
-    }
+    return {"regime": regime, "mom3m": round(mom3m, 1), "ret10d": round(ret10d, 1), "aboveSma20": above20, "aboveSma50": above50, "aboveSma200": above200}
 
 
 def compute_sr_zones(high, low, close, price: float, atr: float, lookback: int = 250, k: int = 5) -> list[dict]:
-    """Unterstuetzungs-/Widerstandszonen aus Umkehrpunkten (Hoch-/Tiefpunkte), gebuendelt nach Naehe.
-    Reine Rechenregel, keine Prognose. Liefert bis zu 2 Zonen je Seite (Typ 'R' oben, 'S' unten)."""
     try:
         h_ = [float(x) for x in high.tail(lookback).tolist()]
         l_ = [float(x) for x in low.tail(lookback).tolist()]
     except Exception:
         return []
-    atr = float(atr) if atr is not None and atr == atr else 0.0
     n = len(h_)
     if n < 2 * k + 10 or price <= 0:
         return []
     tol = max(0.5 * (atr or 0.0), price * 0.012)
     pivots = []
     for i in range(k, n - k):
-        if h_[i] >= max(h_[i - k:i + k + 1]):
+        if h_[i] >= max(h_[i - k : i + k + 1]):
             pivots.append((h_[i], i))
-        if l_[i] <= min(l_[i - k:i + k + 1]):
+        if l_[i] <= min(l_[i - k : i + k + 1]):
             pivots.append((l_[i], i))
     if len(pivots) < 2:
         return []
@@ -1322,15 +671,9 @@ def compute_sr_zones(high, low, close, price: float, atr: float, lookback: int =
         prices = [p[0] for p in c]
         lo, hi = min(prices), max(prices)
         pad = max(0.0, (0.5 * (atr or 0.0)) - (hi - lo) / 2.0) if (hi - lo) < 0.5 * (atr or 0.0) else 0.0
-        lo -= pad
-        hi += pad
-        touches = len(c)
-        last_i = max(p[1] for p in c)
-        zones.append({"low": lo, "high": hi, "touches": touches, "age": n - 1 - last_i})
-    res = [z for z in zones if z["low"] > price * 1.003 and z["touches"] >= 2]
-    sup = [z for z in zones if z["high"] < price * 0.997 and z["touches"] >= 2]
-    res.sort(key=lambda z: z["low"])
-    sup.sort(key=lambda z: z["high"], reverse=True)
+        zones.append({"low": lo - pad, "high": hi + pad, "touches": len(c), "age": n - 1 - max(p[1] for p in c)})
+    res = sorted([z for z in zones if z["low"] > price * 1.003 and z["touches"] >= 2], key=lambda z: z["low"])
+    sup = sorted([z for z in zones if z["high"] < price * 0.997 and z["touches"] >= 2], key=lambda z: z["high"], reverse=True)
     inside = [z for z in zones if z["low"] * 0.997 <= price <= z["high"] * 1.003 and z["touches"] >= 2]
     out = []
     for kind, lst in (("R", res[:2]), ("S", sup[:2])):
@@ -1338,6 +681,127 @@ def compute_sr_zones(high, low, close, price: float, atr: float, lookback: int =
             out.append({"type": kind, "low": round(z["low"], 2), "high": round(z["high"], 2), "touches": z["touches"], "age": z["age"]})
     for z in inside[:1]:
         out.append({"type": "I", "low": round(z["low"], 2), "high": round(z["high"], 2), "touches": z["touches"], "age": z["age"]})
+    return out
+
+
+def detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200):
+    out = {"level": "", "score": 0, "reasons": []}
+    try:
+        n = len(close)
+        if n < 30 or price <= 0 or avg_vol_20 <= 0 or price * avg_vol_20 < ANOMALY_MIN_TURNOVER:
+            return out
+        prev_close = float(close.iloc[-2])
+        day_ret = ((price / prev_close) - 1.0) * 100.0 if prev_close > 0 else 0.0
+        ret3d = ((price / float(close.iloc[-4])) - 1.0) * 100.0 if n > 4 else 0.0
+        vol3_ratio = float(volume.tail(3).mean()) / avg_vol_20
+        prior_high = float(high.iloc[-253:-1].max()) if n > 30 else 0.0
+        day_range = float(high.iloc[-1]) - float(low.iloc[-1])
+        score = 0
+        reasons = []
+        if vol_ratio >= 5:
+            score += 3; reasons.append(f"Volumen {vol_ratio:.1f}x")
+        elif vol_ratio >= 3:
+            score += 2; reasons.append(f"Volumen {vol_ratio:.1f}x")
+        elif vol_ratio >= 2:
+            score += 1; reasons.append(f"Volumen {vol_ratio:.1f}x")
+        if day_ret >= 15:
+            score += 3; reasons.append(f"Tag +{day_ret:.0f} %")
+        elif day_ret >= 8:
+            score += 2; reasons.append(f"Tag +{day_ret:.0f} %")
+        elif day_ret >= 4:
+            score += 1; reasons.append(f"Tag +{day_ret:.0f} %")
+        if prior_high > 0 and price >= prior_high:
+            score += 2; reasons.append("neues 52W-Hoch")
+        elif prior_high > 0 and price >= prior_high * 0.95:
+            score += 1; reasons.append("nahe 52W-Hoch")
+        if atr14 > 0 and day_range >= 2.5 * atr14 and day_ret > 0:
+            score += 1; reasons.append("Range > 2,5x ATR")
+        quiet_build = bool(vol3_ratio >= 2.0 and abs(ret3d) <= 6.0 and price > sma50 and price > sma200 * 0.9)
+        if quiet_build:
+            reasons.append(f"stiller Aufbau (3T-Vol {vol3_ratio:.1f}x)")
+        out["score"] = score
+        out["reasons"] = reasons
+        if score >= 6:
+            out["level"] = "Alarm"
+        elif score >= 4:
+            out["level"] = "Anomalie"
+        elif quiet_build:
+            out["level"] = "Früh"
+    except Exception:
+        return {"level": "", "score": 0, "reasons": []}
+    return out
+
+
+def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
+    out = {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
+    try:
+        n = len(close)
+        if n < 80 or price <= 0:
+            return out
+        avg_vol_50 = float(volume.tail(50).mean())
+        if avg_vol_50 <= 0 or price * avg_vol_50 < ANOMALY_MIN_TURNOVER:
+            return out
+        sma20 = close.rolling(20).mean()
+        bw = (4.0 * close.rolling(20).std() / sma20).dropna()
+        if len(bw) < 60:
+            return out
+        window = bw.tail(120)
+        cur_bw = float(bw.iloc[-1])
+        pct_rank = float((window <= cur_bw).mean())
+        thr = float(window.quantile(0.25))
+        days = 0
+        for v in reversed(bw.tolist()):
+            if v <= thr:
+                days += 1
+            else:
+                break
+        tr = high - low
+        r50 = float(tr.tail(50).mean())
+        range_ratio = float(tr.tail(5).mean()) / r50 if r50 > 0 else 1.0
+        avg_range_pct = (r50 / price) * 100.0
+        vol10_ratio = float(volume.tail(10).mean()) / avg_vol_50
+        ret10 = ((price / float(close.iloc[-11])) - 1.0) * 100.0
+        if ret10 > 25.0:
+            return out
+        obv_chg = float(((np.sign(close.diff().fillna(0.0)) * volume).cumsum()).iloc[-1] - ((np.sign(close.diff().fillna(0.0)) * volume).cumsum()).iloc[-21])
+        vol20_sum = float(volume.tail(20).sum())
+        rng = (high - low).replace(0, np.nan)
+        cmf = float(((((close - low) - (high - close)) / rng).fillna(0.0) * volume).tail(20).sum() / vol20_sum) if vol20_sum > 0 else 0.0
+        high60 = float(high.tail(60).max())
+        dist60 = ((price / high60) - 1.0) * 100.0 if high60 > 0 else -100.0
+        higher_lows = float(low.tail(10).min()) >= float(low.iloc[-20:-10].min())
+        pivot = float(high.tail(20).max())
+        compressed = pct_rank <= 0.35
+        score = 0
+        reasons = []
+        if pct_rank <= 0.20:
+            score += 2; reasons.append(f"Bollinger-Kompression (unteres {pct_rank * 100:.0f} %)")
+        elif compressed:
+            score += 1; reasons.append(f"leichte Kompression ({pct_rank * 100:.0f} %)")
+        if days >= 3:
+            score += 1; reasons.append(f"seit {days} Tagen eng")
+        if range_ratio <= 0.6:
+            score += 1; reasons.append("Tagesspanne schrumpft")
+        if obv_chg > 0 and abs(ret10) <= 8.0:
+            score += 1; reasons.append("OBV steigt bei flachem Kurs")
+        if cmf >= 0.10:
+            score += 1; reasons.append(f"Geldzufluss (CMF {cmf:.2f})")
+        if up_down_vol_ratio >= 1.3:
+            score += 1; reasons.append(f"Up/Down-Volumen {up_down_vol_ratio:.1f}")
+        if vol10_ratio <= 0.7:
+            score += 1; reasons.append("Volumen trocknet aus")
+        if dist60 >= -15.0:
+            score += 1; reasons.append("nahe 60T-Hoch")
+        if higher_lows:
+            score += 1; reasons.append("höhere Tiefs")
+        out.update({"score": score, "reasons": reasons, "pivot": round(pivot, 2), "distPivotPct": round(((pivot / price) - 1.0) * 100.0, 1), "days": days})
+        uptrend_ok = price > sma50 and dist60 >= -15.0
+        if uptrend_ok and avg_range_pct >= 2.5 and pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.9 and score >= 6:
+            out["level"] = "Aufgeladen"
+        elif uptrend_ok and compressed and range_ratio <= 0.85 and score >= 6:
+            out["level"] = "Aufbau"
+    except Exception:
+        return {"level": "", "score": 0, "reasons": [], "pivot": None, "distPivotPct": None, "days": 0}
     return out
 
 
@@ -1355,7 +819,6 @@ def score_stock(
     high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
     low = hist["Low"].reindex(close.index).fillna(close) if "Low" in hist else close
     volume = hist["Volume"].reindex(close.index).fillna(0.0) if "Volume" in hist else pd.Series(0.0, index=close.index)
-
     if len(close) < 65:
         return None
 
@@ -1368,17 +831,14 @@ def score_stock(
 
     price_3m_ago = float(close.iloc[-63]) if len(close) >= 63 else float(close.iloc[0])
     ret_3m = ((price - price_3m_ago) / price_3m_ago) * 100.0 if price_3m_ago > 0 else 0.0
-    ref_ret = sp500_3m_ret if bench_ret is None else bench_ret
-    rs_3m = ret_3m - ref_ret
+    rs_3m = ret_3m - (sp500_3m_ret if bench_ret is None else bench_ret)
 
     sma20_s = close.rolling(20).mean()
     sma50_s = close.rolling(50).mean()
     sma200_s = close.rolling(200).mean()
-
     sma20 = float(sma20_s.iloc[-1]) if pd.notna(sma20_s.iloc[-1]) else price
     sma50 = float(sma50_s.iloc[-1]) if pd.notna(sma50_s.iloc[-1]) else price
     sma200 = float(sma200_s.iloc[-1]) if (len(close) >= 200 and pd.notna(sma200_s.iloc[-1])) else sma50
-
     sma50_10d_ago = float(sma50_s.iloc[-11]) if (len(sma50_s) >= 11 and pd.notna(sma50_s.iloc[-11])) else sma50
     sma50_rising = sma50 >= sma50_10d_ago
 
@@ -1397,34 +857,23 @@ def score_stock(
 
     rsi_s = compute_rsi_series(close, 14)
     rsi = round(float(rsi_s.iloc[-1]), 1) if pd.notna(rsi_s.iloc[-1]) else 50.0
-
     atr14 = compute_atr14(close, high, low, period=14)
     atr_pct = round((atr14 / price) * 100.0, 1) if price > 0 else 0.0
-
     avg_vol_20 = float(volume.tail(20).mean()) if len(volume) >= 20 else 0.0
     last_vol = float(volume.iloc[-1]) if len(volume) >= 1 else 0.0
     vol_ratio = round(last_vol / avg_vol_20, 2) if avg_vol_20 > 0 else 1.0
     vol_spike = vol_ratio > 1.35
 
     tech_score = 0
-    if price > sma50:
-        tech_score += 22
-    if price > sma200:
-        tech_score += 22
-    if sma50 > sma200:
-        tech_score += 8
-    if sma50_rising:
-        tech_score += 6
-    if rs_3m > 0:
-        tech_score += min(20, int(rs_3m * 1.2))
-    if 45 <= rsi <= 68:
-        tech_score += 10
-    elif 30 <= rsi < 45:
-        tech_score += 5
-    if dist_52w >= -15:
-        tech_score += 6
-    if up_down_vol_ratio >= 1.1:
-        tech_score += 6
+    if price > sma50: tech_score += 22
+    if price > sma200: tech_score += 22
+    if sma50 > sma200: tech_score += 8
+    if sma50_rising: tech_score += 6
+    if rs_3m > 0: tech_score += min(20, int(rs_3m * 1.2))
+    if 45 <= rsi <= 68: tech_score += 10
+    elif 30 <= rsi < 45: tech_score += 5
+    if dist_52w >= -15: tech_score += 6
+    if up_down_vol_ratio >= 1.1: tech_score += 6
     tech_score = max(0, min(100, tech_score))
 
     rev_growth = info.get("revenueGrowth") if info else None
@@ -1455,42 +904,19 @@ def score_stock(
     else:
         funda_score = 45
         if isinstance(rev_growth, (int, float)):
-            if rev_growth > 0.20:
-                funda_score += 18
-            elif rev_growth > 0.08:
-                funda_score += 11
-            elif rev_growth > 0:
-                funda_score += 5
-            else:
-                funda_score -= 10
-
+            funda_score += 18 if rev_growth > 0.20 else (11 if rev_growth > 0.08 else (5 if rev_growth > 0 else -10))
         if isinstance(roe, (int, float)):
-            if roe > 0.18:
-                funda_score += 14
-            elif roe > 0.08:
-                funda_score += 8
-            elif roe < 0:
-                funda_score -= 10
-
+            funda_score += 14 if roe > 0.18 else (8 if roe > 0.08 else (-10 if roe < 0 else 0))
         if isinstance(profit_margin, (int, float)):
-            if profit_margin > 0.15:
-                funda_score += 14
-            elif profit_margin > 0.05:
-                funda_score += 8
-            elif profit_margin < 0:
-                funda_score -= 8
-
+            funda_score += 14 if profit_margin > 0.15 else (8 if profit_margin > 0.05 else (-8 if profit_margin < 0 else 0))
         if isinstance(fwd_pe, (int, float)) and 0 < fwd_pe < 25:
             funda_score += 9
-
         if isinstance(fcf, (int, float)) and fcf > 0:
             funda_score += 5
         if cash_burn:
             funda_score -= 12
-
         if isinstance(debt_eq, (int, float)) and debt_eq > 200:
             funda_score -= 10
-
         funda_score = max(0, min(100, funda_score))
 
     total_score = round(tech_score * 0.6 + funda_score * 0.4, 1)
@@ -1523,120 +949,38 @@ def score_stock(
 
     ret20d = ((price / float(close.iloc[-21])) - 1.0) * 100.0 if len(close) > 21 else 0.0
     ret5d = ((price / float(close.iloc[-6])) - 1.0) * 100.0 if len(close) > 6 else 0.0
-    momentum = bool(
-        price > sma20
-        and (ret20d >= MOMENTUM_RET20D or ret5d >= MOMENTUM_RET5D)
-        and (vol_ratio >= 1.2 or up_down_vol_ratio >= 1.2)
-    )
+    momentum = bool(price > sma20 and (ret20d >= MOMENTUM_RET20D or ret5d >= MOMENTUM_RET5D) and (vol_ratio >= 1.2 or up_down_vol_ratio >= 1.2))
 
     prior_high20 = float(high.iloc[-21:-1].max()) if len(high) > 21 else high_52w
     dist_sma20_pct = ((price - sma20) / sma20 * 100.0) if sma20 > 0 else 0.0
-    swing_setup = ""
-    swing_days = ""
-    swing_mult_stop = 1.5
-    swing_mult_rr = 2.0
-    if (
-        price > prior_high20 > 0
-        and price > sma50
-        and vol_ratio >= 1.5
-        and atr_pct >= 2.0
-        and rsi < 80
-        and ((price - prior_high20) / prior_high20) * 100.0 <= 5.0
-    ):
-        swing_setup = "Ausbruch"
-        swing_days = "5–15 Tage"
-        swing_mult_stop = 2.0
-    elif (
-        price > sma50
-        and sma50_rising
-        and abs(dist_sma20_pct) <= 3.0
-        and 40.0 <= rsi <= 55.0
-        and vol_ratio <= 1.1
-    ):
-        swing_setup = "Pullback"
-        swing_days = "3–10 Tage"
-        swing_mult_stop = 1.5
+    swing_setup = swing_days = ""
+    swing_mult_stop, swing_mult_rr = 1.5, 2.0
+    if price > prior_high20 > 0 and price > sma50 and vol_ratio >= 1.5 and atr_pct >= 2.0 and rsi < 80 and ((price - prior_high20) / prior_high20) * 100.0 <= 5.0:
+        swing_setup, swing_days, swing_mult_stop = "Ausbruch", "5–15 Tage", 2.0
+    elif price > sma50 and sma50_rising and abs(dist_sma20_pct) <= 3.0 and 40.0 <= rsi <= 55.0 and vol_ratio <= 1.1:
+        swing_setup, swing_days = "Pullback", "3–10 Tage"
     elif momentum and price < sma50 and ret5d >= MOMENTUM_RET5D:
-        swing_setup = "Rebound"
-        swing_days = "2–5 Tage"
-        swing_mult_stop = 1.2
-        swing_mult_rr = 1.5
-    swing_stop = swing_target = swing_rr = None
-    if swing_setup and atr14 > 0:
-        swing_stop = round(max(0.01, price - swing_mult_stop * atr14), 2)
-        swing_target = round(price + swing_mult_rr * (price - swing_stop), 2)
-        swing_rr = round(swing_mult_rr, 1)
+        swing_setup, swing_days, swing_mult_stop, swing_mult_rr = "Rebound", "2–5 Tage", 1.2, 1.5
+    swing_stop = round(max(0.01, price - swing_mult_stop * atr14), 2) if (swing_setup and atr14 > 0) else None
+    swing_target = round(price + swing_mult_rr * (price - swing_stop), 2) if swing_stop is not None else None
+    swing_rr = round(swing_mult_rr, 1) if swing_setup else None
 
     is_risk_off = (market_regime == "Risk-Off")
     is_risk_on = (market_regime == "Risk-On")
-    min_score_trend = 64 if is_risk_off else 56
-    min_score_breakout = 63 if is_risk_off else 55
-    min_funda_pullback = 66 if is_risk_off else 60
-    min_score_bottom = 60 if is_risk_off else 52
-
-    is_trend_buy = (
-        total_score >= min_score_trend
-        and price > sma50
-        and sma50_rising
-        and strong_close
-        and status == "Starker Aufwärtstrend"
-        and (not is_risk_off or rs_3m > 4)
-    )
-    is_breakout_buy = (
-        total_score >= min_score_breakout
-        and price > sma50
-        and strong_close
-        and status == "Erster Ausbruch"
-        and (rs_3m > (2 if is_risk_off else -3) or vol_spike)
-    )
-    is_pullback_buy = (
-        status == "Gesunder Rücksetzer"
-        and price > sma200
-        and strong_close
-        and funda_score >= min_funda_pullback
-        and rsi >= 32
-    )
-    is_bottom_buy = (
-        status == "Boden-Check"
-        and total_score >= min_score_bottom
-        and strong_close
-        and (rs_3m > (1 if is_risk_off else -5) or vol_spike)
-    )
-
-    is_spike_buy = (
-        momentum
-        and price > sma20
-        and strong_close
-        and (ret5d >= 20.0 or ret20d >= 40.0)
-        and vol_ratio >= 2.5
-        and avg_vol_20 >= 500_000
-        and rsi < 90
-    )
+    is_trend_buy = total_score >= (64 if is_risk_off else 56) and price > sma50 and sma50_rising and strong_close and status == "Starker Aufwärtstrend" and (not is_risk_off or rs_3m > 4)
+    is_breakout_buy = total_score >= (63 if is_risk_off else 55) and price > sma50 and strong_close and status == "Erster Ausbruch" and (rs_3m > (2 if is_risk_off else -3) or vol_spike)
+    is_pullback_buy = status == "Gesunder Rücksetzer" and price > sma200 and strong_close and funda_score >= (66 if is_risk_off else 60) and rsi >= 32
+    is_bottom_buy = status == "Boden-Check" and total_score >= (60 if is_risk_off else 52) and strong_close and (rs_3m > (1 if is_risk_off else -5) or vol_spike)
+    is_spike_buy = momentum and price > sma20 and strong_close and (ret5d >= 20.0 or ret20d >= 40.0) and vol_ratio >= 2.5 and avg_vol_20 >= 500_000 and rsi < 90
 
     if is_trend_buy or is_breakout_buy or is_pullback_buy or is_bottom_buy or is_spike_buy:
         rating = "kaufen"
+        setup_label = "Pullback-Chance" if is_pullback_buy else ("Ausbruch-Setup" if is_breakout_buy else ("Boden-Rebound" if is_bottom_buy else ("Momentum-Spike (spekulativ)" if is_spike_buy and not is_trend_buy else "Trend-Fortsetzung")))
     elif (total_score < 38 or status == "Klarer Abwärtstrend") and not momentum:
-        rating = "verkaufen"
+        rating, setup_label = "verkaufen", "Schwacher Trend"
     else:
-        rating = "halten"
+        rating, setup_label = "halten", "Beobachten"
 
-    if rating == "kaufen":
-        if is_pullback_buy:
-            setup_label = "Pullback-Chance"
-        elif is_breakout_buy:
-            setup_label = "Ausbruch-Setup"
-        elif is_bottom_buy:
-            setup_label = "Boden-Rebound"
-        elif is_spike_buy and not is_trend_buy:
-            setup_label = "Momentum-Spike (spekulativ)"
-        else:
-            setup_label = "Trend-Fortsetzung"
-    elif rating == "verkaufen":
-        setup_label = "Schwacher Trend"
-    else:
-        setup_label = "Beobachten"
-
-    # Long-Zonen
     ref_buy1 = min(price, sma20, sma50) if price > sma50 else min(sma20, sma50)
     buy_zone_1_low = round(ref_buy1 * 0.97, 2)
     buy_zone_1_high = round(ref_buy1 * 1.01, 2)
@@ -1650,9 +994,7 @@ def score_stock(
     buy_zone_2_high = round(ref_buy2 * 1.01, 2)
     buy_zone_2_mid = round((buy_zone_2_low + buy_zone_2_high) / 2.0, 2)
 
-    sell_ref = high_52w
-    if isinstance(target_mean, (int, float)) and target_mean > price * 1.03:
-        sell_ref = max(high_52w, float(target_mean))
+    sell_ref = max(high_52w, float(target_mean)) if (isinstance(target_mean, (int, float)) and target_mean > price * 1.03) else high_52w
     sell_zone_low = round(sell_ref * 0.97, 2)
     sell_zone_high = round(sell_ref * 1.03, 2)
     sell_zone_mid = round((sell_zone_low + sell_zone_high) / 2.0, 2)
@@ -1667,7 +1009,6 @@ def score_stock(
     stop_dist_pct = (risk_per_share / buy_zone_1_mid * 100.0) if buy_zone_1_mid > 0 else 0.0
     stop_inside_gap = bool(gap_risk_pct > 0 and stop_dist_pct < gap_risk_pct)
 
-    # Short-Zonen & Short-Setup-Prüfung
     sig_meta = sig_meta or {}
     is_st_trending = bool(sig_meta.get("stocktwits") and avg_vol_20 >= 250_000)
     st_rank = sig_meta.get("stRank") if is_st_trending else None
@@ -1692,59 +1033,16 @@ def score_stock(
 
     squeeze_block = (is_st_trending and st_rank is not None and st_rank <= 10)
     earnings_block = (days_to_earnings is not None and days_to_earnings <= 5)
-
-    is_rebound_short = (
-        price < sma50
-        and price < sma200
-        and (not sma50_rising)
-        and rs_3m < (-10.0 if is_risk_on else -6.0)
-        and 42 <= rsi <= 64
-        and dist_sz1_pct <= 4.0
-        and short_rr_ratio >= (2.0 if is_risk_on else 1.5)
-        and avg_vol_20 >= 500_000
-        and not squeeze_block
-        and not earnings_block
-    )
-    is_breakdown_short = (
-        price < sma50
-        and price < sma200
-        and (not sma50_rising)
-        and rs_3m < (-12.0 if is_risk_on else -8.0)
-        and weak_close
-        and up_down_vol_ratio <= 0.95
-        and 32 <= rsi < 52
-        and short_rr_ratio >= (2.0 if is_risk_on else 1.5)
-        and avg_vol_20 >= 500_000
-        and not squeeze_block
-        and not earnings_block
-    )
+    is_rebound_short = price < sma50 and price < sma200 and (not sma50_rising) and rs_3m < (-10.0 if is_risk_on else -6.0) and 42 <= rsi <= 64 and dist_sz1_pct <= 4.0 and short_rr_ratio >= (2.0 if is_risk_on else 1.5) and avg_vol_20 >= 500_000 and not squeeze_block and not earnings_block
+    is_breakdown_short = price < sma50 and price < sma200 and (not sma50_rising) and rs_3m < (-12.0 if is_risk_on else -8.0) and weak_close and up_down_vol_ratio <= 0.95 and 32 <= rsi < 52 and short_rr_ratio >= (2.0 if is_risk_on else 1.5) and avg_vol_20 >= 500_000 and not squeeze_block and not earnings_block
     is_short_candidate = bool(is_rebound_short or is_breakdown_short)
     short_setup = "Rebound-Short" if is_rebound_short else ("Breakdown-Short" if is_breakdown_short else None)
 
-    if atr_pct <= 2.0:
-        max_lev = 8
-    elif atr_pct <= 3.5:
-        max_lev = 5
-    elif atr_pct <= 5.5:
-        max_lev = 3
-    else:
-        max_lev = 2
-
-    upside_pct = None
-    if isinstance(target_mean, (int, float)) and target_mean > 0 and price > 0:
-        upside_pct = round(((float(target_mean) - price) / price) * 100.0, 1)
-
+    max_lev = 8 if atr_pct <= 2.0 else (5 if atr_pct <= 3.5 else (3 if atr_pct <= 5.5 else 2))
+    upside_pct = round(((float(target_mean) - price) / price) * 100.0, 1) if (isinstance(target_mean, (int, float)) and target_mean > 0 and price > 0) else None
     chance = max(1, min(5, math.ceil(total_score / 20)))
-
     daily_vol = float(close.pct_change().dropna().std() * np.sqrt(252) * 100)
-    if daily_vol < 25:
-        risk = 2
-    elif daily_vol < 40:
-        risk = 3
-    elif daily_vol < 60:
-        risk = 4
-    else:
-        risk = 5
+    risk = 2 if daily_vol < 25 else (3 if daily_vol < 40 else (4 if daily_vol < 60 else 5))
 
     name = NAME_OVERRIDES.get(sym) or info.get("shortName") or info.get("longName") or sym
     currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA", ".AS", ".MI", ".MC")) else ("HKD" if sym.endswith(".HK") else "USD"))
@@ -1754,12 +1052,9 @@ def score_stock(
     isin = info.get("isin") or "—"
 
     tail_close = close.tail(60)
-    tail_sma50 = sma50_s.tail(60)
-    tail_rsi = rsi_s.tail(60)
-
     history_pts = [round(float(x), 2) for x in tail_close.tolist()]
-    sma50_pts = [round(float(x), 2) if pd.notna(x) else None for x in tail_sma50.tolist()]
-    rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in tail_rsi.tolist()]
+    sma50_pts = [round(float(x), 2) if pd.notna(x) else None for x in sma50_s.tail(60).tolist()]
+    rsi_pts = [round(float(x), 1) if pd.notna(x) else 50.0 for x in rsi_s.tail(60).tolist()]
     vol_pts = [int(round(float(x) / 1000.0)) if pd.notna(x) else 0 for x in volume.tail(60).tolist()]
     vol_avg_pts = [int(round(float(x) / 1000.0)) if pd.notna(x) else None for x in volume.rolling(20).mean().tail(60).tolist()]
     sma200_pts = [round(float(x), 2) if pd.notna(x) else None for x in close.rolling(200).mean().tail(60).tolist()]
@@ -1776,85 +1071,28 @@ def score_stock(
     is_catalyst = bool((sig_meta.get("stocktwits") or sig_meta.get("yahooMover") or sig_meta.get("newsHit")) and avg_vol_20 >= 300_000 and (price * avg_vol_20) >= 1_500_000)
 
     return {
-        "ticker": sym,
-        "name": name,
-        "isin": isin,
-        "is_core": False,
-        "newInFocus": False,
-        "scoreDelta": 0.0,
-        "stocktwitsTrending": is_st_trending,
-        "stocktwitsRank": st_rank,
-        "newsCatalyst": is_catalyst,
-        "catalystTopic": None,
-        "isShortCandidate": is_short_candidate,
-        "shortSetup": short_setup,
-        "shortZone1": f"{short_zone_1_low} – {short_zone_1_high}",
-        "shortZone1Low": short_zone_1_low,
-        "shortZone1High": short_zone_1_high,
-        "shortZone1Mid": short_zone_1_mid,
-        "distShortZone1Pct": dist_sz1_pct,
-        "shortStop": short_stop,
-        "shortTarget": f"{short_target_low} – {short_target_high}",
-        "shortTargetMid": short_target_mid,
-        "shortRrRatio": short_rr_ratio,
-        "tag": setup_label,
-        "setup_label": setup_label,
-        "strategy": strategy,
-        "rating": rating,
-        "status": status,
-        "country": country,
-        "sector": sector,
-        "industry": industry,
-        "currency": currency,
-        "price": round(price, 2),
-        "sma50": round(sma50, 2),
-        "sma200": round(sma200, 2),
-        "sma50Rising": sma50_rising,
-        "strongClose": strong_close,
-        "volRatio": vol_ratio,
-        "momentum": momentum,
-        "anomalyLevel": anomaly["level"],
-        "anomalyScore": anomaly["score"],
-        "anomalyReasons": anomaly["reasons"],
-        "buildupLevel": buildup["level"],
-        "buildupScore": buildup["score"],
-        "buildupReasons": buildup["reasons"],
-        "buildupPivot": buildup["pivot"],
-        "buildupDistPivotPct": buildup["distPivotPct"],
-        "buildupDays": buildup["days"],
-        "ret20d": round(ret20d, 1),
-        "ret5d": round(ret5d, 1),
-        "swingSetup": swing_setup,
-        "swingDays": swing_days,
-        "swingStop": swing_stop,
-        "swingTarget": swing_target,
-        "swingRR": swing_rr,
-        "upDownVolRatio": up_down_vol_ratio,
-        "cashBurn": cash_burn,
-        "high52w": round(high_52w, 2),
-        "distHighPct": round(dist_52w, 1),
-        "distBuyZone1Pct": dist_bz1_pct,
-        "atr14": round(atr14, 2),
-        "atrPct": atr_pct,
-        "stopLoss": stop_loss,
-        "rrRatio": rr_ratio,
-        "maxSuggestedLeverage": max_lev,
-        "earningsDate": earnings_date,
-        "daysToEarnings": days_to_earnings,
-        "earningsKnown": days_to_earnings is not None,
+        "ticker": sym, "name": name, "isin": isin, "is_core": False, "newInFocus": False, "scoreDelta": 0.0,
+        "stocktwitsTrending": is_st_trending, "stocktwitsRank": st_rank, "newsCatalyst": is_catalyst, "catalystTopic": None,
+        "isShortCandidate": is_short_candidate, "shortSetup": short_setup,
+        "shortZone1": f"{short_zone_1_low} – {short_zone_1_high}", "shortZone1Low": short_zone_1_low, "shortZone1High": short_zone_1_high,
+        "shortZone1Mid": short_zone_1_mid, "distShortZone1Pct": dist_sz1_pct, "shortStop": short_stop,
+        "shortTarget": f"{short_target_low} – {short_target_high}", "shortTargetMid": short_target_mid, "shortRrRatio": short_rr_ratio,
+        "tag": setup_label, "setup_label": setup_label, "strategy": strategy, "rating": rating, "status": status,
+        "country": country, "sector": sector, "industry": industry, "currency": currency,
+        "price": round(price, 2), "sma50": round(sma50, 2), "sma200": round(sma200, 2),
+        "sma50Rising": sma50_rising, "strongClose": strong_close, "volRatio": vol_ratio, "momentum": momentum,
+        "anomalyLevel": anomaly["level"], "anomalyScore": anomaly["score"], "anomalyReasons": anomaly["reasons"],
+        "buildupLevel": buildup["level"], "buildupScore": buildup["score"], "buildupReasons": buildup["reasons"],
+        "buildupPivot": buildup["pivot"], "buildupDistPivotPct": buildup["distPivotPct"], "buildupDays": buildup["days"],
+        "ret20d": round(ret20d, 1), "ret5d": round(ret5d, 1), "swingSetup": swing_setup, "swingDays": swing_days,
+        "swingStop": swing_stop, "swingTarget": swing_target, "swingRR": swing_rr, "upDownVolRatio": up_down_vol_ratio,
+        "cashBurn": cash_burn, "high52w": round(high_52w, 2), "distHighPct": round(dist_52w, 1), "distBuyZone1Pct": dist_bz1_pct,
+        "atr14": round(atr14, 2), "atrPct": atr_pct, "stopLoss": stop_loss, "rrRatio": rr_ratio, "maxSuggestedLeverage": max_lev,
+        "earningsDate": earnings_date, "daysToEarnings": days_to_earnings, "earningsKnown": days_to_earnings is not None,
         "shortFloatPct": round(float(short_float) * 100.0, 1) if isinstance(short_float, (int, float)) and 0 < short_float < 1.5 else None,
-        "gapRiskPct": gap_risk_pct,
-        "stopInsideGap": stop_inside_gap,
-        "benchmark": bench_name,
-        "chance": chance,
-        "risk": risk,
-        "tech_score": tech_score,
-        "funda_score": funda_score,
-        "total_score": total_score,
-        "mom3m": round(ret_3m, 1),
-        "rs3m": round(rs_3m, 1),
-        "rsi": rsi,
-        "avgVolume": int(avg_vol_20),
+        "gapRiskPct": gap_risk_pct, "stopInsideGap": stop_inside_gap, "benchmark": bench_name,
+        "chance": chance, "risk": risk, "tech_score": tech_score, "funda_score": funda_score, "total_score": total_score,
+        "mom3m": round(ret_3m, 1), "rs3m": round(rs_3m, 1), "rsi": rsi, "avgVolume": int(avg_vol_20),
         "forwardPE": round(float(fwd_pe), 1) if isinstance(fwd_pe, (int, float)) and fwd_pe > 0 else "—",
         "revGrowth": round(float(rev_growth) * 100, 1) if isinstance(rev_growth, (int, float)) else None,
         "profitMargin": round(float(profit_margin) * 100, 1) if isinstance(profit_margin, (int, float)) else None,
@@ -1862,21 +1100,12 @@ def score_stock(
         "targetMean": round(float(target_mean), 2) if isinstance(target_mean, (int, float)) and target_mean > 0 else None,
         "targetHigh": round(float(target_high), 2) if isinstance(target_high, (int, float)) and target_high > 0 else None,
         "targetLow": round(float(target_low), 2) if isinstance(target_low, (int, float)) and target_low > 0 else None,
-        "upsidePct": upside_pct,
-        "analystRec": str(rec_key).upper() if rec_key is not None else "—",
-        "latestUpgrade": None,
-        "news": [],
-        "buyZone1": f"{buy_zone_1_low} – {buy_zone_1_high}",
-        "buyZone1Low": buy_zone_1_low,
-        "buyZone1High": buy_zone_1_high,
-        "buyZone1Mid": buy_zone_1_mid,
-        "buyZone2": f"{buy_zone_2_low} – {buy_zone_2_high}",
-        "buyZone2Mid": buy_zone_2_mid,
-        "sellZone": f"{sell_zone_low} – {sell_zone_high}",
-        "sellZoneMid": sell_zone_mid,
-        "history": history_pts,
-        "sma50Series": sma50_pts,
-        "rsiSeries": rsi_pts,
+        "upsidePct": upside_pct, "analystRec": str(rec_key).upper() if rec_key is not None else "—",
+        "latestUpgrade": None, "news": [],
+        "buyZone1": f"{buy_zone_1_low} – {buy_zone_1_high}", "buyZone1Low": buy_zone_1_low, "buyZone1High": buy_zone_1_high, "buyZone1Mid": buy_zone_1_mid,
+        "buyZone2": f"{buy_zone_2_low} – {buy_zone_2_high}", "buyZone2Mid": buy_zone_2_mid,
+        "sellZone": f"{sell_zone_low} – {sell_zone_high}", "sellZoneMid": sell_zone_mid,
+        "history": history_pts, "sma50Series": sma50_pts, "rsiSeries": rsi_pts,
         "sma200Series": sma200_pts if len(sma200_pts) == len(history_pts) else [],
         "volSeries": vol_pts if len(vol_pts) == len(history_pts) else [],
         "volAvgSeries": vol_avg_pts if len(vol_avg_pts) == len(history_pts) else [],
@@ -1892,7 +1121,6 @@ def build_sector_radar(results: list[dict], top_n: int = 8) -> list[dict]:
         key = ind if (ind and ind != "Sonstige") else sec
         if key and key != "Sonstige":
             buckets[key].append(item)
-
     radar = []
     for name, items in buckets.items():
         if len(items) < 2:
@@ -1901,66 +1129,37 @@ def build_sector_radar(results: list[dict], top_n: int = 8) -> list[dict]:
         avg_vol_spike = round(sum(x.get("volRatio", 1.0) for x in items) / len(items), 2)
         hype_hits = sum(1 for x in items if x.get("stocktwitsTrending") or x.get("newsCatalyst"))
         buy_hits = sum(1 for x in items if x.get("rating") == "kaufen")
-        heat_score = round(avg_rs * 1.4 + (avg_vol_spike - 1.0) * 18.0 + hype_hits * 5.0 + buy_hits * 2.5, 1)
         radar.append({
-            "name": name,
-            "sector": items[0].get("sector") or name,
-            "count": len(items),
-            "avgRs3m": avg_rs,
-            "avgVolRatio": avg_vol_spike,
-            "hypeHits": hype_hits,
-            "buyHits": buy_hits,
-            "heatScore": heat_score,
+            "name": name, "sector": items[0].get("sector") or name, "count": len(items),
+            "avgRs3m": avg_rs, "avgVolRatio": avg_vol_spike, "hypeHits": hype_hits, "buyHits": buy_hits,
+            "heatScore": round(avg_rs * 1.4 + (avg_vol_spike - 1.0) * 18.0 + hype_hits * 5.0 + buy_hits * 2.5, 1),
         })
-
     radar.sort(key=lambda r: r["heatScore"], reverse=True)
     return radar[:top_n]
 
 
-def mark_dynamic_focus_list(
-    results: list[dict],
-    market_regime: str,
-    max_focus: int = 20,
-    max_trend_continuation: int = 8,
-) -> None:
+def mark_dynamic_focus_list(results: list[dict], market_regime: str, max_focus: int = 20, max_trend_continuation: int = 8) -> None:
     is_risk_off = (market_regime == "Risk-Off")
     min_score = 72 if is_risk_off else 68
     min_rs = 3.0 if is_risk_off else 0.0
-
     candidates = []
     for item in results:
-        if item["rating"] != "kaufen":
-            continue
-        if item["total_score"] < min_score or item["rs3m"] <= min_rs:
-            continue
-        if item["avgVolume"] < 750_000:
-            continue
-        if item["rsi"] > 65:
+        if item["rating"] != "kaufen" or item["total_score"] < min_score or item["rs3m"] <= min_rs or item["avgVolume"] < 750_000 or item["rsi"] > 65:
             continue
         if item.get("cashBurn") and is_risk_off:
             continue
         if item.get("daysToEarnings") is not None and item["daysToEarnings"] <= 5:
             continue
-
         near_entry = (item["distBuyZone1Pct"] <= 3.5 and item["rsi"] >= 35 and item.get("strongClose", True))
         strong_leader = (item["tech_score"] >= 80 and item["funda_score"] >= 65 and item.get("sma50Rising", True))
-
         if near_entry or strong_leader:
             candidates.append(item)
-
     candidates.sort(
-        key=lambda x: (
-            x["setup_label"] in ("Pullback-Chance", "Ausbruch-Setup"),
-            x.get("stocktwitsTrending", False) or x.get("newsCatalyst", False),
-            x["total_score"],
-            x["rs3m"],
-        ),
+        key=lambda x: (x["setup_label"] in ("Pullback-Chance", "Ausbruch-Setup"), x.get("stocktwitsTrending", False) or x.get("newsCatalyst", False), x["total_score"], x["rs3m"]),
         reverse=True,
     )
-
     selected = []
     trend_count = 0
-
     for item in candidates:
         if len(selected) >= max_focus:
             break
@@ -1969,17 +1168,12 @@ def mark_dynamic_focus_list(
                 continue
             trend_count += 1
         selected.append(item)
-
     focus_tickers = {c["ticker"] for c in selected}
     for item in results:
         item["is_core"] = item["ticker"] in focus_tickers
     picks = set(load_extra_tickers())
     for item in results:
         item["topPick"] = item["ticker"] in picks
-    found = {i["ticker"] for i in results if i["topPick"]}
-    missing = sorted(picks - found)
-    print(f"Top Picks: {len(found)} von {len(picks)} gefunden. Fehlend: {', '.join(missing) or '-'}")
-    print(f"Dynamische Fokus-Liste abgeleitet ({market_regime}): {len(focus_tickers)} Setups (davon Trend-Fortsetzung: {trend_count})")
 
 
 def apply_previous_scan_diff(results: list[dict], prev_stocks: list[dict]) -> None:
@@ -1990,649 +1184,7 @@ def apply_previous_scan_diff(results: list[dict], prev_stocks: list[dict]) -> No
         old = prev_map.get(item["ticker"])
         if not old:
             continue
-        old_total = old.get("total_score")
-        if isinstance(old_total, (int, float)):
-            item["scoreDelta"] = round(float(item["total_score"]) - float(old_total), 1)
+        if isinstance(old.get("total_score"), (int, float)):
+            item["scoreDelta"] = round(float(item["total_score"]) - float(old["total_score"]), 1)
         was_core = bool(old.get("is_core") or old.get("tag") == "Fokus-Liste")
         item["newInFocus"] = bool(item.get("is_core") and not was_core)
-
-
-# ---------------------------------------------------------------------------
-# Zusatz-News: Finnhub (US), SEC EDGAR (US, 8-K), Google News RSS und GDELT (Europa)
-# ---------------------------------------------------------------------------
-FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
-SEC_CONTACT = os.environ.get("SEC_CONTACT", "").strip() or "alphapulse-screener@users.noreply.github.com"
-SEC_HEADERS = {"User-Agent": f"AlphaPulse Screener {SEC_CONTACT}", "Accept-Encoding": "gzip, deflate"}
-FINNHUB_DAYS = 7
-FINNHUB_MAX_CALLS = 100
-FINNHUB_PER_STOCK = 4
-FINNHUB_TIME_BUDGET_S = 200
-EDGAR_DAYS = 14
-EDGAR_TIME_BUDGET_S = 150
-GNEWS_MAX_CALLS = 30
-GNEWS_PER_STOCK = 3
-GNEWS_PAUSE_S = 1.5
-GNEWS_TIME_BUDGET_S = 90
-GNEWS_EDITIONS = {
-    ".DE": {"hl": "de", "gl": "DE", "ceid": "DE:de", "word": "Aktie"},
-    ".PA": {"hl": "fr", "gl": "FR", "ceid": "FR:fr", "word": "action"},
-}
-GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
-GDELT_MAX_CALLS = 0
-GDELT_PER_STOCK = 3
-GDELT_PAUSE_S = 5.5
-GDELT_TIME_BUDGET_S = 140
-GDELT_COUNTRIES = {
-    ".DE": "germany", ".PA": "france", ".AS": "netherlands", ".MI": "italy",
-    ".MC": "spain", ".L": "unitedkingdom", ".SW": "switzerland",
-}
-EXTRA_NEWS_REFRESH_HOURS = 6
-MAX_NEWS_PER_STOCK = 6
-SEC_PUBLISHER = "SEC EDGAR"
-REDDIT_PUBLISHER = "Reddit (ApeWisdom/Tradestie)"
-APEWISDOM_URL = "https://apewisdom.io/api/v1.0/filter/all-stocks"
-APEWISDOM_PAGES = 2
-WSB_TOP_RANK = 50
-TRADESTIE_URL = "https://tradestie.com/api/v1/apps/reddit"
-US_TICKER_RE = re.compile(r"^[A-Z]{1,5}(-[A-Z])?$")
-
-SEC_ITEM_LABELS = {
-    "1.01": "Wesentlicher Vertrag", "1.02": "Vertrag beendet", "1.03": "Insolvenz / Gläubigerschutz",
-    "1.05": "Cyber-Vorfall", "2.01": "Übernahme / Verkauf abgeschlossen", "2.02": "Quartalszahlen",
-    "2.03": "Neue Schulden", "2.04": "Kreditklausel ausgelöst", "2.05": "Restrukturierung",
-    "2.06": "Wertminderung", "3.01": "Delisting-Hinweis", "3.02": "Aktienausgabe (Verwässerung)",
-    "3.03": "Änderung Aktionärsrechte", "4.01": "Wechsel Wirtschaftsprüfer", "4.02": "Bilanz nicht verlässlich",
-    "5.01": "Kontrollwechsel", "5.02": "Wechsel Management / Vorstand", "5.03": "Satzungsänderung",
-    "5.07": "Abstimmung Hauptversammlung", "7.01": "Mitteilung (Reg FD)", "8.01": "Sonstige Ereignisse",
-}
-SEC_WARN_ITEMS = {"1.03", "1.05", "2.04", "2.06", "3.01", "3.02", "4.02"}
-
-
-def _is_us_ticker(sym: str) -> bool:
-    return bool(US_TICKER_RE.match(sym or ""))
-
-
-def _gnews_edition(sym: str) -> dict | None:
-    for suf, ed in GNEWS_EDITIONS.items():
-        if sym.endswith(suf):
-            return ed
-    return None
-
-
-def _gdelt_country(sym: str) -> str | None:
-    for suf, country in GDELT_COUNTRIES.items():
-        if sym.endswith(suf):
-            return country
-    return None
-
-
-def _parse_iso_ts(val) -> datetime | None:
-    try:
-        dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
-        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-    except Exception:
-        return None
-
-
-def _name_token(name: str) -> str:
-    words = str(name).split()
-    return re.sub(r"[^a-z0-9]", "", _ascii_lower(words[0])) if words else ""
-
-
-def _title_matches(token: str, title: str) -> bool:
-    if len(token) < 3:
-        return True
-    return token in re.sub(r"[^a-z0-9]", "", _ascii_lower(title))
-
-
-def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
-    out: dict[str, list[dict]] = {}
-    if not FINNHUB_KEY:
-        warn("FINNHUB_API_KEY fehlt, Finnhub-News übersprungen")
-        return out
-    today = datetime.now(timezone.utc).date()
-    start = (today - timedelta(days=FINNHUB_DAYS)).isoformat()
-    t0 = time.time()
-    calls = 0
-    for sym in symbols[:FINNHUB_MAX_CALLS]:
-        if time.time() - t0 > FINNHUB_TIME_BUDGET_S:
-            print("Finnhub: Zeitbudget erreicht, Rest im nächsten Lauf")
-            break
-        params = {"symbol": sym.replace("-", "."), "from": start, "to": today.isoformat(), "token": FINNHUB_KEY}
-        data = None
-        for attempt in range(2):
-            try:
-                resp = requests.get("https://finnhub.io/api/v1/company-news", params=params, timeout=15)
-                calls += 1
-                if resp.status_code == 429:
-                    time.sleep(12)
-                    continue
-                if resp.status_code in (401, 403):
-                    warn(f"Finnhub: Zugriff verweigert (HTTP {resp.status_code}), Schlüssel prüfen")
-                    return out
-                resp.raise_for_status()
-                data = resp.json()
-                break
-            except Exception as e:
-                print(f"Finnhub {sym}: {e}")
-                break
-        time.sleep(1.1)
-        if not isinstance(data, list):
-            continue
-        items = []
-        for n in sorted((x for x in data if isinstance(x, dict)), key=lambda x: x.get("datetime") or 0, reverse=True):
-            title = str(n.get("headline") or "").strip()
-            ts = n.get("datetime")
-            if not title or not isinstance(ts, (int, float)) or ts <= 0:
-                continue
-            items.append({
-                "title": title,
-                "publisher": str(n.get("source") or "Finnhub").strip(),
-                "date": datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d"),
-                "url": str(n.get("url") or "").strip(),
-            })
-            if len(items) >= FINNHUB_PER_STOCK:
-                break
-        out[sym] = items
-    print(f"Finnhub-News: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen ({calls} Abrufe)")
-    return out
-
-
-def _load_sec_cik_map() -> dict[str, int]:
-    try:
-        resp = requests.get("https://www.sec.gov/files/company_tickers.json", headers=SEC_HEADERS, timeout=30)
-        resp.raise_for_status()
-        raw = resp.json()
-        return {str(v.get("ticker", "")).upper(): int(v["cik_str"]) for v in raw.values() if isinstance(v, dict) and v.get("cik_str")}
-    except Exception as e:
-        warn(f"SEC-Tickerliste nicht ladbar: {e}")
-        return {}
-
-
-def _sec_event_from_filing(cik: int, form: str, date_str: str, items_str: str, acc: str, doc: str) -> dict | None:
-    codes = [c.strip() for c in str(items_str or "").split(",") if c.strip()]
-    shown = [c for c in codes if c != "9.01"]
-    if not shown and codes:
-        return None
-    labels = [SEC_ITEM_LABELS.get(c, f"Punkt {c}") for c in shown[:3]]
-    warn_flag = any(c in SEC_WARN_ITEMS for c in shown)
-    title = ("8-K ⚠ " if warn_flag else "8-K: ") + (", ".join(labels) if labels else "Mitteilung")
-    if form == "8-K/A":
-        title += " (Änderung)"
-    url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{str(acc).replace('-', '')}/{doc}" if acc and doc else ""
-    return {"title": title, "publisher": SEC_PUBLISHER, "date": date_str, "url": url, "warn": warn_flag}
-
-
-def fetch_edgar_events(symbols: list[str]) -> dict[str, list[dict]]:
-    out: dict[str, list[dict]] = {}
-    cik_map = _load_sec_cik_map()
-    if not cik_map:
-        return out
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=EDGAR_DAYS)).strftime("%Y-%m-%d")
-    t0 = time.time()
-    for sym in symbols:
-        if time.time() - t0 > EDGAR_TIME_BUDGET_S:
-            print("EDGAR: Zeitbudget erreicht, Rest im nächsten Lauf")
-            break
-        cik = cik_map.get(sym.upper())
-        if not cik:
-            continue
-        time.sleep(0.2)
-        try:
-            resp = requests.get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", headers=SEC_HEADERS, timeout=20)
-            if resp.status_code in (403, 429):
-                warn(f"EDGAR: HTTP {resp.status_code}, Abruf gestoppt (SEC_CONTACT gesetzt?)")
-                break
-            resp.raise_for_status()
-            rec = (resp.json().get("filings") or {}).get("recent") or {}
-        except Exception as e:
-            print(f"EDGAR {sym}: {e}")
-            continue
-        forms = rec.get("form") or []
-        dates = rec.get("filingDate") or []
-        items = rec.get("items") or []
-        accs = rec.get("accessionNumber") or []
-        docs = rec.get("primaryDocument") or []
-        events = []
-        for i, form in enumerate(forms):
-            d = dates[i] if i < len(dates) else ""
-            if not d or d < cutoff:
-                break
-            if form not in ("8-K", "8-K/A"):
-                continue
-            ev = _sec_event_from_filing(
-                cik, form, d,
-                items[i] if i < len(items) else "",
-                accs[i] if i < len(accs) else "",
-                docs[i] if i < len(docs) else "",
-            )
-            if ev:
-                events.append(ev)
-            if len(events) >= 2:
-                break
-        out[sym] = events
-    print(f"EDGAR 8-K: {sum(len(v) for v in out.values())} Meldungen bei {sum(1 for v in out.values() if v)} Werten ({len(out)} geprüft)")
-    return out
-
-
-def _gnews_query_url(name: str, ed: dict) -> str:
-    q = f'"{name}" {ed["word"]} when:7d'
-    return f"https://news.google.com/rss/search?q={quote_plus(q)}&hl={ed['hl']}&gl={ed['gl']}&ceid={ed['ceid']}"
-
-
-def _parse_gnews_rss(xml_text: str, name: str) -> list[dict]:
-    root = ET.fromstring(xml_text)
-    token = _name_token(name)
-    out = []
-    for it in root.iter("item"):
-        title = (it.findtext("title") or "").strip()
-        link = (it.findtext("link") or "").strip()
-        src_el = it.find("source")
-        publisher = (src_el.text or "").strip() if src_el is not None and src_el.text else ""
-        if publisher and title.endswith(" - " + publisher):
-            title = title[: -len(publisher) - 3].strip()
-        if not title or not _title_matches(token, title):
-            continue
-        try:
-            dt = parsedate_to_datetime(it.findtext("pubDate") or "")
-            date_str = dt.astimezone(timezone.utc).strftime("%Y-%m-%d")
-        except Exception:
-            date_str = ""
-        out.append({"title": title, "publisher": publisher or "Google News", "date": date_str, "url": link})
-    out.sort(key=lambda n: n["date"], reverse=True)
-    return out[:GNEWS_PER_STOCK]
-
-
-def fetch_google_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
-    """Inoffizieller Feed. Drosselung ist normal und wird nur im Log vermerkt, nicht als Datenwarnung."""
-    out: dict[str, list[dict]] = {}
-    t0 = time.time()
-    for sym, name in items[:GNEWS_MAX_CALLS]:
-        if time.time() - t0 > GNEWS_TIME_BUDGET_S:
-            print("Google News: Zeitbudget erreicht, Rest im nächsten Lauf")
-            break
-        ed = _gnews_edition(sym)
-        core = _clean_company_name(name or "")
-        if not ed or not core:
-            continue
-        try:
-            resp = requests.get(_gnews_query_url(core, ed), headers={"User-Agent": HEADERS["User-Agent"]}, timeout=15)
-            if resp.status_code in (403, 429, 503):
-                print(f"Google News: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
-                break
-            resp.raise_for_status()
-            out[sym] = _parse_gnews_rss(resp.text, core)
-        except Exception as e:
-            print(f"Google News {sym}: {e}")
-        time.sleep(GNEWS_PAUSE_S)
-    print(f"Google News: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen")
-    return out
-
-
-def _parse_gdelt_articles(data: dict, name: str) -> list[dict]:
-    token = _name_token(name)
-    out, seen = [], set()
-    for a in data.get("articles") or []:
-        if not isinstance(a, dict):
-            continue
-        title = re.sub(r"\s+", " ", str(a.get("title") or "")).strip()
-        url = str(a.get("url") or "").strip()
-        if not title or not url or not _title_matches(token, title):
-            continue
-        key = _norm_title(title)
-        if key in seen:
-            continue
-        seen.add(key)
-        raw = str(a.get("seendate") or "")
-        date_str = f"{raw[0:4]}-{raw[4:6]}-{raw[6:8]}" if re.match(r"^\d{8}", raw) else ""
-        out.append({"title": title, "publisher": str(a.get("domain") or "GDELT").strip(), "date": date_str, "url": url})
-        if len(out) >= GDELT_PER_STOCK:
-            break
-    return out
-
-
-def fetch_gdelt_news(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
-    """GDELT DOC 2.0: kostenlos, ohne Schlüssel. Drosselung wird nur im Log vermerkt."""
-    out: dict[str, list[dict]] = {}
-    t0 = time.time()
-    for sym, name in items[:GDELT_MAX_CALLS]:
-        if time.time() - t0 > GDELT_TIME_BUDGET_S:
-            print("GDELT: Zeitbudget erreicht, Rest im nächsten Lauf")
-            break
-        country = _gdelt_country(sym)
-        core = _clean_company_name(name or "")
-        if not country or not core:
-            continue
-        params = {
-            "query": f'"{core}" sourcecountry:{country}',
-            "mode": "artlist", "format": "json", "maxrecords": 15,
-            "timespan": "7d", "sort": "datedesc",
-        }
-        try:
-            resp = requests.get(GDELT_URL, params=params, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=25)
-            if resp.status_code in (403, 429, 503):
-                print(f"GDELT: HTTP {resp.status_code}, weitere Abrufe in diesem Lauf gestoppt")
-                break
-            resp.raise_for_status()
-            body = (resp.text or "").strip()
-            if not body:
-                out[sym] = []
-            elif body.startswith("{"):
-                out[sym] = _parse_gdelt_articles(json.loads(body), core)
-            else:
-                print(f"GDELT: unerwartete Antwort ({body[:60]!r}), vermutlich gedrosselt, Abrufe gestoppt")
-                break
-        except Exception as e:
-            print(f"GDELT {sym}: {e}")
-        time.sleep(GDELT_PAUSE_S)
-    print(f"GDELT: {sum(1 for v in out.values() if v)} von {len(out)} Werten mit Meldungen")
-    return out
-
-
-def _norm_title(t: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", str(t).lower())[:60]
-
-
-def merge_news(base: list[dict], extra: list[dict], edgar: list[dict]) -> list[dict]:
-    """8-K zuerst, danach alle übrigen Meldungen nach Datum, ohne Doppelte."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=EDGAR_DAYS)).strftime("%Y-%m-%d")
-    fresh_edgar = list(edgar or [])
-    old_edgar = [n for n in (base or []) if n.get("publisher") == SEC_PUBLISHER and str(n.get("date", "")) >= cutoff]
-    others = [n for n in (base or []) if n.get("publisher") != SEC_PUBLISHER] + list(extra or [])
-    others.sort(key=lambda n: str(n.get("date", "")), reverse=True)
-    seen, merged = set(), []
-    for n in fresh_edgar + old_edgar + others:
-        key = _norm_title(n.get("title", ""))
-        if not key or key in seen:
-            continue
-        seen.add(key)
-        merged.append(n)
-        if len(merged) >= MAX_NEWS_PER_STOCK:
-            break
-    return merged
-
-
-def apply_news_flags(item: dict) -> None:
-    today = datetime.now(timezone.utc).date()
-    recent = warn_flag = False
-    for n in item.get("news") or []:
-        if n.get("publisher") != SEC_PUBLISHER:
-            continue
-        try:
-            age = (today - datetime.strptime(str(n.get("date")), "%Y-%m-%d").date()).days
-        except Exception:
-            continue
-        if age <= 3:
-            recent = True
-            warn_flag = warn_flag or bool(n.get("warn"))
-    item["sec8kRecent"] = recent
-    item["sec8kWarn"] = recent and warn_flag
-
-
-# ---------------------------------------------------------------------------
-# Reddit / WallStreetBets: ApeWisdom (Erwähnungen) und Tradestie (Stimmung), nur Testsignal
-# ---------------------------------------------------------------------------
-def _reddit_norm(sym) -> str:
-    return str(sym or "").strip().upper().replace(".", "-")
-
-
-def _to_int(v):
-    try:
-        return int(float(v))
-    except Exception:
-        return None
-
-
-def fetch_apewisdom() -> dict[str, dict]:
-    out: dict[str, dict] = {}
-    for page in range(1, APEWISDOM_PAGES + 1):
-        try:
-            url = APEWISDOM_URL if page == 1 else f"{APEWISDOM_URL}/page/{page}"
-            resp = requests.get(url, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=20)
-            resp.raise_for_status()
-            rows = resp.json().get("results") or []
-        except Exception as e:
-            print(f"ApeWisdom nicht ladbar (Seite {page}): {e}")
-            break
-        for r in rows:
-            if not isinstance(r, dict):
-                continue
-            sym = _reddit_norm(r.get("ticker"))
-            if not sym or sym in out:
-                continue
-            out[sym] = {
-                "rank": _to_int(r.get("rank")),
-                "mentions": _to_int(r.get("mentions")),
-                "upvotes": _to_int(r.get("upvotes")),
-                "rank24h": _to_int(r.get("rank_24h_ago")),
-                "mentions24h": _to_int(r.get("mentions_24h_ago")),
-            }
-        time.sleep(0.5)
-    print(f"ApeWisdom: {len(out)} Aktien mit Reddit-Erwähnungen")
-    return out
-
-
-def fetch_tradestie() -> dict[str, dict]:
-    out: dict[str, dict] = {}
-    try:
-        resp = requests.get(TRADESTIE_URL, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=20)
-        resp.raise_for_status()
-        rows = resp.json()
-    except Exception as e:
-        print(f"Tradestie nicht ladbar: {e}")
-        return out
-    if not isinstance(rows, list):
-        return out
-    for r in rows:
-        if not isinstance(r, dict):
-            continue
-        sym = _reddit_norm(r.get("ticker"))
-        if not sym:
-            continue
-        score = r.get("sentiment_score")
-        out[sym] = {
-            "comments": r.get("no_of_comments") if isinstance(r.get("no_of_comments"), int) else None,
-            "sentiment": str(r.get("sentiment") or ""),
-            "score": float(score) if isinstance(score, (int, float)) else None,
-        }
-    print(f"Tradestie: {len(out)} WSB-Aktien mit Stimmung")
-    return out
-
-
-def apply_reddit_signals(results: list[dict]) -> None:
-    """Testsignal ohne Einfluss auf Scores. Setzt wsbTrend und fügt eine Zeile in die News ein."""
-    try:
-        ape = fetch_apewisdom()
-        tra = fetch_tradestie()
-    except Exception as e:
-        print(f"Reddit-Signale übersprungen: {e}")
-        return
-    flagged = 0
-    for item in results:
-        news = [n for n in (item.get("news") or []) if n.get("publisher") != REDDIT_PUBLISHER]
-        item["wsbTrend"] = False
-        for k in ("wsbRank", "wsbMentions", "wsbSentiment", "wsbScore"):
-            item.pop(k, None)
-        sym = _reddit_norm(item.get("ticker"))
-        a, t = ape.get(sym), tra.get(sym)
-        top = bool(a and a.get("rank") is not None and a["rank"] <= WSB_TOP_RANK)
-        if not (top or t):
-            item["news"] = news
-            continue
-        parts = []
-        if a and a.get("rank") is not None:
-            item["wsbRank"] = a["rank"]
-            item["wsbMentions"] = a.get("mentions")
-            txt = f"Reddit-Rang {a['rank']}"
-            if a.get("mentions") is not None:
-                txt += f" mit {a['mentions']} Erwähnungen"
-                if a.get("mentions24h") is not None:
-                    txt += f" (24 h zuvor: {a['mentions24h']})"
-            parts.append(txt)
-        if t and t.get("sentiment"):
-            item["wsbSentiment"] = t["sentiment"]
-            item["wsbScore"] = t.get("score")
-            txt = f"WSB-Stimmung {t['sentiment'].lower()}"
-            if t.get("score") is not None:
-                txt += f" ({t['score']:+.2f})"
-            if t.get("comments") is not None:
-                txt += f", {t['comments']} Kommentare"
-            parts.append(txt)
-        item["wsbTrend"] = True
-        if parts:
-            news.insert(0, {
-                "title": "WSB-Trend: " + " · ".join(parts),
-                "publisher": REDDIT_PUBLISHER,
-                "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-                "url": "",
-            })
-        item["news"] = news[:MAX_NEWS_PER_STOCK]
-        flagged += 1
-    print(f"Reddit-Signal: {flagged} Aktien im Scanner als WSB-Trend markiert")
-
-
-def enrich_top_candidates(results: list[dict], prev_data: dict | None, prev_fresh: bool) -> None:
-    prev_map = {}
-    if prev_data and isinstance(prev_data.get("stocks"), list):
-        prev_map = {s.get("ticker"): s for s in prev_data["stocks"] if isinstance(s, dict) and s.get("ticker")}
-
-    prioritized = []
-    seen = set()
-    for r in results:
-        if (
-            r.get("is_core")
-            or r.get("isShortCandidate")
-            or r.get("stocktwitsTrending")
-            or r.get("newsCatalyst")
-            or r.get("anomalyLevel")
-            or r.get("buildupLevel") == "Aufgeladen"
-            or r.get("rating") == "kaufen"
-        ):
-            if r["ticker"] not in seen:
-                seen.add(r["ticker"])
-                prioritized.append(r)
-        if len(prioritized) >= MAX_ENRICH_STOCKS:
-            break
-
-    if not prioritized:
-        return
-
-    to_fetch = []
-    for item in prioritized:
-        sym = item["ticker"]
-        old = prev_map.get(sym)
-        is_hot = item.get("stocktwitsTrending") or item.get("newsCatalyst")
-        if prev_fresh and (not is_hot) and old and (old.get("news") or old.get("latestUpgrade")):
-            continue
-        to_fetch.append(sym)
-
-    enriched_map = {}
-    if to_fetch:
-        print(f"Lade frische News & Analysten-Updates für {len(to_fetch)} Fokus-/Social-/Short-/Kaufen-Werte...")
-        with ThreadPoolExecutor(max_workers=ENRICH_WORKERS) as executor:
-            futures = {executor.submit(_extract_recent_news_and_upgrade, sym): sym for sym in to_fetch}
-            for fut in as_completed(futures):
-                sym, news_items, latest_upgrade = fut.result()
-                enriched_map[sym] = (news_items, latest_upgrade)
-
-    now_utc = datetime.now(timezone.utc)
-
-    def _stale(old: dict | None, field: str) -> bool:
-        ts = _parse_iso_ts((old or {}).get(field))
-        return ts is None or (now_utc - ts).total_seconds() > EXTRA_NEWS_REFRESH_HOURS * 3600.0
-
-    def _base_of(sym: str):
-        if sym in enriched_map:
-            return enriched_map[sym]
-        old = prev_map.get(sym) or {}
-        return old.get("news") or [], old.get("latestUpgrade")
-
-    us_syms, g_items, d_items = [], [], []
-    for item in prioritized:
-        sym = item["ticker"]
-        hot = item.get("stocktwitsTrending") or item.get("newsCatalyst")
-        old = prev_map.get(sym)
-        if _is_us_ticker(sym):
-            if hot or _stale(old, "extraNewsAt"):
-                us_syms.append(sym)
-            continue
-        name = item.get("name") or ""
-        if _gnews_edition(sym) and (hot or _stale(old, "gnewsAt")):
-            g_items.append((sym, name))
-        if _gdelt_country(sym) and (hot or _stale(old, "gdeltAt")):
-            d_items.append((sym, name))
-
-    done = {"extraNewsAt": set(), "gnewsAt": set(), "gdeltAt": set()}
-    if us_syms:
-        print(f"Zusatz-News (Finnhub, SEC EDGAR) für {len(us_syms)} US-Werte...")
-        fh_map = fetch_finnhub_news(us_syms)
-        ed_map = fetch_edgar_events(us_syms)
-        for sym in us_syms:
-            if sym not in fh_map and sym not in ed_map:
-                continue
-            base_news, upg = _base_of(sym)
-            enriched_map[sym] = (merge_news(base_news, fh_map.get(sym) or [], ed_map.get(sym) or []), upg)
-            done["extraNewsAt"].add(sym)
-    if g_items:
-        print(f"Zusatz-News (Google News) für {min(len(g_items), GNEWS_MAX_CALLS)} Werte...")
-        g_map = fetch_google_news(g_items)
-        for sym, _name in g_items:
-            if sym in g_map:
-                base_news, upg = _base_of(sym)
-                enriched_map[sym] = (merge_news(base_news, g_map[sym], []), upg)
-                done["gnewsAt"].add(sym)
-    if d_items and GDELT_MAX_CALLS > 0:
-        print(f"Zusatz-News (GDELT) für {min(len(d_items), GDELT_MAX_CALLS)} Werte...")
-        d_map = fetch_gdelt_news(d_items)
-        for sym, _name in d_items:
-            if sym in d_map:
-                base_news, upg = _base_of(sym)
-                enriched_map[sym] = (merge_news(base_news, d_map[sym], []), upg)
-                done["gdeltAt"].add(sym)
-
-    for item in results:
-        sym = item["ticker"]
-        if sym in enriched_map:
-            n_list, upg_str = enriched_map[sym]
-            item["news"] = n_list
-            item["latestUpgrade"] = upg_str
-        elif sym in prev_map:
-            item["news"] = prev_map[sym].get("news") or []
-            item["latestUpgrade"] = prev_map[sym].get("latestUpgrade")
-        for field, syms_done in done.items():
-            if sym in syms_done:
-                item[field] = now_utc.isoformat()
-            elif sym in prev_map and prev_map[sym].get(field):
-                item[field] = prev_map[sym][field]
-        apply_news_flags(item)
-
-        topic = infer_narrative_from_news(item.get("news") or [], item.get("latestUpgrade"), item)
-        if not topic and item.get("industry") and item["industry"] != "Sonstige":
-            topic = item["industry"]
-        item["catalystTopic"] = topic
-
-
-def fill_isins(results: list[dict], prev_map: dict) -> None:
-    lookups = 0
-    for item in results:
-        old = prev_map.get(item["ticker"]) or {}
-        if item.get("isin") in (None, "", "—") and old.get("isin") not in (None, "", "—"):
-            item["isin"] = old["isin"]
-
-    for item in results:
-        if lookups >= MAX_ISIN_LOOKUPS:
-            break
-        if item.get("isin") not in (None, "", "—"):
-            continue
-        if not (item.get("is_core") or item.get("rating") == "kaufen" or item.get("isShortCandidate")):
-            continue
-        lookups += 1
-        try:
-            val = yf.Ticker(item["ticker"]).isin
-            if isinstance(val, str) and len(val) == 12 and val.isalnum():
-                item["isin"] = val.upper()
-        except Exception as e:
-            print(f"ISIN {item['ticker']}: {e}")
-        time.sleep(0.4)
-    have = sum(1 for r in results if r.get("isin") not in (None, "", "—"))
-    print(f"ISIN vorhanden: {have}/{len(results)} (neue Abfragen: {lookups})")

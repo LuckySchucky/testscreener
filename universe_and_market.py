@@ -511,7 +511,44 @@ def load_theme_tickers(path: str = "themes.json") -> list[str]:
                 out.append(sym)
     return list(dict.fromkeys(out))
 
+def fetch_wiki_tables(url: str):
+    resp = requests.get(url, headers=HEADERS, timeout=25)
+    resp.raise_for_status()
+    return pd.read_html(StringIO(resp.text))
 
+
+def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
+    try:
+        tables = fetch_wiki_tables(url)
+    except Exception as e:
+        warn(f"Index-Liste nicht ladbar: {url} ({e})")
+        return []
+
+    best_symbols = []
+    candidate_cols = ["Symbol", "Ticker", "Ticker symbol", "WKN / Symbol", "Epic", "Code"]
+
+    for df in tables:
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = [" ".join([str(c) for c in col]).strip() for col in df.columns]
+
+        matched_col = None
+        for col in df.columns:
+            col_str = str(col).strip()
+            if any(c.lower() == col_str.lower() or c.lower() in col_str.lower() for c in candidate_cols):
+                matched_col = col
+                break
+
+        if matched_col is not None and len(df) >= 15:
+            raw_vals = df[matched_col].dropna().astype(str).tolist()
+            cleaned = [sym for sym in (normalize_ticker(raw, suffix) for raw in raw_vals) if sym]
+            if len(cleaned) > len(best_symbols):
+                best_symbols = cleaned
+
+    if len(best_symbols) < 15:
+        warn(f"Index-Liste liefert kaum Ticker: {url} ({len(best_symbols)})")
+    print(f"{url} -> {len(best_symbols)} Ticker extrahiert")
+    return best_symbols
+    
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
     sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
     nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")

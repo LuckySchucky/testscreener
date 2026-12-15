@@ -516,7 +516,20 @@ def fetch_wiki_tables(url: str):
     resp.raise_for_status()
     return pd.read_html(StringIO(resp.text))
 
-
+def normalize_ticker(raw_sym: str, default_suffix: str = "") -> str:
+    sym = str(raw_sym or "").split("[")[0].strip().upper()
+    if not sym or sym in ("NAN", "NONE", "-"):
+        return ""
+    if ":" in sym:
+        sym = sym.split(":")[-1].strip()
+    if any(sym.endswith(s) for s in KNOWN_SUFFIXES):
+        return sym
+    if default_suffix:
+        return sym + default_suffix
+    if "." in sym:
+        sym = sym.replace(".", "-")
+    return sym
+    
 def extract_symbols_from_tables(url: str, suffix: str = "") -> list[str]:
     try:
         tables = fetch_wiki_tables(url)

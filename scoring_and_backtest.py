@@ -1,19 +1,109 @@
 import json
-import math
 import os
-import re
 import statistics
 import time
 from collections import defaultdict
 from datetime import datetime, timezone
 
-import numpy as np
 import pandas as pd
 import requests
-import yfinance as yf
 
-from news_and_events import SEC_PUBLISHER
-from universe_and_market import SNAPSHOT_FILE, SNAPSHOT_KEEP_DAYS, bench_for
+from news_and_events import SEC_HEADERS, SEC_PUBLISHER, _load_sec_cik_map, detect_catalyst_events, warn
+from universe_and_market import SNAPSHOT_FILE, SNAPSHOT_KEEP_DAYS, WATCHLIST_FILES, bench_for
+
+ALERTS_FILE = "alerts.json"
+SIGNAL_LOG_FILE = "signals_log.json"
+BACKTEST_FILE = "backtest.json"
+BACKTEST_HORIZONS = (5, 10, 20)
+SIGNAL_COOLDOWN_DAYS = 14
+SIGNAL_KEEP_DAYS = 400
+
+PIO_CACHE_FILE = "piotroski_cache.json"
+PIO_CACHE_DAYS = 7
+PIO_MAX_NEW = 40
+PIO_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
+PIO_REVENUE_TAGS = [
+    "Revenues",
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "RevenueFromContractWithCustomerIncludingAssessedTax",
+    "SalesRevenueNet",
+    "SalesRevenueGoodsNet",
+]
+PIO_COST_TAGS = ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"]
+PIO_DEBT_TAGS = ["LongTermDebtNoncurrent", "LongTermDebt"]
+PIO_SHARE_TAGS = ["CommonStockSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"]
+PIO_TEST_KEYS = ["roa", "cfo", "droa", "accrual", "dlever", "dliquid", "shares", "dmargin", "dturn"]
+
+
+def compute_breadth(results: list[dict]) -> dict:
+    n = len(results)
+    if not n:
+        return {"n": 0, "above50": None, "above200": None}
+    a50 = sum(1 for r in results if r.get("price") and r.get("sma50") and r["price"] > r["sma50"])
+    a200 = sum(1 for r in results if r.get("price") and r.get("sma200") and r["price"] > r["sma200"])
+    return {"n": n, "above50": round(100.0 * a50 / n, 1), "above200": round(100.0 * a200 / n, 1)}
+
+
+def build_anomaly_list(results, top_n=15):
+    items = [r for r in results if r.get("anomalyLevel")]
+    order = {"Alarm": 0, "Anomalie": 1, "Früh": 2}
+    items.sort(key=lambda r: (order.get(r["anomalyLevel"], 9), -r.get("anomalyScore", 0)))
+    return [
+        {"ticker": r["ticker"], "name": r["name"], "price": r["price"], "currency": r["currency"], "level": r["anomalyLevel"], "score": r["anomalyScore"], "reasons": r.get("anomalyReasons", [])}
+        for r in items[:top_n]
+    ]
+
+
+def build_buildup_list(results, top_n=15):
+    items = [r for r in results if r.get("buildupLevel")]
+    order = {"Aufgeladen": 0, "Aufbau": 1}
+    items.sort(key=lambda r: (order.get(r["buildupLevel"], 9), -r.get("buildupScore", 0)))
+    return [
+        {"ticker": r["ticker"], "name": r["name"], "price": r["price"], "currency": r["currency"], "level": r["buildupLevel"], "score": r["buildupScore"], "pivot": r.get("buildupPivot"), "distPivotPct": r.get("buildupDistPivotPct"), "days": r.get("buildupDays"), "reasons": r.get("buildupReasons", [])}
+        for r in items[:top_n]
+    ]
+
+
+def _load_watchlist() -> set[str]:
+    for fname in WATCHLIST_FILES:
+        try:
+            if os.path.exists(fname):
+                with open(fname, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                lst = data.get("watchlist") if isinstance(data, dict) else data
+                if isinstance(lst, list):
+                    return {str(x) for x in lst if x}
+        except Exception:
+            pass
+    return set()
+
+
+def build_alerts(results: list[dict], prev_data: dict | None, regime: str, breadth: dict) -> list[dict]:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    alerts: list[dict] = []
+    prev_regime = prev_data.get("market_regime") if isinstance(prev_data, dict) else None
+    if prev_regime and prev_regime != regime:
+        extra = f" (Breite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200)" if breadth.get("above50") is not None else ""
+        alerts.append({"key": f"regime|{regime}|{today}", "prio": 5, "text": f"Marktregime: {prev_regime} -> {regime}{extra}"})
+    for r in results:
+        if r.get("newInFocus"):
+            alerts.append({"key": f"focus|{r['ticker']}|{today}", "prio": 3, "text": f"Neu in Fokus: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Score {r['total_score']} · Zone {r['buyZone1']} · CRV {r['rrRatio']}"})
+    watch = _load_watchlist()
+    if watch:
+        for r in results:
+            if r["ticker"] not in watch:
+                continue
+            dist = r.get("distBuyZone1Pct")
+            if r.get("rating") == "kaufen" and isinstance(dist, (int, float)) and -8.0 <= dist <= 1.0:
+                alerts.append({"key": f"zone|{r['ticker']}|{today}", "prio": 4, "text": f"Watchlist in Kaufzone: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {r['buyZone1']} · Stopp {r['stopLoss']}"})
+            d = r.get("daysToEarnings")
+            if isinstance(d, int) and 0 <= d <= 3:
+                alerts.append({"key": f"earn|{r['ticker']}|{r.get('earningsDate')}", "prio": 4, "text": f"Earnings in {d} Tag(en): {r['name']} ({r['ticker']})" })
+            if r.get("isShortCandidate"):
+                alerts.append({"key": f"short|{r['ticker']}|{today}", "prio": 2, "text": f"Short-Kandidat (Watchlist): {r['name']} ({r['ticker']}) {r.get('shortSetup') or ''} · Zone {r['shortZone1']} · Stopp {r['shortStop']}"})
+    alerts.sort(key=lambda a: -a["prio"])
+    return alerts[:30]
+
 
 def save_score_snapshot(results: list[dict], regime: str, path: str = SNAPSHOT_FILE) -> None:
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -25,54 +115,34 @@ def save_score_snapshot(results: list[dict], regime: str, path: str = SNAPSHOT_F
     except Exception as e:
         warn(f"score_history.json nicht lesbar, starte neu: {e}")
         hist = {}
-
     snap = {}
     for r in results:
         if r.get("rating") == "kaufen" or r.get("is_core") or r.get("isShortCandidate") or r.get("total_score", 0) >= 65:
-            snap[r["ticker"]] = [
-                r["price"], r["total_score"], r["rating"], r.get("setup_label"),
-                1 if r.get("isShortCandidate") else 0, 1 if r.get("is_core") else 0,
-            ]
+            snap[r["ticker"]] = [r["price"], r["total_score"], r["rating"], r.get("setup_label"), 1 if r.get("isShortCandidate") else 0, 1 if r.get("is_core") else 0]
     hist[today] = {"regime": regime, "stocks": snap}
     for k in sorted(hist.keys())[:-SNAPSHOT_KEEP_DAYS]:
         del hist[k]
     with open(path, "w", encoding="utf-8") as f:
         json.dump(hist, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"Score-Snapshot {today}: {len(snap)} Werte (Historie: {len(hist)} Tage)")
-
-
-SIGNAL_LOG_FILE = "signals_log.json"
-BACKTEST_FILE = "backtest.json"
-BACKTEST_HORIZONS = (5, 10, 20)
-SIGNAL_COOLDOWN_DAYS = 14
-SIGNAL_KEEP_DAYS = 400
 
 
 def _signal_types(r: dict) -> list[str]:
     out = []
     lvl = r.get("buildupLevel")
-    if lvl == "Aufgeladen":
-        out.append("Aufgeladen")
-    elif lvl == "Aufbau":
-        out.append("Aufbau")
+    if lvl == "Aufgeladen": out.append("Aufgeladen")
+    elif lvl == "Aufbau": out.append("Aufbau")
     ano = r.get("anomalyLevel")
-    if ano == "Alarm":
-        out.append("Anomalie-Alarm")
-    elif ano:
-        out.append("Anomalie")
+    if ano == "Alarm": out.append("Anomalie-Alarm")
+    elif ano: out.append("Anomalie")
     if r.get("rating") == "kaufen":
         out.append("Kaufsignal")
         dist = r.get("distBuyZone1Pct")
         if dist is not None and dist <= 3:
             out.append("Kaufzone aktiv")
-    if r.get("isShortCandidate"):
-        out.append("Short-Kandidat")
-    if r.get("sec8kWarn"):
-        out.append("8-K-Warnung")
-    elif r.get("sec8kRecent"):
-        out.append("8-K-Ereignis")
-    if r.get("wsbTrend"):
-        out.append("WSB-Trend")
+    if r.get("isShortCandidate"): out.append("Short-Kandidat")
+    if r.get("sec8kWarn"): out.append("8-K-Warnung")
+    elif r.get("sec8kRecent"): out.append("8-K-Ereignis")
+    if r.get("wsbTrend"): out.append("WSB-Trend")
     return out
 
 
@@ -115,10 +185,7 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
         if base <= 0:
             continue
         bc = closes(e.get("bench"))
-        b0 = None
-        if bc is not None and not bc.empty:
-            v = bc.asof(d0)
-            b0 = float(v) if pd.notna(v) and float(v) > 0 else None
+        b0 = float(bc.asof(d0)) if (bc is not None and not bc.empty and pd.notna(bc.asof(d0)) and float(bc.asof(d0)) > 0) else None
         for h in BACKTEST_HORIZONS:
             if f"r{h}" in e or pos + h >= len(c):
                 continue
@@ -134,7 +201,6 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
 
 
 def build_backtest(entries: list[dict]) -> dict:
-    import statistics
     groups: dict[str, list[dict]] = defaultdict(list)
     for e in entries:
         groups[e["signal"]].append(e)
@@ -155,13 +221,7 @@ def build_backtest(entries: list[dict]) -> dict:
                 cell["hitEx"] = round(100.0 * sum(1 for x in exs if x > 0) / len(exs), 1)
             row[f"h{h}"] = cell
         signals[sig] = row
-    return {
-        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "since": min((e["date"] for e in entries), default=None),
-        "horizons": list(BACKTEST_HORIZONS),
-        "entries": len(entries),
-        "signals": signals,
-    }
+    return {"updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "since": min((e["date"] for e in entries), default=None), "horizons": list(BACKTEST_HORIZONS), "entries": len(entries), "signals": signals}
 
 
 def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL_LOG_FILE) -> None:
@@ -170,20 +230,14 @@ def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL
         if os.path.exists(path):
             with open(path, "r", encoding="utf-8") as f:
                 log = json.load(f)
-    except Exception as e:
-        warn(f"{path} nicht lesbar, starte neu: {e}")
+    except Exception:
         log = {"entries": []}
-    entries = log.get("entries")
-    if not isinstance(entries, list):
-        entries = []
-
+    entries = log.get("entries") if isinstance(log.get("entries"), list) else []
     latest: dict = {}
     for e in entries:
         k = (e.get("ticker"), e.get("signal"))
         if k not in latest or e["date"] > latest[k]:
             latest[k] = e["date"]
-
-    new_cnt = 0
     for r in results:
         sym = r["ticker"]
         df = history_map.get(sym)
@@ -201,44 +255,15 @@ def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL
             ds = d.strftime("%Y-%m-%d")
             entries.append({"date": ds, "ticker": sym, "signal": sig, "bench": bsym, "dir": -1 if sig == "Short-Kandidat" else 1})
             latest[(sym, sig)] = ds
-            new_cnt += 1
-
     cutoff = (pd.Timestamp(datetime.now(timezone.utc).strftime("%Y-%m-%d")) - pd.Timedelta(days=SIGNAL_KEEP_DAYS)).strftime("%Y-%m-%d")
     entries = [e for e in entries if e["date"] >= cutoff]
     evaluate_signal_log(entries, history_map)
-
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump({"entries": entries}, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, path)
-
-    bt = build_backtest(entries)
-    tmp = BACKTEST_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(bt, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, BACKTEST_FILE)
-    done5 = sum(1 for e in entries if "r5" in e)
-    print(f"Rückblick-Log: {len(entries)} Signale ({new_cnt} neu), davon {done5} mit 5-Tage-Ergebnis")
-
-
-# ---------------------------------------------------------------------------
-# Piotroski F-Score (SEC EDGAR, nur US-Aktien mit 10-K). Testsignal ohne Einfluss auf Scores.
-# ---------------------------------------------------------------------------
-PIO_CACHE_FILE = "piotroski_cache.json"
-PIO_CACHE_DAYS = 7
-PIO_MAX_NEW = 40
-PIO_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
-PIO_REVENUE_TAGS = [
-    "Revenues",
-    "RevenueFromContractWithCustomerExcludingAssessedTax",
-    "RevenueFromContractWithCustomerIncludingAssessedTax",
-    "SalesRevenueNet",
-    "SalesRevenueGoodsNet",
-]
-PIO_COST_TAGS = ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"]
-PIO_DEBT_TAGS = ["LongTermDebtNoncurrent", "LongTermDebt"]
-PIO_SHARE_TAGS = ["CommonStockSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"]
-PIO_TEST_KEYS = ["roa", "cfo", "droa", "accrual", "dlever", "dliquid", "shares", "dmargin", "dturn"]
+    os.replace(path + ".tmp", path)
+    with open(BACKTEST_FILE + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(build_backtest(entries), f, ensure_ascii=False, indent=1)
+    os.replace(BACKTEST_FILE + ".tmp", BACKTEST_FILE)
 
 
 def _pio_days(a: str, b: str) -> int:
@@ -312,78 +337,59 @@ def compute_piotroski(facts: dict) -> dict | None:
 
     roa1 = n1 / a1 if n1 is not None and a1 else None
     roa0 = n0 / a0 if n0 is not None and a0 else None
-    if roa1 is not None:
-        t["roa"] = int(roa1 > 0)
-    if c1 is not None:
-        t["cfo"] = int(c1 > 0)
-    if roa1 is not None and roa0 is not None:
-        t["droa"] = int(roa1 > roa0)
-    if c1 is not None and n1 is not None:
-        t["accrual"] = int(c1 > n1)
+    if roa1 is not None: t["roa"] = int(roa1 > 0)
+    if c1 is not None: t["cfo"] = int(c1 > 0)
+    if roa1 is not None and roa0 is not None: t["droa"] = int(roa1 > roa0)
+    if c1 is not None and n1 is not None: t["accrual"] = int(c1 > n1)
 
-    nonfin = bool(ca) and bool(cl)
-    if nonfin and a1 and a0:
+    if bool(ca) and bool(cl) and a1 and a0:
         d1 = debt.get(end) if debt else 0.0
         d0 = _pio_prev(debt, end) if debt else 0.0
         if d1 is not None and d0 is not None:
             t["dlever"] = int(d1 / a1 < d0 / a0)
-    if nonfin:
+    if bool(ca) and bool(cl):
         ca1, cl1, ca0, cl0 = ca.get(end), cl.get(end), _pio_prev(ca, end), _pio_prev(cl, end)
         if all(v for v in (ca1, cl1, ca0, cl0)):
             t["dliquid"] = int(ca1 / cl1 > ca0 / cl0)
-
     if shares:
         s1, s0 = shares.get(end), _pio_prev(shares, end)
         if s1 and s0:
             t["shares"] = int(s1 <= s0 * 1.01)
 
     def margin(e, r):
-        if not r or not e:
-            return None
-        if e in gp:
-            return gp[e] / r
-        if e in cost:
-            return (r - cost[e]) / r
+        if not r or not e: return None
+        if e in gp: return gp[e] / r
+        if e in cost: return (r - cost[e]) / r
         return None
 
     prev_end = next((e for e in rev if 330 <= _pio_days(end, e) <= 400), None)
-    m1 = margin(end, r1)
-    m0 = margin(prev_end, r0)
+    m1, m0 = margin(end, r1), margin(prev_end, r0)
     if m1 is not None and m0 is not None:
         t["dmargin"] = int(m1 > m0)
     if r1 and r0 and a1 and a0:
         t["dturn"] = int(r1 / a1 > r0 / a0)
 
     valid = [v for v in t.values() if v is not None]
-    if len(valid) < 5:
-        return None
-    return {"score": sum(valid), "max": len(valid), "tests": t, "fy": end}
-
-
-def _pio_load_cache() -> dict:
-    try:
-        with open(PIO_CACHE_FILE, encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {}
+    return {"score": sum(valid), "max": len(valid), "tests": t, "fy": end} if len(valid) >= 5 else None
 
 
 def apply_piotroski(results: list[dict]) -> None:
-    """Berechnet den F-Score nur fuer Kandidaten (abverkauft, solide Qualitaet) und Fokuswerte."""
     cands = [
         r for r in results
         if "." not in str(r.get("ticker", ""))
-        and (
-            r.get("is_core")
-            or (r.get("tech_score", 100) <= 35 and r.get("funda_score", 0) >= 55 and (r.get("distHighPct") or 0) <= -15)
-        )
+        and (r.get("is_core") or (r.get("tech_score", 100) <= 35 and r.get("funda_score", 0) >= 55 and (r.get("distHighPct") or 0) <= -15))
     ]
     cands.sort(key=lambda r: r.get("funda_score", 0), reverse=True)
     cands = cands[:150]
     if not cands:
-        print("Piotroski: keine Kandidaten")
         return
-    cache = _pio_load_cache()
+    cache = {}
+    try:
+        if os.path.exists(PIO_CACHE_FILE):
+            with open(PIO_CACHE_FILE, encoding="utf-8") as f:
+                cache = json.load(f)
+    except Exception:
+        cache = {}
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     todo = []
     for item in cands:
@@ -393,7 +399,6 @@ def apply_piotroski(results: list[dict]) -> None:
             item["piotroski"] = entry.get("data")
         if not entry or _pio_days(today, entry.get("checked", "2000-01-01")) >= PIO_CACHE_DAYS:
             todo.append((sym, item))
-    done = fail = 0
     if todo:
         ciks = _load_sec_cik_map()
         for sym, item in todo[:PIO_MAX_NEW]:
@@ -404,150 +409,18 @@ def apply_piotroski(results: list[dict]) -> None:
             try:
                 resp = requests.get(PIO_FACTS_URL.format(cik=cik), headers=SEC_HEADERS, timeout=40)
                 if resp.status_code == 429:
-                    print("Piotroski: SEC HTTP 429, weitere Abrufe in diesem Lauf gestoppt")
                     break
-                if resp.status_code != 200:
-                    cache[sym] = {"checked": today, "data": None}
-                    continue
-                data = compute_piotroski(resp.json().get("facts") or {})
+                data = compute_piotroski(resp.json().get("facts") or {}) if resp.status_code == 200 else None
                 cache[sym] = {"checked": today, "data": data}
                 item["piotroski"] = data
-                done += 1
             except Exception:
-                fail += 1
+                pass
             time.sleep(0.25)
         try:
             with open(PIO_CACHE_FILE, "w", encoding="utf-8") as f:
                 json.dump(cache, f, ensure_ascii=False)
-        except Exception as e:
-            print(f"Piotroski: Cache nicht gespeichert ({e!r})")
-    have = sum(1 for r in cands if r.get("piotroski"))
-    print(f"Piotroski: {have} von {len(cands)} Kandidaten mit F-Score ({done} neu, {fail} Fehler, {max(0, len(todo) - PIO_MAX_NEW)} offen)")
-
-
-# ---------------------------------------------------------------------------
-# Catalyst-Events, Score-Aufschlüsselung, Conviction-Score & Investment-These
-# ---------------------------------------------------------------------------
-CATALYST_EVENT_PATTERNS = {
-    "share_buyback": (
-        "Aktienrückkauf (Buyback)",
-        re.compile(r"\b(share buyback|stock buyback|buyback program|share repurchase|repurchase program|aktienrückkauf)\b", re.I),
-    ),
-    "spin_off": (
-        "Spin-off / Abspaltung",
-        re.compile(r"\b(spin-?off|spinoff|carve-?out|split-?off|abspaltung)\b", re.I),
-    ),
-    "new_ceo": (
-        "CEO- / Führungswechsel",
-        re.compile(r"\b(names .{0,40} new ceo|appoints .{0,40} ceo|new chief executive|ceo transition|ceo step(?:s|ping) down|ceo to retire|vorstandswechsel|neuer ceo)\b", re.I),
-    ),
-}
-
-
-def _check_structured_insider_buying(sym: str) -> bool:
-    """Prüft strukturierte Insider-Käufe über yfinance (ohne harten Fehler bei fehlenden Daten)."""
-    if not sym or "." in sym:
-        return False
-    try:
-        t = yf.Ticker(sym)
-        ip = getattr(t, "insider_purchases", None)
-        if ip is not None and not getattr(ip, "empty", True):
-            for _, row in ip.iterrows():
-                label = " ".join(str(v) for v in row.values if v is not None).lower()
-                if "purchase" in label or "buy" in label:
-                    nums = [float(v) for v in row.values if isinstance(v, (int, float)) and not math.isnan(float(v))]
-                    if any(n > 0 for n in nums):
-                        return True
-        it = getattr(t, "insider_transactions", None)
-        if it is not None and not getattr(it, "empty", True):
-            cols = {str(c).lower(): c for c in it.columns}
-            txt_col = cols.get("transaction") or cols.get("text") or cols.get("type")
-            if txt_col:
-                for val in it[txt_col].head(12).dropna().astype(str):
-                    vl = val.lower()
-                    if "purchase" in vl or "buy" in vl:
-                        return True
-    except Exception:
-        return False
-    return False
-
-
-def detect_catalyst_events(item: dict) -> dict:
-    news_items = item.get("news") or []
-    upgrade_str = str(item.get("latestUpgrade") or "")
-    text_parts = [str(n.get("title") or "") for n in news_items if isinstance(n, dict) and n.get("title")]
-    if upgrade_str:
-        text_parts.append(upgrade_str)
-    combined_text = " ".join(text_parts)
-
-    # 1. Analyst Upgrade
-    upg_upper = upgrade_str.upper()
-    has_upgrade = bool(
-        upgrade_str
-        and ("UPGRADE" in upg_upper or "OUTPERFORM" in upg_upper or "OVERWEIGHT" in upg_upper or "BUY" in upg_upper)
-        and "DOWNGRADE" not in upg_upper
-    )
-
-    # 2. Share Buyback
-    has_buyback = bool(CATALYST_EVENT_PATTERNS["share_buyback"][1].search(combined_text))
-
-    # 3. Spin-off
-    has_spinoff = bool(CATALYST_EVENT_PATTERNS["spin_off"][1].search(combined_text))
-
-    # 4. New CEO / Leadership change (via news or SEC 8-K item 5.02)
-    has_new_ceo = bool(CATALYST_EVENT_PATTERNS["new_ceo"][1].search(combined_text))
-    if not has_new_ceo:
-        for n in news_items:
-            if isinstance(n, dict) and n.get("publisher") == SEC_PUBLISHER and "5.02" in str(n.get("title") or ""):
-                has_new_ceo = True
-                break
-
-    # 5. Insider Buying (strukturierte Daten falls vorhanden + SEC/News-Muster)
-    has_insider_buying = bool(
-        re.search(r"\b(insider buying|insider purchase(?:s|d)?|form 4|director buys|ceo buys|cfo buys)\b", combined_text, re.I)
-    )
-    if not has_insider_buying and (item.get("is_core") or item.get("rating") == "kaufen" or has_buyback or has_upgrade):
-        has_insider_buying = _check_structured_insider_buying(str(item.get("ticker") or ""))
-
-    events = {
-        "insider_buying": has_insider_buying,
-        "share_buyback": has_buyback,
-        "analyst_upgrade": has_upgrade,
-        "spin_off": has_spinoff,
-        "new_ceo": has_new_ceo,
-    }
-
-    labels = []
-    if has_insider_buying:
-        labels.append("Insiderkauf")
-    if has_buyback:
-        labels.append("Aktienrückkauf")
-    if has_upgrade:
-        labels.append("Analysten-Upgrade")
-    if has_spinoff:
-        labels.append("Spin-off")
-    if has_new_ceo:
-        labels.append("CEO-Wechsel")
-
-    # Event-Score (0-100) nach den 5 Katalysator-Ereignissen
-    ev_score = 0
-    if has_insider_buying:
-        ev_score += 30
-    if has_buyback:
-        ev_score += 25
-    if has_upgrade:
-        ev_score += 15
-    if has_spinoff:
-        ev_score += 25
-    if has_new_ceo:
-        ev_score += 10
-    ev_score = max(0, min(100, ev_score))
-
-    return {
-        "events": events,
-        "labels": labels,
-        "event_score": ev_score,
-    }
+        except Exception:
+            pass
 
 
 def build_investment_thesis(item: dict) -> list[str]:
@@ -574,22 +447,18 @@ def build_investment_thesis(item: dict) -> list[str]:
             thesis.append("Gesunder Rücksetzer im übergeordneten Aufwärtstrend (über SMA 200)")
         elif item.get("status") == "Boden-Check":
             thesis.append("Bodenbildung im Fokus – Bestätigung abwarten")
-
         if funda >= 75:
             thesis.append(f"Überdurchschnittliche Fundamentaldaten (Funda {funda})")
         elif funda >= 60:
             thesis.append(f"Solide Fundamentalqualität (Funda {funda})")
 
-    topic = item.get("catalystTopic")
-    if topic:
-        thesis.append(f"Thema / Narrativ: {topic}")
-
+    if item.get("catalystTopic"):
+        thesis.append(f"Thema / Narrativ: {item['catalystTopic']}")
     if item.get("latestUpgrade"):
         thesis.append(f"Analysten-Update: {item['latestUpgrade']}")
-
     if item.get("stocktwitsTrending"):
         rk = item.get("stocktwitsRank")
-        thesis.append(f"Steigende Aufmerksamkeit auf Stocktwits" + (f" (Rang #{rk})" if rk else ""))
+        thesis.append("Steigende Aufmerksamkeit auf Stocktwits" + (f" (Rang #{rk})" if rk else ""))
     elif item.get("wsbTrend"):
         thesis.append("Erhöhte Aktivität im Reddit / WSB-Umfeld")
 
@@ -613,7 +482,6 @@ def build_investment_thesis(item: dict) -> list[str]:
     ev_labels = detect_catalyst_events(item).get("labels") or []
     if ev_labels:
         thesis.append("Katalysator-Ereignisse: " + ", ".join(ev_labels))
-
     return thesis[:5]
 
 
@@ -623,8 +491,7 @@ def compute_conviction_score(item: dict, breakdown: dict | None = None) -> int:
     bd = breakdown if isinstance(breakdown, dict) else (item.get("score_breakdown") or {})
     catalyst = float(bd.get("catalyst") if bd.get("catalyst") is not None else 20.0)
     sentiment = float(bd.get("sentiment") if bd.get("sentiment") is not None else 40.0)
-    raw = 0.35 * tech + 0.30 * funda + 0.20 * catalyst + 0.15 * sentiment
-    return max(0, min(100, int(round(raw))))
+    return max(0, min(100, int(round(0.35 * tech + 0.30 * funda + 0.20 * catalyst + 0.15 * sentiment))))
 
 
 def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
@@ -641,172 +508,89 @@ def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
     vol_ratio = float(item.get("volRatio") if item.get("volRatio") is not None else 1.0)
     funda = int(item.get("funda_score") if item.get("funda_score") is not None else 50)
 
-    # 1. Trend (0-100)
-    trend = 15
-    if price > sma50:
-        trend += 28
-    if price > sma200:
-        trend += 28
-    if sma50 > sma200:
-        trend += 12
-    if sma50_rising:
-        trend += 9
-    if dist_52w >= -10:
-        trend += 8
-    elif dist_52w >= -20:
-        trend += 4
+    trend = 15 + (28 if price > sma50 else 0) + (28 if price > sma200 else 0) + (12 if sma50 > sma200 else 0) + (9 if sma50_rising else 0) + (8 if dist_52w >= -10 else (4 if dist_52w >= -20 else 0))
     trend = max(0, min(100, trend))
 
-    # 2. Qualität (0-100)
     quality = funda
     pio = item.get("piotroski")
     if isinstance(pio, dict) and pio.get("max"):
-        pio_ratio = pio.get("score", 0) / pio["max"]
-        if pio_ratio >= 0.75:
-            quality += 6
-        elif pio_ratio < 0.45:
-            quality -= 6
+        ratio = pio.get("score", 0) / pio["max"]
+        quality += 6 if ratio >= 0.75 else (-6 if ratio < 0.45 else 0)
     quality = max(0, min(100, int(round(quality))))
 
-    # 3. Momentum (0-100)
     momentum = 25
-    if rs_3m > 0:
-        momentum += min(30, int(round(rs_3m * 1.5)))
-    elif rs_3m < -10:
-        momentum -= 12
-    if ret20d >= 10:
-        momentum += 14
-    elif ret20d >= 3:
-        momentum += 7
-    elif ret20d < -8:
-        momentum -= 8
-    if 48 <= rsi <= 68:
-        momentum += 14
-    elif 40 <= rsi < 48 or 68 < rsi <= 75:
-        momentum += 7
-    elif rsi < 32:
-        momentum -= 6
-    if ud_vol >= 1.3:
-        momentum += 12
-    elif ud_vol >= 1.1:
-        momentum += 6
-    elif ud_vol < 0.85:
-        momentum -= 6
-    if vol_ratio >= 1.35 and ret5d > 0:
-        momentum += 5
+    if rs_3m > 0: momentum += min(30, int(round(rs_3m * 1.5)))
+    elif rs_3m < -10: momentum -= 12
+    if ret20d >= 10: momentum += 14
+    elif ret20d >= 3: momentum += 7
+    elif ret20d < -8: momentum -= 8
+    if 48 <= rsi <= 68: momentum += 14
+    elif 40 <= rsi < 48 or 68 < rsi <= 75: momentum += 7
+    elif rsi < 32: momentum -= 6
+    if ud_vol >= 1.3: momentum += 12
+    elif ud_vol >= 1.1: momentum += 6
+    elif ud_vol < 0.85: momentum -= 6
+    if vol_ratio >= 1.35 and ret5d > 0: momentum += 5
     momentum = max(0, min(100, momentum))
 
-    # 4. Katalysator (0-100)
     catalyst = 20
     ano = item.get("anomalyLevel") or ""
-    if ano == "Alarm":
-        catalyst += 35
-    elif ano == "Anomalie":
-        catalyst += 24
-    elif ano == "Früh":
-        catalyst += 15
+    if ano == "Alarm": catalyst += 35
+    elif ano == "Anomalie": catalyst += 24
+    elif ano == "Früh": catalyst += 15
     bu = item.get("buildupLevel") or ""
-    if bu == "Aufgeladen":
-        catalyst += 22
-    elif bu == "Aufbau":
-        catalyst += 12
-    if item.get("newsCatalyst"):
-        catalyst += 18
-    if item.get("sec8kRecent"):
-        catalyst += (-10 if item.get("sec8kWarn") else 12)
-    if item.get("latestUpgrade"):
-        catalyst += 10
+    if bu == "Aufgeladen": catalyst += 22
+    elif bu == "Aufbau": catalyst += 12
+    if item.get("newsCatalyst"): catalyst += 18
+    if item.get("sec8kRecent"): catalyst += (-10 if item.get("sec8kWarn") else 12)
+    if item.get("latestUpgrade"): catalyst += 10
     news_cnt = len(item.get("news") or [])
-    if news_cnt >= 2:
-        catalyst += 8
-    elif news_cnt == 1:
-        catalyst += 4
+    catalyst += 8 if news_cnt >= 2 else (4 if news_cnt == 1 else 0)
     ev_info = detect_catalyst_events(item)
     if ev_info["event_score"] > 0:
         catalyst = max(catalyst, min(100, catalyst + int(round(ev_info["event_score"] * 0.45))))
     catalyst = max(0, min(100, catalyst))
 
-    # 5. Sentiment (0-100)
     sentiment = 40
     if item.get("stocktwitsTrending"):
-        st_rank = item.get("stocktwitsRank")
-        if isinstance(st_rank, int) and st_rank <= 5:
-            sentiment += 32
-        elif isinstance(st_rank, int) and st_rank <= 15:
-            sentiment += 24
-        else:
-            sentiment += 16
+        rk = item.get("stocktwitsRank")
+        sentiment += 32 if (isinstance(rk, int) and rk <= 5) else (24 if (isinstance(rk, int) and rk <= 15) else 16)
     if item.get("wsbTrend"):
-        wsb_score = item.get("wsbScore")
-        if isinstance(wsb_score, (int, float)) and wsb_score < -0.1:
-            sentiment -= 8
-        else:
-            sentiment += 16
+        ws = item.get("wsbScore")
+        sentiment += -8 if (isinstance(ws, (int, float)) and ws < -0.1) else 16
     rec = str(item.get("analystRec") or "").upper()
-    if rec in ("STRONG_BUY", "BUY"):
-        sentiment += 14
-    elif rec in ("UNDERPERFORM", "SELL"):
-        sentiment -= 14
-    if ud_vol >= 1.25:
-        sentiment += 8
-    elif ud_vol <= 0.8:
-        sentiment -= 8
+    if rec in ("STRONG_BUY", "BUY"): sentiment += 14
+    elif rec in ("UNDERPERFORM", "SELL"): sentiment -= 14
+    if ud_vol >= 1.25: sentiment += 8
+    elif ud_vol <= 0.8: sentiment -= 8
     sentiment = max(0, min(100, sentiment))
 
-    breakdown = {
-        "trend": trend,
-        "quality": quality,
-        "momentum": momentum,
-        "catalyst": catalyst,
-        "sentiment": sentiment,
-    }
-
+    breakdown = {"trend": trend, "quality": quality, "momentum": momentum, "catalyst": catalyst, "sentiment": sentiment}
     reasons = []
-    if price > sma50 and price > sma200 and sma50_rising:
-        reasons.append("Trend über steigendem SMA 50/200")
-    elif price > sma50:
-        reasons.append("Kurs über SMA 50")
-    elif price < sma50 and price < sma200:
-        reasons.append("Unter SMA 50/200")
-
-    if rs_3m >= 8:
-        reasons.append(f"Starke RS 3M (+{rs_3m:.0f}%)")
-    elif rs_3m > 0:
-        reasons.append(f"Outperformer (RS +{rs_3m:.0f}%)")
-    elif rs_3m <= -10:
-        reasons.append(f"Schwache RS ({rs_3m:.0f}%)")
-
-    if quality >= 75:
-        reasons.append(f"Hohe Qualität ({quality})")
-    elif item.get("cashBurn"):
-        reasons.append("Cash-Burn beachten")
-
-    if ano in ("Alarm", "Anomalie"):
-        reasons.append(f"Volumen-/Kurs-{ano}")
-    elif bu == "Aufgeladen":
-        reasons.append("Kompression aufgeladen")
-    elif item.get("newsCatalyst"):
-        reasons.append(f"News-Catalyst ({item.get('catalystTopic') or 'Aktiv'})")
-
+    if price > sma50 and price > sma200 and sma50_rising: reasons.append("Trend über steigendem SMA 50/200")
+    elif price > sma50: reasons.append("Kurs über SMA 50")
+    elif price < sma50 and price < sma200: reasons.append("Unter SMA 50/200")
+    if rs_3m >= 8: reasons.append(f"Starke RS 3M (+{rs_3m:.0f}%)")
+    elif rs_3m > 0: reasons.append(f"Outperformer (RS +{rs_3m:.0f}%)")
+    elif rs_3m <= -10: reasons.append(f"Schwache RS ({rs_3m:.0f}%)")
+    if quality >= 75: reasons.append(f"Hohe Qualität ({quality})")
+    elif item.get("cashBurn"): reasons.append("Cash-Burn beachten")
+    if ano in ("Alarm", "Anomalie"): reasons.append(f"Volumen-/Kurs-{ano}")
+    elif bu == "Aufgeladen": reasons.append("Kompression aufgeladen")
+    elif item.get("newsCatalyst"): reasons.append(f"News-Catalyst ({item.get('catalystTopic') or 'Aktiv'})")
     if item.get("stocktwitsTrending"):
         rk = item.get("stocktwitsRank")
         reasons.append(f"Stocktwits Trending{f' #{rk}' if rk else ''}")
-    elif item.get("wsbTrend"):
-        reasons.append("Reddit/WSB-Aktivität")
-    elif rec in ("STRONG_BUY", "BUY"):
-        reasons.append("Analysten-Votum Buy")
-
-    ev_labels = detect_catalyst_events(item).get("labels") or []
-    for lbl in ev_labels[:2]:
-        if lbl not in reasons:
-            reasons.append(f"Event: {lbl}")
-
+    elif item.get("wsbTrend"): reasons.append("Reddit/WSB-Aktivität")
+    elif rec in ("STRONG_BUY", "BUY"): reasons.append("Analysten-Votum Buy")
+    for lbl in (ev_info.get("labels") or [])[:2]:
+        tag = f"Event: {lbl}"
+        if tag not in reasons:
+            reasons.append(tag)
     return breakdown, reasons[:5]
 
 
-
 def enrich_stock_scores_and_thesis(item: dict, smallcap_set: set[str]) -> None:
-    """Ergänzt Small-Cap-Flag, Katalysator-Events, Teil-Scores, Conviction und Investment-These."""
     item["smallcap"] = item["ticker"] in smallcap_set
     ev_data = detect_catalyst_events(item)
     item["catalyst_events"] = ev_data["events"]

@@ -322,7 +322,7 @@ def surge_alert(s, today):
         det.append("📜 " + h)
     parts += [details(det), foot()]
     prio = 30 + q.pts * 2 + (3 if grade == "🟢" else 0)
-    return {"key": f"surge|{s['ticker']}|{today}", "prio": prio, "text": join(parts)}
+    return {"key": f"surge|{s['ticker']}|{today}", "prio": prio, "text": join(parts), "stock": s, "kind": "surge"}
 
 
 def swing_alert(s, week):
@@ -381,7 +381,7 @@ def swing_alert(s, week):
         det.append("📜 " + h)
     parts += [details(det), foot()]
     prio = 20 + q.pts * 2 + (3 if grade == "🟢" else 0)
-    return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": join(parts)}
+    return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": join(parts), "stock": s, "kind": "swing"}
 
 
 def charged_alert(s, week):
@@ -424,7 +424,7 @@ def charged_alert(s, week):
     if h:
         det.append("📜 " + h)
     parts += [details(det), foot()]
-    return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + q.pts * 2, "text": join(parts)}
+    return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + q.pts * 2, "text": join(parts), "stock": s, "kind": "charged"}
 
 
 def short_alert(s, week):
@@ -484,7 +484,7 @@ def short_alert(s, week):
         det.append("📜 " + h)
     parts += [details(det), foot("Short-Verluste sind theoretisch unbegrenzt.")]
     prio = 15 + q.pts * 2
-    return {"key": f"short|{s['ticker']}|{week}", "prio": prio, "text": join(parts)}
+    return {"key": f"short|{s['ticker']}|{week}", "prio": prio, "text": join(parts), "stock": s, "kind": "short"}
 
 
 def build_signals():
@@ -554,6 +554,39 @@ def send(text):
         return False
 
 
+CHARTS = os.environ.get("TELEGRAM_CHARTS", "1") != "0"
+ANALYSIS = os.environ.get("TELEGRAM_ANALYSIS", "1") != "0"
+
+
+def make_chart(a):
+    """PNG-Bytes der Chart-Karte oder None (ohne matplotlib/Daten laeuft alles als reiner Text weiter)."""
+    if not CHARTS or not a.get("stock"):
+        return None
+    try:
+        import chart_card
+        ohlc = None if DRY_RUN else chart_card.fetch_ohlc(a["stock"]["ticker"])
+        return chart_card.render(a["stock"], a["kind"], ohlc=ohlc)
+    except Exception as ex:
+        print(f"Chart übersprungen: {type(ex).__name__}: {str(ex)[:100]}")
+        return None
+
+
+def send_photo(png, caption):
+    if DRY_RUN:
+        print(f"[FOTO] {len(png)} Bytes · {caption}\n")
+        return True
+    try:
+        resp = requests.post(f"https://api.telegram.org/bot{TOKEN}/sendPhoto",
+                             data={"chat_id": CHAT_ID, "caption": caption[:1000]},
+                             files={"photo": ("chart.png", png, "image/png")}, timeout=40)
+        if resp.status_code != 200:
+            print(f"Telegram Foto HTTP {resp.status_code}: {resp.text[:120]}")
+        return resp.status_code == 200
+    except Exception as ex:
+        print(f"Telegram Foto Fehler: {type(ex).__name__}")
+        return False
+
+
 def age_days(iso, now):
     try:
         return (now - datetime.fromisoformat(iso)).days
@@ -583,7 +616,18 @@ def main():
     print(f"Telegram: {len(todo)} neue Signale, sende höchstens {MAX_PER_RUN}")
     ok = 0
     for a in todo[:MAX_PER_RUN]:
+        png = make_chart(a)
+        if png:
+            send_photo(png, plain(a["text"]).split("\n")[0] + " · " + plain(a["text"]).split("\n")[1])
+            time.sleep(0.6)
         if send(a["text"] if len(a["text"]) <= 3900 else a["text"][:3900].rsplit("\n\n", 1)[0]):
+            if ANALYSIS and a.get("stock") and a.get("kind"):
+                try:
+                    import analyse_vorlage
+                    time.sleep(0.6)
+                    send(analyse_vorlage.build(a["stock"], a["kind"], REGIME, STAND))
+                except Exception as ex:
+                    print(f"Analyse übersprungen: {type(ex).__name__}: {str(ex)[:100]}")
             sent[a["key"]] = now.isoformat()
             ok += 1
         time.sleep(1.1)

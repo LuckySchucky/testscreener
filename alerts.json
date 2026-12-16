@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T03:04:40.788034+00:00",
+ "generated": "2026-12-16T06:51:29.834694+00:00",
  "alerts": [
   {
    "key": "anomaly|BRVE|2026-12-16",
@@ -27,9 +27,9 @@
    "text": "Alarm: Pasqal Holding SA (PSQL) 6.24 USD · Volumen 6.1x, Tag +30 %"
   },
   {
-   "key": "focus|RMD|2026-12-16",
+   "key": "focus|VRSK|2026-12-16",
    "prio": 3,
-   "text": "Neu in Fokus: ResMed Inc. (RMD) 239.58 USD · Score 89.4 · Zone 230.91 – 240.43 · CRV 2.68"
+   "text": "Neu in Fokus: Verisk Analytics, Inc. (VRSK) 211.84 USD · Score 89.2 · Zone 190.77 – 198.64 · CRV 3.03"
   },
   {
    "key": "anomaly|RCEL|2026-12-16",

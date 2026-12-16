@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T22:02:55.041349+00:00",
+ "generated": "2026-12-16T22:27:00.084299+00:00",
  "alerts": [
   {
    "key": "anomaly|ALKS|2026-12-16",
@@ -22,44 +22,19 @@
    "text": "Alarm: Worthington Enterprises, Inc. (WOR) 64.95 USD · Volumen 4.4x, Tag +20 %, nahe 52W-Hoch"
   },
   {
-   "key": "anomaly|CRTO|2026-12-16",
-   "prio": 4,
-   "text": "Alarm: Criteo S.A. (CRTO) 26.52 USD · Volumen 10.2x, Tag +6 %, neues 52W-Hoch"
-  },
-  {
    "key": "anomaly|IMMR|2026-12-16",
    "prio": 4,
    "text": "Alarm: Immersion Corporation (IMMR) 8.05 USD · Volumen 7.0x, Tag +4 %, neues 52W-Hoch"
   },
   {
+   "key": "anomaly|CRTO|2026-12-16",
+   "prio": 4,
+   "text": "Alarm: Criteo S.A. (CRTO) 26.52 USD · Volumen 10.2x, Tag +6 %, neues 52W-Hoch"
+  },
+  {
    "key": "anomaly|XENE|2026-12-16",
    "prio": 4,
    "text": "Alarm: Xenon Pharmaceuticals Inc. (XENE) 52.86 USD · Volumen 5.9x, Tag +25 %"
-  },
-  {
-   "key": "focus|FOXA|2026-12-16",
-   "prio": 3,
-   "text": "Neu in Fokus: Fox Corporation (FOXA) 69.06 USD · Score 94.6 · Zone 64.31 – 66.96 · CRV 3.49"
-  },
-  {
-   "key": "focus|RKT|2026-12-16",
-   "prio": 3,
-   "text": "Neu in Fokus: Rocket Companies, Inc. (RKT) 15.52 USD · Score 80.0 · Zone 13.06 – 13.6 · CRV 8.62"
-  },
-  {
-   "key": "focus|LMT|2026-12-16",
-   "prio": 3,
-   "text": "Neu in Fokus: Lockheed Martin Corporation (LMT) 578.3 USD · Score 75.0 · Zone 567.02 – 590.4 · CRV 3.13"
-  },
-  {
-   "key": "focus|RSG|2026-12-16",
-   "prio": 3,
-   "text": "Neu in Fokus: Republic Services, Inc. (RSG) 241.58 USD · Score 75.0 · Zone 234.63 – 244.31 · CRV 1.72"
-  },
-  {
-   "key": "focus|SPGI|2026-12-16",
-   "prio": 3,
-   "text": "Neu in Fokus: S&P Global Inc. (SPGI) 448.22 USD · Score 72.6 · Zone 437.61 – 455.65 · CRV 3.43"
   },
   {
    "key": "anomaly|RYTM|2026-12-16",

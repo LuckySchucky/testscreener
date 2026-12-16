@@ -1,3 +1,4 @@
+import html
 import json
 import os
 import re
@@ -6,6 +7,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import requests
+from urllib.parse import quote
 
 DATA_FILE = "data.json"
 ALERTS_FILE = "alerts.json"
@@ -83,6 +85,67 @@ def earn_delta(s):
         return d if isinstance(d, int) else None
 
 
+def e(x):
+    return html.escape(str(x), quote=False)
+
+
+def bar(pts, mx):
+    return "▰" * int(pts) + "▱" * max(0, int(mx) - int(pts))
+
+
+def head(icon, kind, s, p, cur):
+    link = f'<a href="https://finance.yahoo.com/quote/{quote(str(s["ticker"]))}">Chart</a>'
+    return f"{icon} <b>{e(kind)}</b>\n<b>{e(s.get('name') or s['ticker'])}</b> · <code>{e(s['ticker'])}</code>\n💰 <b>{e(px(p, cur))}</b> · {link}"
+
+
+def vtext(v, grade=""):
+    v = (v or "").strip()
+    if not grade and v[:1] in ("🟢", "🟡", "🔴"):
+        grade, v = v[0], v[1:].strip()
+    hd, _, tail = v.partition(": ")
+    if not tail:
+        hd, tail = v, ""
+    out = f"{grade} <b>{e(hd)}</b>"
+    if tail:
+        out += f"\n<i>{e(tail[:1].upper() + tail[1:])}</i>"
+    return out
+
+
+def qline(q):
+    return f"Qualität <code>{bar(q.pts, q.max)}</code> <b>{q.pts}/{q.max}</b>\n✔ " + " · ".join(e(w) for w in q.why[:6])
+
+
+def pre(rows):
+    w = max(len(k) for k, _ in rows) + 2
+    return "<pre>" + "\n".join(e(k.ljust(w) + v) for k, v in rows) + "</pre>"
+
+
+def plan_rows(lo, hi, stop, target, cur):
+    mid = (lo + hi) / 2.0
+    risk = mid - stop
+    if risk <= 0:
+        return []
+    crv = (target - mid) / risk
+    entry = px(lo) if abs(hi - lo) < 1e-9 else px(lo) + " – " + px(hi)
+    return [("Einstieg", entry), ("Stopp", px(stop)), ("Ziel", f"{px(target)}  (CRV 1:{de(crv, 1)})"),
+            ("Risiko", f"{de(risk, 2)} {cur} je Aktie"),
+            ("Menge", f"≈ {int(RISK_EXAMPLE // risk)} Stück bei {de(RISK_EXAMPLE, 0)} {cur} Risiko")]
+
+
+def details(items):
+    items = [x for x in items if x]
+    return "<blockquote expandable>" + "\n".join(e(x) for x in items) + "</blockquote>" if items else ""
+
+
+def foot(extra=""):
+    return (f"⚠️ {e(extra)}\n" if extra else "") + f"<i>Stand {e(STAND)} · {e(FOOTER)}</i>"
+
+
+def join(parts):
+    return "\n\n".join(p for p in parts if p)
+
+
+
 class Q:
     """Zählt bestätigende Merkmale. Das ist keine statistische Wahrscheinlichkeit, sondern eine Übereinstimmungszahl."""
 
@@ -131,7 +194,10 @@ def eps_line(s):
     p = num(s.get("epsSurprisePct"))
     if p is None:
         return ""
-    t = f"Letzte Zahlen: {'+' if p >= 0 else ''}{de(p, 1)} % gegen Schätzung"
+    if abs(p) > 100:
+        t = "Letzte Zahlen: deutlich " + ("über" if p > 0 else "unter") + " Schätzung (Abweichung über 100 %, kleine Basis)"
+    else:
+        t = f"Letzte Zahlen: {'+' if p >= 0 else ''}{de(p, 1)} % gegen Schätzung"
     b = s.get("epsBeats")
     if isinstance(b, int):
         t += f" · {b} von 4 Quartalen über Schätzung"
@@ -221,45 +287,42 @@ def surge_alert(s, today):
     if not q.ok():
         return None
 
-    lines = [f"🚀 ANSTIEG · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
-    why = []
+    bits = []
     if dr is not None:
-        why.append(f"Tag +{de(dr, 0)} %")
+        bits.append(f"Tag +{de(dr, 0)} %")
     if r5 is not None:
-        why.append(f"5 Tage {de(r5, 1)} %")
-    why.append(f"Volumen {de(vr, 1)}x")
-    lines.append("Warum: " + " · ".join(why))
-    lines.append(q.line())
-    if eps_line(s):
-        lines.append(eps_line(s))
-    if earn_done:
-        lines.append("Anlass: Quartalszahlen bereits gemeldet, der Anstieg ist vermutlich die Reaktion. Das Gap-Risiko ist vorbei, danach folgen oft Rücksetzer oder Fortsetzung")
-    if trend_txt:
-        lines.append(trend_txt)
+        bits.append(f"5 Tage {de(r5, 1)} %")
+    bits.append(f"Volumen {de(vr, 1)}x")
+    parts = [head("🚀", "ANSTIEG", s, p, cur), vtext(verdict, grade), "📈 " + " · ".join(bits), qline(q)]
     if p and atr and grade != "🔴":
         lo, hi = p - 1.0 * atr, p - 0.5 * atr
         stop = lo - 0.5 * atr
         target = (lo + hi) / 2.0 + 2.0 * ((lo + hi) / 2.0 - stop)
-        pl, _ = plan_line("Plan bei Rücksetzer", lo, hi, stop, target, cur)
-        lines += pl
-        lines.append(f"Ungültig, wenn der Kurs unter {px(stop)} schließt oder der Anstieg ohne Volumen ausläuft")
-    lines.append(("Art: Daytrade möglich (hohe Schwankung, viel Volumen)" if daytrade else "Art: eher Swing, für Daytrade zu wenig Schwankung oder Volumen")
-                 + f" · Ø-Vol. {de(av / 1e6, 2)} Mio.")
+        rows = plan_rows(lo, hi, stop, target, cur)
+        if rows:
+            parts.append("<b>Plan bei Rücksetzer</b>\n" + pre(rows))
+            parts.append(f"⛔ Ungültig unter {e(px(stop))} (Schlusskurs) oder wenn der Anstieg ohne Volumen ausläuft")
+    det = []
+    if eps_line(s):
+        det.append("🧾 " + eps_line(s))
+    if earn_done:
+        det.append("🗓 Quartalszahlen bereits gemeldet: Der Anstieg ist vermutlich die Reaktion, das Gap-Risiko ist vorbei.")
+    if trend_txt:
+        det.append("📐 " + trend_txt)
+    det.append(("⚡ Daytrade möglich (hohe Schwankung, viel Volumen)" if daytrade else "⏱ Eher Swing, für Daytrade zu wenig Schwankung oder Volumen") + f" · Ø-Vol. {de(av / 1e6, 2)} Mio.")
     if s.get("stocktwitsTrending") or s.get("wsbTrend"):
-        lines.append("Social-Trend aktiv (Stocktwits/WSB), Hype-Risiko")
+        det.append("🔥 Social-Trend aktiv (Stocktwits/WSB), Hype-Risiko")
     if d is not None and 2 <= d <= 7:
-        lines.append(f"Earnings in {d} Tagen")
+        det.append(f"🗓 Earnings in {d} Tagen")
     n = first_news(s)
     if n:
-        lines.append(f"News: {n}")
+        det.append("📰 " + n)
     h = hist_line("Anomalie-Alarm", "h5")
     if h:
-        lines.append(h)
-    if STAND:
-        lines.append(f"Datenstand: {STAND}")
-    lines.append(FOOTER)
+        det.append("📜 " + h)
+    parts += [details(det), foot()]
     prio = 30 + q.pts * 2 + (3 if grade == "🟢" else 0)
-    return {"key": f"surge|{s['ticker']}|{today}", "prio": prio, "text": "\n".join(lines)}
+    return {"key": f"surge|{s['ticker']}|{today}", "prio": prio, "text": join(parts)}
 
 
 def swing_alert(s, week):
@@ -294,32 +357,31 @@ def swing_alert(s, week):
         return None
     sz = s.get("sellZoneMid")
     target = num(sz) if num(sz) else None
-    lines = [f"🎯 SWING-SETUP · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", f"{grade} {verdict}"]
-    lines.append(f"Warum: {s.get('setuplabel') or 'Setup'} · Tech {de(tech, 0)} / Funda {de(s.get('fundascore'), 0)} · RSI {de(rsi, 0)}")
-    lines.append(q.line())
-    if eps_line(s):
-        lines.append(eps_line(s))
-    if lt_line(s):
-        lines.append(lt_line(s))
-    if target:
-        pl, _ = plan_line("Plan", zlo, zhi, stop, target, cur)
-        lines += pl
+    parts = [head("🎯", "SWING-SETUP", s, p, cur), vtext(verdict, grade),
+             f"📊 {e(s.get('setuplabel') or 'Setup')} · Tech <b>{de(tech, 0)}</b> · Funda <b>{de(s.get('fundascore'), 0)}</b> · RSI <b>{de(rsi, 0)}</b>",
+             qline(q)]
+    rows = plan_rows(zlo, zhi, stop, target, cur) if target else []
+    if rows:
+        parts.append("<b>Plan</b>\n" + pre(rows))
     else:
-        lines.append(f"Plan: Einstieg {px(zlo)}–{px(zhi)} · Stopp {px(stop)} · Ziel {s.get('sellZone')}")
-    lines.append(f"Ungültig, wenn der Kurs unter {px(stop)} schließt. Haltedauer: {s.get('swingDays') or 'einige Tage bis Wochen'}")
+        parts.append(f"<b>Plan</b>\n" + pre([("Einstieg", f"{px(zlo)} – {px(zhi)}"), ("Stopp", px(stop)), ("Ziel", str(s.get("sellZone")))]))
+    parts.append(f"⛔ Ungültig unter {e(px(stop))} (Schlusskurs)\n⏱ Haltedauer: {e(s.get('swingDays') or 'einige Tage bis Wochen')}")
+    det = []
+    if eps_line(s):
+        det.append("🧾 " + eps_line(s))
+    if lt_line(s):
+        det.append("🏔 " + lt_line(s))
     n = first_news(s)
     if n:
-        lines.append(f"News: {n}")
+        det.append("📰 " + n)
     if d is not None and 8 <= d <= 30:
-        lines.append(f"Nächste Earnings in {d} Tagen")
+        det.append(f"🗓 Nächste Earnings in {d} Tagen")
     h = hist_line("Kaufsignal", "h10")
     if h:
-        lines.append(h)
-    if STAND:
-        lines.append(f"Datenstand: {STAND}")
-    lines.append(FOOTER)
+        det.append("📜 " + h)
+    parts += [details(det), foot()]
     prio = 20 + q.pts * 2 + (3 if grade == "🟢" else 0)
-    return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": "\n".join(lines)}
+    return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": join(parts)}
 
 
 def charged_alert(s, week):
@@ -339,30 +401,30 @@ def charged_alert(s, week):
     q.add(1 if (num(s.get("rs3m")) or 0) > 0 else 0, "relative Stärke")
     if not q.ok():
         return None
-    lines = [f"⚡ AUSBRUCH-KANDIDAT · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}",
-             "🟡 Heute nichts kaufen: Kursalarm setzen und auf den Ausbruch warten"]
-    lines.append(f"Warum: seit {s.get('buildupDays') or '?'} Tagen enge Spanne, Marke {px(pivot)} nur {de(dp, 1)} % entfernt")
     reasons = ", ".join((s.get("buildupReasons") or [])[:3])
-    if reasons:
-        lines.append(reasons)
-    lines.append(q.line())
+    parts = [head("⚡", "AUSBRUCH-KANDIDAT", s, p, cur),
+             vtext("🟡 Heute nichts kaufen: Kursalarm setzen und auf den Ausbruch warten"),
+             f"📊 Seit {e(s.get('buildupDays') or '?')} Tagen enge Spanne · Marke <b>{e(px(pivot))}</b> nur {de(dp, 1)} % entfernt",
+             qline(q)]
     if atr:
         entry = pivot * 1.003
         stop = pivot - 1.0 * atr
         target = entry + 2.0 * (entry - stop)
-        pl, _ = plan_line("Plan bei Ausbruch", entry, entry, stop, target, cur)
-        lines += pl
-    lines.append("Bedingung: Schlusskurs über der Marke und Volumen mindestens 1,5x des Schnitts. Ohne Volumen oft Fehlausbruch")
+        rows = plan_rows(entry, entry, stop, target, cur)
+        if rows:
+            parts.append("<b>Plan bei Ausbruch</b>\n" + pre(rows))
+    parts.append("🔔 Bedingung: Schlusskurs über der Marke und Volumen mindestens 1,5x des Schnitts. Ohne Volumen oft Fehlausbruch.")
     d = earn_delta(s)
     if d is not None and 0 <= d <= 7:
-        lines.append(f"Achtung: Earnings in {d} Tagen")
+        parts.append(f"⚠️ Earnings in {d} Tagen")
+    det = []
+    if reasons:
+        det.append("🔎 " + reasons)
     h = hist_line("Aufgeladen", "h10")
     if h:
-        lines.append(h)
-    if STAND:
-        lines.append(f"Datenstand: {STAND}")
-    lines.append(FOOTER)
-    return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + q.pts * 2, "text": "\n".join(lines)}
+        det.append("📜 " + h)
+    parts += [details(det), foot()]
+    return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + q.pts * 2, "text": join(parts)}
 
 
 def short_alert(s, week):
@@ -401,27 +463,28 @@ def short_alert(s, week):
         verdict = f"🟡 Short-Idee, noch nicht am Einstieg: erst bei {px(zlo)}–{px(zhi)} prüfen, nie in einen Anstieg hinein verkaufen"
     else:
         verdict = "🟡 Kurs liegt unter der Short-Zone: nicht nachverkaufen, auf einen Rücklauf in die Zone warten"
-    lines = [f"🔻 SHORT-SETUP · {s.get('name') or s['ticker']} ({s['ticker']}) {px(p, cur)}", verdict]
-    lines.append(f"Warum: {s.get('shortSetup') or 'Short-Setup'} · Tech {de(s.get('techscore'), 0)} (schwacher Trend), Funda {de(s.get('fundascore'), 0)}")
-    lines.append(q.line())
-    if lt_line(s):
-        lines.append(lt_line(s))
-    lines.append(f"Plan: Einstieg {px(zlo)}–{px(zhi)} · Stopp {px(stop)} · Ziel {px(tgt)} (CRV 1:{de(crv, 1)})")
-    lines.append(f"Risiko je Aktie {de(risk, 2)} {cur} → bei {de(RISK_EXAMPLE, 0)} {cur} Verlustrisiko ≈ {int(RISK_EXAMPLE // risk)} Stück")
-    lines.append(f"Ungültig, wenn der Kurs über {px(stop)} schließt. Short-Quote {de(sf, 1) + ' %' if sf is not None else 'unbekannt'}")
+    parts = [head("🔻", "SHORT-SETUP", s, p, cur), vtext(verdict),
+             f"📊 {e(s.get('shortSetup') or 'Short-Setup')} · Tech <b>{de(s.get('techscore'), 0)}</b> (schwacher Trend) · Funda <b>{de(s.get('fundascore'), 0)}</b>",
+             qline(q)]
+    rows = [("Einstieg", f"{px(zlo)} – {px(zhi)}"), ("Stopp", px(stop)), ("Ziel", f"{px(tgt)}  (CRV 1:{de(crv, 1)})"),
+            ("Risiko", f"{de(risk, 2)} {cur} je Aktie"),
+            ("Menge", f"≈ {int(RISK_EXAMPLE // risk)} Stück bei {de(RISK_EXAMPLE, 0)} {cur} Risiko")]
+    parts.append("<b>Plan</b>\n" + pre(rows))
+    parts.append(f"⛔ Ungültig über {e(px(stop))} (Schlusskurs) · Short-Quote {e(de(sf, 1) + ' %' if sf is not None else 'unbekannt')}")
     if s.get("stopInsideGap"):
-        lines.append("Achtung: Der Stopp liegt innerhalb üblicher Kurslücken, der Verlust kann größer ausfallen")
+        parts.append("⚠️ Der Stopp liegt innerhalb üblicher Kurslücken, der Verlust kann größer ausfallen.")
+    det = []
+    if lt_line(s):
+        det.append("🏔 " + lt_line(s))
     n = first_news(s)
     if n:
-        lines.append(f"News: {n}")
-    if STAND:
-        lines.append(f"Datenstand: {STAND}")
+        det.append("📰 " + n)
     h = hist_line("Short-Kandidat", "h10")
     if h:
-        lines.append(h)
-    lines.append("Short-Verluste sind theoretisch unbegrenzt. " + FOOTER)
+        det.append("📜 " + h)
+    parts += [details(det), foot("Short-Verluste sind theoretisch unbegrenzt.")]
     prio = 15 + q.pts * 2
-    return {"key": f"short|{s['ticker']}|{week}", "prio": prio, "text": "\n".join(lines)}
+    return {"key": f"short|{s['ticker']}|{week}", "prio": prio, "text": join(parts)}
 
 
 def build_signals():
@@ -456,24 +519,32 @@ def build_signals():
         if str(a["key"]).startswith("anomaly|"):
             continue
         if int(a.get("prio", 0)) >= 4:
-            out.append({"key": a["key"], "prio": 40 + int(a["prio"]), "text": ("🔔 " if int(a["prio"]) >= 5 else "📌 ") + a["text"]})
+            out.append({"key": a["key"], "prio": 40 + int(a["prio"]), "text": ("🔔 " if int(a["prio"]) >= 5 else "📌 ") + e(a["text"])})
     return out
 
 
 def post(text):
     url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
-    return requests.post(url, json={"chat_id": CHAT_ID, "text": text, "disable_web_page_preview": True}, timeout=20)
+    return requests.post(url, json={"chat_id": CHAT_ID, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}, timeout=20)
+
+
+def plain(text):
+    return html.unescape(re.sub(r"<[^>]+>", "", text))
 
 
 def send(text):
     if DRY_RUN:
-        print("[DRY]\n" + text + "\n")
+        print("[DRY]\n" + plain(text) + "\n")
         return True
     try:
         resp = post(text)
         if resp.status_code == 429:
             time.sleep(5)
             resp = post(text)
+        if resp.status_code == 400:
+            print(f"Telegram HTML abgelehnt, sende Klartext: {resp.text[:120]}")
+            resp = requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+                                 json={"chat_id": CHAT_ID, "text": plain(text)[:3900], "disable_web_page_preview": True}, timeout=20)
         if resp.status_code != 200:
             print(f"Telegram HTTP {resp.status_code}: {resp.text[:150]}")
             return False
@@ -512,7 +583,7 @@ def main():
     print(f"Telegram: {len(todo)} neue Signale, sende höchstens {MAX_PER_RUN}")
     ok = 0
     for a in todo[:MAX_PER_RUN]:
-        if send(a["text"][:3900]):
+        if send(a["text"] if len(a["text"]) <= 3900 else a["text"][:3900].rsplit("\n\n", 1)[0]):
             sent[a["key"]] = now.isoformat()
             ok += 1
         time.sleep(1.1)

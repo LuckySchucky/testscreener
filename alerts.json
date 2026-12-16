@@ -1,50 +1,90 @@
 {
- "generated": "2026-12-16T08:50:12.200183+00:00",
+ "generated": "2026-12-16T14:17:24.522381+00:00",
  "alerts": [
   {
-   "key": "anomaly|BRVE|2026-12-16",
+   "key": "anomaly|RLAY|2026-12-16",
    "prio": 4,
-   "text": "Alarm: Braveheart Bio, Inc. (BRVE) 34.26 USD · Volumen 2.1x, Tag +24 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: Relay Therapeutics, Inc. (RLAY) 22.81 USD · Volumen 3.6x, Tag +16 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|IQMX|2026-12-16",
-   "prio": 4,
-   "text": "Alarm: IQM Quantum Computers Oyj (IQMX) 11.25 USD · Volumen 5.2x, Tag +20 %"
-  },
-  {
-   "key": "anomaly|TMCI|2026-12-16",
-   "prio": 4,
-   "text": "Alarm: Treace Medical Concepts, Inc. (TMCI) 5.47 USD · Tag +29 %, neues 52W-Hoch, Range > 2,5x ATR"
-  },
-  {
-   "key": "anomaly|PSQL|2026-12-16",
-   "prio": 4,
-   "text": "Alarm: Pasqal Holding SA (PSQL) 6.24 USD · Volumen 6.1x, Tag +30 %"
-  },
-  {
-   "key": "anomaly|RCEL|2026-12-16",
+   "key": "focus|APP|2026-12-16",
    "prio": 3,
-   "text": "Früh: Avita Medical, Inc. (RCEL) 18.26 USD · Tag +7 %, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.9x)"
+   "text": "Neu in Fokus: Applovin Corporation (APP) 432.54 USD · Score 91.6 · Zone 331.72 – 345.4 · CRV 8.55"
   },
   {
-   "key": "anomaly|TOP|2026-12-16",
+   "key": "focus|CBOE|2026-12-16",
    "prio": 3,
-   "text": "Früh: TOP Financial Group Limited (TOP) 17.31 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
+   "text": "Neu in Fokus: Cboe Global Markets, Inc. (CBOE) 373.74 USD · Score 93.6 · Zone 333.2 – 346.94 · CRV 2.24"
   },
   {
-   "key": "anomaly|QTTB|2026-12-16",
+   "key": "focus|SN|2026-12-16",
    "prio": 3,
-   "text": "Früh: Q32 Bio Inc. (QTTB) 11.13 USD · Tag +7 %, stiller Aufbau (3T-Vol 2.4x)"
+   "text": "Neu in Fokus: SharkNinja, Inc. (SN) 243.33 USD · Score 94.0 · Zone 211.62 – 220.35 · CRV 2.86"
   },
   {
-   "key": "anomaly|IMMR|2026-12-16",
+   "key": "focus|SPOT|2026-12-16",
    "prio": 3,
-   "text": "Früh: Immersion Corporation (IMMR) 7.09 USD · Volumen 2.7x, stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Neu in Fokus: Spotify Technology S.A. (SPOT) 612.82 USD · Score 90.0 · Zone 568.67 – 592.12 · CRV 1.91"
+  },
+  {
+   "key": "focus|CCEP|2026-12-16",
+   "prio": 3,
+   "text": "Neu in Fokus: Coca-Cola Europacific Partners  (CCEP) 117.29 USD · Score 88.8 · Zone 110.01 – 114.54 · CRV 1.8"
+  },
+  {
+   "key": "focus|BRO|2026-12-16",
+   "prio": 3,
+   "text": "Neu in Fokus: Brown & Brown, Inc. (BRO) 72.43 USD · Score 91.2 · Zone 69.09 – 71.94 · CRV 2.52"
+  },
+  {
+   "key": "focus|AJG|2026-12-16",
+   "prio": 3,
+   "text": "Neu in Fokus: Arthur J. Gallagher & Co. (AJG) 275.42 USD · Score 88.4 · Zone 262.34 – 273.16 · CRV 2.23"
+  },
+  {
+   "key": "anomaly|NET|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Cloudflare, Inc. (NET) 343.54 USD · Volumen 2.0x, Tag +10 %, stiller Aufbau (3T-Vol 2.3x)"
+  },
+  {
+   "key": "anomaly|XTND|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Xtend AI Robotics, Inc. (XTND) 2.87 USD · Tag +20 %, stiller Aufbau (3T-Vol 3.0x)"
+  },
+  {
+   "key": "anomaly|RCL|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Royal Caribbean Cruises Ltd. (RCL) 309.47 USD · stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|AER|2026-12-16",
+   "prio": 3,
+   "text": "Früh: AerCap Holdings N.V. (AER) 167.21 USD · stiller Aufbau (3T-Vol 2.3x)"
+  },
+  {
+   "key": "anomaly|BTSG|2026-12-16",
+   "prio": 3,
+   "text": "Früh: BrightSpring Health Services, I (BTSG) 65.75 USD · stiller Aufbau (3T-Vol 3.3x)"
+  },
+  {
+   "key": "anomaly|GKOS|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Glaukos Corporation (GKOS) 261.39 USD · stiller Aufbau (3T-Vol 2.8x)"
+  },
+  {
+   "key": "anomaly|LYNX|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Lyntris Inc. (LYNX) 14.05 USD · stiller Aufbau (3T-Vol 2.6x)"
   },
   {
    "key": "charged|CHG.DE|2026-12-16",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 46.0: CHAPTERS Group AG             I (CHG.DE) 45.6 EUR · seit 8 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 46.0: CHAPTERS Group AG             I (CHG.DE) 46.0 EUR · seit 8 Tagen eng"
+  },
+  {
+   "key": "charged|LBRX|2026-12-16",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 45.16: LB Pharmaceuticals Inc (LBRX) 44.03 USD · seit 6 Tagen eng"
   }
  ]
 }

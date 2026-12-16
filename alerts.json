@@ -1,15 +1,10 @@
 {
- "generated": "2026-12-16T07:16:09.586736+00:00",
+ "generated": "2026-12-16T08:50:12.200183+00:00",
  "alerts": [
   {
    "key": "anomaly|BRVE|2026-12-16",
    "prio": 4,
    "text": "Alarm: Braveheart Bio, Inc. (BRVE) 34.26 USD · Volumen 2.1x, Tag +24 %, neues 52W-Hoch, Range > 2,5x ATR"
-  },
-  {
-   "key": "anomaly|YSN.DE|2026-12-16",
-   "prio": 4,
-   "text": "Alarm: SECUNET SECURITY NETWORKS AG  I (YSN.DE) 288.0 EUR · Volumen 4.1x, Tag +12 %, neues 52W-Hoch"
   },
   {
    "key": "anomaly|IQMX|2026-12-16",
@@ -40,6 +35,16 @@
    "key": "anomaly|QTTB|2026-12-16",
    "prio": 3,
    "text": "Früh: Q32 Bio Inc. (QTTB) 11.13 USD · Tag +7 %, stiller Aufbau (3T-Vol 2.4x)"
+  },
+  {
+   "key": "anomaly|IMMR|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Immersion Corporation (IMMR) 7.09 USD · Volumen 2.7x, stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "charged|CHG.DE|2026-12-16",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 46.0: CHAPTERS Group AG             I (CHG.DE) 45.6 EUR · seit 8 Tagen eng"
   }
  ]
 }

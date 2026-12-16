@@ -1,90 +1,125 @@
 {
- "generated": "2026-12-16T14:17:24.522381+00:00",
+ "generated": "2026-12-16T18:04:33.585869+00:00",
  "alerts": [
   {
-   "key": "anomaly|RLAY|2026-12-16",
+   "key": "breakout|CHG.DE|2026-12-16",
+   "prio": 5,
+   "text": "Ausbruch nach Aufbau: CHAPTERS Group AG             I (CHG.DE) 49.65 EUR · Volumen 3.8x, Tag +9 %, neues 52W-Hoch, Range > 2,5x ATR"
+  },
+  {
+   "key": "anomaly|CHG.DE|2026-12-16",
    "prio": 4,
-   "text": "Alarm: Relay Therapeutics, Inc. (RLAY) 22.81 USD · Volumen 3.6x, Tag +16 %, neues 52W-Hoch"
+   "text": "Alarm: CHAPTERS Group AG             I (CHG.DE) 49.65 EUR · Volumen 3.8x, Tag +9 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "focus|APP|2026-12-16",
-   "prio": 3,
-   "text": "Neu in Fokus: Applovin Corporation (APP) 432.54 USD · Score 91.6 · Zone 331.72 – 345.4 · CRV 8.55"
+   "key": "anomaly|ALKS|2026-12-16",
+   "prio": 4,
+   "text": "Alarm: Alkermes plc (ALKS) 66.18 USD · Volumen 2.8x, Tag +24 %, neues 52W-Hoch"
   },
   {
-   "key": "focus|CBOE|2026-12-16",
+   "key": "focus|A|2026-12-16",
    "prio": 3,
-   "text": "Neu in Fokus: Cboe Global Markets, Inc. (CBOE) 373.74 USD · Score 93.6 · Zone 333.2 – 346.94 · CRV 2.24"
+   "text": "Neu in Fokus: Agilent Technologies, Inc. (A) 182.12 USD · Score 97.2 · Zone 171.09 – 178.15 · CRV 2.76"
   },
   {
-   "key": "focus|SN|2026-12-16",
+   "key": "focus|HAS|2026-12-16",
    "prio": 3,
-   "text": "Neu in Fokus: SharkNinja, Inc. (SN) 243.33 USD · Score 94.0 · Zone 211.62 – 220.35 · CRV 2.86"
+   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 117.47 USD · Score 97.2 · Zone 109.13 – 113.63 · CRV 2.29"
   },
   {
-   "key": "focus|SPOT|2026-12-16",
+   "key": "focus|PG|2026-12-16",
    "prio": 3,
-   "text": "Neu in Fokus: Spotify Technology S.A. (SPOT) 612.82 USD · Score 90.0 · Zone 568.67 – 592.12 · CRV 1.91"
+   "text": "Neu in Fokus: Procter & Gamble Company (The) (PG) 174.7 USD · Score 94.8 · Zone 160.86 – 167.49 · CRV 2.01"
   },
   {
-   "key": "focus|CCEP|2026-12-16",
+   "key": "focus|VLTO|2026-12-16",
    "prio": 3,
-   "text": "Neu in Fokus: Coca-Cola Europacific Partners  (CCEP) 117.29 USD · Score 88.8 · Zone 110.01 – 114.54 · CRV 1.8"
+   "text": "Neu in Fokus: Veralto Corp (VLTO) 114.82 USD · Score 94.8 · Zone 108.53 – 113.0 · CRV 2.49"
   },
   {
-   "key": "focus|BRO|2026-12-16",
+   "key": "focus|REGN|2026-12-16",
    "prio": 3,
-   "text": "Neu in Fokus: Brown & Brown, Inc. (BRO) 72.43 USD · Score 91.2 · Zone 69.09 – 71.94 · CRV 2.52"
+   "text": "Neu in Fokus: Regeneron Pharmaceuticals, Inc. (REGN) 1027.91 USD · Score 94.0 · Zone 883.2 – 919.62 · CRV 2.92"
   },
   {
-   "key": "focus|AJG|2026-12-16",
+   "key": "focus|CLX|2026-12-16",
    "prio": 3,
-   "text": "Neu in Fokus: Arthur J. Gallagher & Co. (AJG) 275.42 USD · Score 88.4 · Zone 262.34 – 273.16 · CRV 2.23"
+   "text": "Neu in Fokus: Clorox Company (The) (CLX) 110.42 USD · Score 94.0 · Zone 96.43 – 100.41 · CRV 4.33"
   },
   {
-   "key": "anomaly|NET|2026-12-16",
+   "key": "focus|RCL|2026-12-16",
    "prio": 3,
-   "text": "Früh: Cloudflare, Inc. (NET) 343.54 USD · Volumen 2.0x, Tag +10 %, stiller Aufbau (3T-Vol 2.3x)"
+   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 307.99 USD · Score 81.0 · Zone 299.84 – 312.21 · CRV 2.38"
   },
   {
-   "key": "anomaly|XTND|2026-12-16",
+   "key": "focus|LLY|2026-12-16",
    "prio": 3,
-   "text": "Früh: Xtend AI Robotics, Inc. (XTND) 2.87 USD · Tag +20 %, stiller Aufbau (3T-Vol 3.0x)"
+   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1337.13 USD · Score 80.2 · Zone 1304.09 – 1357.87 · CRV 2.29"
   },
   {
-   "key": "anomaly|RCL|2026-12-16",
+   "key": "focus|HD|2026-12-16",
    "prio": 3,
-   "text": "Früh: Royal Caribbean Cruises Ltd. (RCL) 309.47 USD · stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Neu in Fokus: Home Depot, Inc. (The) (HD) 330.42 USD · Score 72.6 · Zone 322.13 – 335.41 · CRV 3.32"
   },
   {
-   "key": "anomaly|AER|2026-12-16",
+   "key": "focus|MMM|2026-12-16",
    "prio": 3,
-   "text": "Früh: AerCap Holdings N.V. (AER) 167.21 USD · stiller Aufbau (3T-Vol 2.3x)"
+   "text": "Neu in Fokus: 3M Company (MMM) 177.52 USD · Score 72.0 · Zone 173.85 – 181.02 · CRV 1.95"
   },
   {
-   "key": "anomaly|BTSG|2026-12-16",
+   "key": "focus|GEHC|2026-12-16",
    "prio": 3,
-   "text": "Früh: BrightSpring Health Services, I (BTSG) 65.75 USD · stiller Aufbau (3T-Vol 3.3x)"
+   "text": "Neu in Fokus: GE HealthCare Technologies Inc. (GEHC) 77.56 USD · Score 72.6 · Zone 75.35 – 78.45 · CRV 2.78"
   },
   {
-   "key": "anomaly|GKOS|2026-12-16",
+   "key": "focus|CL|2026-12-16",
    "prio": 3,
-   "text": "Früh: Glaukos Corporation (GKOS) 261.39 USD · stiller Aufbau (3T-Vol 2.8x)"
+   "text": "Neu in Fokus: Colgate-Palmolive Company (CL) 94.86 USD · Score 72.6 · Zone 93.05 – 96.89 · CRV 1.45"
   },
   {
-   "key": "anomaly|LYNX|2026-12-16",
+   "key": "focus|OMC|2026-12-16",
    "prio": 3,
-   "text": "Früh: Lyntris Inc. (LYNX) 14.05 USD · stiller Aufbau (3T-Vol 2.6x)"
+   "text": "Neu in Fokus: Omnicom Group Inc. (OMC) 85.55 USD · Score 72.2 · Zone 83.05 – 86.47 · CRV 3.5"
   },
   {
-   "key": "charged|CHG.DE|2026-12-16",
+   "key": "focus|PPG|2026-12-16",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 46.0: CHAPTERS Group AG             I (CHG.DE) 46.0 EUR · seit 8 Tagen eng"
+   "text": "Neu in Fokus: PPG Industries, Inc. (PPG) 114.45 USD · Score 72.6 · Zone 113.8 – 118.49 · CRV 1.92"
   },
   {
-   "key": "charged|LBRX|2026-12-16",
+   "key": "focus|BRK-B|2026-12-16",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 45.16: LB Pharmaceuticals Inc (LBRX) 44.03 USD · seit 6 Tagen eng"
+   "text": "Neu in Fokus: Berkshire Hathaway Inc. New (BRK-B) 558.01 USD · Score 75.0 · Zone 542.15 – 564.51 · CRV 1.87"
+  },
+  {
+   "key": "focus|SPG|2026-12-16",
+   "prio": 3,
+   "text": "Neu in Fokus: Simon Property Group, Inc. (SPG) 218.4 USD · Score 73.2 · Zone 212.5 – 221.26 · CRV 2.6"
+  },
+  {
+   "key": "anomaly|RYTM|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.01 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
+  },
+  {
+   "key": "anomaly|IHS|2026-12-16",
+   "prio": 3,
+   "text": "Früh: IHS Holding Limited (IHS) 8.49 USD · stiller Aufbau (3T-Vol 3.5x)"
+  },
+  {
+   "key": "anomaly|PRM|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Perimeter Group Inc. (PRM) 29.83 USD · stiller Aufbau (3T-Vol 4.5x)"
+  },
+  {
+   "key": "anomaly|KODK|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Eastman Kodak Company (KODK) 8.67 USD · stiller Aufbau (3T-Vol 3.2x)"
+  },
+  {
+   "key": "anomaly|DBAN.DE|2026-12-16",
+   "prio": 3,
+   "text": "Früh: Deutsche Beteiligungs AG      N (DBAN.DE) 19.74 EUR · stiller Aufbau (3T-Vol 2.0x)"
   }
  ]
 }

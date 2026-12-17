@@ -117,3 +117,52 @@ body.slim #themeChips .theme-chip { white-space: nowrap; }
   body.slim #themeChips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   body.slim #themeChips::-webkit-scrollbar { display: none; }
 }
+
+/* ---- Toolbar auf Desktop in einer Zeile halten ---- */
+@media (min-width: 1100px) {
+  body.slim .toolbar { flex-wrap: nowrap; }
+  body.slim .toolbar-left { flex-wrap: nowrap; min-width: 0; }
+  body.slim .toolbar-right { flex-wrap: nowrap; flex: 0 0 auto; }
+  body.slim .search-input { width: 190px; min-width: 130px; }
+  body.slim .toggle-chip, body.slim .btn-action, body.slim .btn-reset { white-space: nowrap; }
+}
+
+/* ---- Conv.-Spalte immer sichtbar (Desktop) ----
+   Letzte Spalte klebt rechts, statt erst per Horizontal-Scroll erreichbar zu sein. */
+@media (min-width: 761px) {
+  body.slim thead th:last-child,
+  body.slim tbody td:last-child {
+    position: sticky;
+    right: 0;
+    background: var(--bg-surface, #0f172a);
+    box-shadow: -8px 0 12px -8px rgba(0,0,0,.55);
+    z-index: 4;
+  }
+  body.slim thead th:last-child { z-index: 6; }
+}
+
+/* ---- Skeleton-Ladezeilen ---- */
+body.slim .skel-row td { padding: 10px 12px; }
+body.slim .skel-bar {
+  height: 18px; border-radius: 6px;
+  background: linear-gradient(90deg, rgba(148,163,184,.12) 25%, rgba(148,163,184,.28) 50%, rgba(148,163,184,.12) 75%);
+  background-size: 200% 100%; animation: skel-pulse 1.2s infinite;
+}
+@keyframes skel-pulse { to { background-position: -200% 0; } }
+
+/* ---- Backtest-Box ---- */
+body.slim .backtest-box {
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 14px; margin-bottom: 12px;
+}
+body.slim .bt-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-bottom: 10px; }
+body.slim .bt-title { font-size: 12px; font-weight: 700; letter-spacing: .05em; }
+body.slim .bt-sub { font-size: 12px; opacity: .65; }
+body.slim .bt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+body.slim .bt-item { border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+body.slim .bt-name { font-size: 12.5px; font-weight: 600; }
+body.slim .bt-val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+body.slim .bt-pos { color: var(--buy, #34d399); }
+body.slim .bt-neg { color: var(--sell, #f87171); }
+body.slim .bt-meta { font-size: 11.5px; opacity: .65; margin-top: 1px; }
+body.slim .bt-note { font-size: 11.5px; opacity: .6; margin-top: 9px; }

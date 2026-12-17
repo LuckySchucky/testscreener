@@ -667,7 +667,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
     async function loadData() {
       const statusEl = document.getElementById('lastUpdated');
       try {
-        const res = await fetch('./data.json?t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch('./data.json', { cache: 'no-cache' });
         if (!res.ok) {
           throw new Error('data.json nicht erreichbar (HTTP ' + res.status + ')');
         }
@@ -1593,7 +1593,7 @@ function resetStateOnly() {
 
     async function loadThemes() {
       try {
-        const res = await fetch('./themes.json?t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch('./themes.json', { cache: 'no-cache' });
         if (!res.ok) return;
         const json = await res.json();
         themes = Array.isArray(json.themes) ? json.themes : [];

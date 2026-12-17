@@ -87,6 +87,10 @@ def _intro(s, kind, cur):
         out.append(f"Anlass: enge Handelsspanne seit {e(s.get('buildupDays') or '?')} Tagen" + (f" ({e(rs)})." if rs else "."))
     elif kind == "short":
         out.append(f"Anlass: {e(s.get('shortSetup') or 'Short-Setup')} bei schwachem Trend.")
+    for n in (s.get("news") or []):
+        if str(n.get("publisher") or "").startswith("Telegram"):
+            out.append(f"📨 <b>Kanal-Meldung ({e(n.get('date') or '')}):</b> {e(str(n.get('title') or '')[:160])}")
+            break
     if s.get("status") or s.get("strategy"):
         out.append("Einstufung: " + e(" · ".join(x for x in (s.get("status"), ("Strategie-Typ " + str(s["strategy"])) if s.get("strategy") else "") if x)) + ".")
     return out

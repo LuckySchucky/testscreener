@@ -69,7 +69,8 @@ def first_news(s):
     for n in s.get("news") or []:
         t = str((n or {}).get("title") or "").strip()
         if t:
-            return t[:110]
+            pre = "📨 " if str((n or {}).get("publisher") or "").startswith("Telegram") else ""
+            return pre + t[:110]
     return ""
 
 

@@ -1,0 +1,62 @@
+/* AlphaPulse Slim – entschlackte Startansicht, gleiche Funktionen.
+   Wird nach styles.css geladen und überschreibt nur Layout/Dichte. */
+
+/* Kompakter Kopf */
+body.slim header { padding: 10px 0 6px; margin-bottom: 6px; }
+body.slim .brand p { display: none; }
+body.slim .brand h1 { font-size: 20px; }
+body.slim .brand-logo { width: 36px; height: 36px; font-size: 15px; }
+
+/* KPI-Karten als schmale Leiste statt großer Karten */
+body.slim .kpi-grid {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px; margin-bottom: 10px;
+}
+body.slim .kpi-card { padding: 8px 12px; border-radius: 10px; }
+body.slim .kpi-label { font-size: 10px; letter-spacing: .04em; }
+body.slim .kpi-value { font-size: 20px; margin-top: 1px; }
+body.slim .kpi-sub { display: none; }
+body.slim #kpiSafeSub { display: block; font-size: 10.5px; }
+
+/* Sektor-Radar kompakter */
+body.slim .radar-bar { padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; }
+body.slim .fold-bar { margin: 4px 0 8px; }
+
+/* Toolbar: eine ruhige Zeile, Sekundäres im Menü */
+body.slim .toolbar { gap: 8px; margin-bottom: 8px; }
+body.slim .toolbar-left, body.slim .toolbar-right { gap: 6px; }
+body.slim .toggle-chip, body.slim .btn-action, body.slim .btn-reset {
+  padding: 6px 11px; font-size: 12.5px;
+}
+body.slim details.slim-menu { position: relative; }
+body.slim details.slim-menu > summary {
+  list-style: none; cursor: pointer; user-select: none;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  color: var(--text-secondary); border-radius: 999px;
+  padding: 6px 12px; font-size: 12.5px;
+}
+body.slim details.slim-menu > summary::-webkit-details-marker { display: none; }
+body.slim details.slim-menu[open] > summary { border-color: var(--accent); color: var(--text-primary); }
+body.slim .slim-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
+  display: flex; flex-wrap: wrap; gap: 6px; width: 340px; max-width: 90vw;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.45);
+}
+body.slim details.slim-menu.left .slim-menu-panel { right: auto; left: 0; }
+
+/* Sidebar ruhiger: Beschreibungen kleiner, Abstände enger */
+body.slim .slider-desc { display: none; }
+body.slim .filter-group { margin-bottom: 12px; }
+body.slim .preset-btn { padding: 7px 10px; font-size: 12.5px; }
+
+/* Tabelle bekommt den Platz: Kopf klebt, Zeilen kompakter */
+body.slim .table-wrap { max-height: calc(100vh - 265px); overflow: auto; }
+body.slim thead th { position: sticky; top: 0; z-index: 5; background: var(--bg-surface); }
+body.slim tbody td { padding-top: 7px; padding-bottom: 7px; }
+
+@media (max-width: 760px) {
+  body.slim .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  body.slim .kpi-card:nth-child(4), body.slim .kpi-card:nth-child(5) { display: none; }
+  body.slim .table-wrap { max-height: none; }
+}

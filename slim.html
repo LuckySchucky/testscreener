@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AlphaPulse Slim — Aktien-Scanner</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AlphaPulse" />
+  <link rel="apple-touch-icon" href="./icon-192.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./slim.css" />
+</head>
+<body class="slim">
+<div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-logo">AP</div>
+        <div>
+          <h1>AlphaPulse Market Scanner</h1>
+          <p>Automatisierte Long- &amp; Short-Trend-, Relative-Stärke- &amp; Fundamental-Analyse</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-guide" id="installAppBtn" style="display:none;border-color:var(--accent);color:#6ee7b7;">+ App installieren</button>
+        <a class="btn-guide" href="./rueckblick.html" style="text-decoration:none;display:inline-flex;align-items:center;">↺ Rückblick</a>
+        <button class="btn-guide" id="openGuideBtn">? Anleitung &amp; Score-Matrix</button>
+        <div class="sync-badge">
+          <span class="sync-dot"></span>
+          <span id="lastUpdated">Initialisiere...</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="fold-bar"><button class="fold-btn" id="foldKpi" type="button">▾ Kennzahlen</button><button class="fold-btn" id="foldRadar" type="button">▾ Sektor-Radar</button></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Gefilterte Werte</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-sub">Aktuelle Trefferliste</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Long / Short Setups</div>
+        <div class="kpi-value" id="kpiBuyShort"><span style="color:var(--buy);">0</span> / <span style="color:var(--sell);">0</span></div>
+        <div class="kpi-sub">Kaufen vs. Short-Chancen</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Ø Tech-Score (Timing)</div>
+        <div class="kpi-value" id="kpiTech">0</div>
+        <div class="kpi-sub">Ab 70 = starker Trend</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Ø Funda-Score (Qualität)</div>
+        <div class="kpi-value" id="kpiFunda">0</div>
+        <div class="kpi-sub">Ab 75 = hohe Substanz</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Markt-Regime (^GSPC)</div>
+        <div class="kpi-value" id="kpiRegime">—</div>
+        <div class="kpi-sub" id="kpiSafeSub">Saubere Longs: 0</div>
+      </div>
+    </section>
+
+    <section class="radar-bar" id="sectorRadarBar"></section>
+
+    <button class="mobile-filter-btn" id="mobileFilterBtn">⚙ Filter &amp; Presets <span id="mobileFilterCount"></span></button>
+    <div class="mobile-quickbar" id="mobileQuickbar">
+      <button class="mquick-chip" id="mQuickTop20" type="button">★ Top-20 Conv.</button>
+      <button class="mquick-chip" id="mQuickNearKz1" type="button">Nahe KZ1 (≤+3%)</button>
+      <button class="mquick-chip" id="mQuickNoRisk" type="button">Ohne Burn/Earn</button>
+      <button class="mquick-chip" id="mQuickEvents" type="button">Events (5x)</button>
+      <button class="mquick-chip short-q" id="mQuickShort" type="button">Short-Chancen</button>
+      <button class="mquick-chip" id="mQuickWatch" type="button">Watchlist ★</button>
+      <button class="mquick-chip" id="mQuickSortConv" type="button">Sort: Conv. ▼</button>
+    </div>
+
+    <div class="layout" id="layout">
+    <aside class="sidebar" id="sidebar">
+    <section class="preset-bar mcollapsed">
+      <div class="preset-label">Setup-Presets (Long &amp; Short)</div>
+      <div class="preset-buttons">
+        <button class="preset-btn" data-preset="top_conviction">Top-20 Conviction</button>
+        <button class="preset-btn" data-preset="trend_swing">Trend-Swing (Long)</button>
+        <button class="preset-btn" data-preset="pullback">Pullback-Chance (Long)</button>
+        <button class="preset-btn" data-preset="breakout">Ausbruch &amp; Rebound</button>
+        <button class="preset-btn short-preset" data-preset="short_setups">Short-Setups (Abwärtstrend)</button>
+        <button class="preset-btn" data-preset="social_hype">Stocktwits &amp; Katalysatoren</button>
+        <button class="preset-btn" data-preset="contrarian">Antizyklisch (gesund &amp; abverkauft)</button>
+        <button class="preset-btn" data-preset="core_only">Fokus-Liste</button>
+      </div>
+    </section>
+
+    <section class="filter-panel mcollapsed">
+      <div>
+        <div class="filter-group">
+          <div class="filter-title">Handelssignal</div>
+          <div class="pill-wrap" id="ratingFilters"></div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-title">Strategie</div>
+          <div class="pill-wrap" id="strategyFilters"></div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-title">Handlung</div>
+          <div class="pill-wrap" id="actionFilters"></div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-title">Region</div>
+          <div class="pill-wrap" id="regionFilters"></div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-title">Chart-Phase / Trendbild</div>
+          <div class="pill-wrap" id="statusFilters"></div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-title">Setup-Typ</div>
+          <div class="pill-wrap" id="tagFilters"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="slider-box">
+          <div class="slider-header">
+            <span>Tech-Score · Timing &amp; Trendstärke</span>
+            <span class="slider-val" id="techRangeLabel">0 – 100</span>
+          </div>
+          <div class="slider-desc">Long ab 70 · Short-Kandidaten meist unter 35 (unter SMA 50/200 &amp; negative RS).</div>
+          <div class="range-row">
+            <input type="range" id="techMin" min="0" max="100" value="0" />
+            <input type="range" id="techMax" min="0" max="100" value="100" />
+          </div>
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-header">
+            <span>Funda-Score · Unternehmensqualität</span>
+            <span class="slider-val" id="fundaRangeLabel">0 – 100</span>
+          </div>
+          <div class="slider-desc">Long ideal ab 65–75 · Für Short-Setups sind schwache Fundamentaldaten (&lt; 55) vorteilhaft.</div>
+          <div class="range-row">
+            <input type="range" id="fundaMin" min="0" max="100" value="0" />
+            <input type="range" id="fundaMax" min="0" max="100" value="100" />
+          </div>
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-header">
+            <span>Mindest-Chance &amp; Max. Risiko</span>
+            <span class="slider-val" id="chanceRiskLabel">Chance ≥ 1 · Risiko ≤ 5</span>
+          </div>
+          <div class="slider-desc">Gesamtscore-Stufe (1–5) und Schwankungsintensität/Volatilität der letzten 12 Monate.</div>
+          <div class="range-row">
+            <input type="range" id="chanceMin" min="1" max="5" value="1" />
+            <input type="range" id="riskMax" min="1" max="5" value="5" />
+          </div>
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-header">
+            <span>Mindest-Volumen (20T Ø Aktien/Tag)</span>
+            <span class="slider-val" id="volLabel">alle</span>
+          </div>
+          <div class="slider-desc">Liquiditätsfilter gegen weite Spreads – für Hebel-/Short-Setups idealerweise ab 500 Tsd.–1 Mio.</div>
+          <input type="range" id="volMin" min="0" max="5000000" step="100000" value="0" />
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-header">
+            <span>Mindest-Umsatz (Ø €/Tag)</span>
+            <span class="slider-val" id="turnLabel">alle</span>
+          </div>
+          <div class="slider-desc">Kurs × Volumen in Euro – aussagekräftiger als die Stückzahl. Für Small-Caps ab ca. 5 Mio. €.</div>
+          <input type="range" id="turnMin" min="0" max="200" step="1" value="0" />
+        </div>
+      </div>
+    </section>
+    </aside>
+
+    <div class="main-col">
+    <div class="toolbar" id="themeBar" style="display:none;">
+      <div class="toolbar-left" style="align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="opacity:.7;font-size:.85em;">Themen:</span>
+        <span id="themeChips" style="display:flex;gap:8px;flex-wrap:wrap;"></span>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <input type="text" id="searchInput" class="search-input" placeholder="Name, Ticker, Branche" />
+        <select id="sectorSelect" class="select-input">
+          <option value="">Alle Sektoren</option>
+        </select>
+        <button class="toggle-chip" id="watchlistToggle">Watchlist (★)</button>
+        <button class="toggle-chip" id="depotToggle">Mein Depot</button>
+        <button class="toggle-chip short-chip" id="shortToggle">Short-Chancen</button>
+        <button class="toggle-chip" id="noRiskToggle">Ohne Earnings/Burn</button>
+        <details class="slim-menu left"><summary>Mehr Filter ▾</summary><div class="slim-menu-panel"><button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button><button class="toggle-chip" id="catalystToggle">Katalysator</button><button class="toggle-chip" id="eventChipToggle">Events (5x)</button><button class="toggle-chip" id="buildupToggle">Aufgeladen</button><button class="toggle-chip" id="wsbToggle">WSB-Trend</button><button class="toggle-chip" id="secToggle">8-K aktuell</button><button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button><button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button></div></details>
+        <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
+      </div>
+      <div class="toolbar-right">
+        <details class="slim-menu"><summary>⋯ Export</summary><div class="slim-menu-panel"><button class="btn-action" id="exportWatchlistJsonBtn">Watchlist JSON Export</button><button class="btn-action" id="importWatchlistJsonBtn">Watchlist JSON Import</button><button class="btn-action" id="exportCsvBtn">Treffer CSV Export</button></div></details>
+        <input type="file" id="importWatchlistFile" accept="application/json" style="display:none;" />
+        <span class="col-wrap"><button class="btn-action" id="colBtn" type="button">Spalten ▾</button><div class="col-menu" id="colMenu"></div></span>
+        <button class="btn-action side-toggle" id="sidebarToggle" type="button">◧ Filter-Leiste</button>
+        <button class="btn-reset" id="resetBtn">Filter zurücksetzen</button>
+      </div>
+    </div>
+
+    <div class="active-filters-bar" id="activeFiltersBar"></div>
+
+    <div class="radar-bar" id="clusterBox"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>★</th>
+            <th data-sort="name">Unternehmen ↕</th>
+            <th data-sort="price">Kurs ↕</th>
+            <th data-sort="distBuyZone1Pct">Abst. Zone ↕</th>
+            <th data-sort="rrRatio">CRV ↕</th>
+            <th data-sort="t1Pct">Ziele ↕</th>
+            <th data-sort="daysToEarnings">Earnings ↕</th>
+            <th data-sort="rating">Signal ↕</th>
+            <th data-sort="aktion">Handlung ↕</th>
+            <th data-sort="status">Chart-Phase ↕</th>
+            <th data-sort="chance">Chance ↕</th>
+            <th data-sort="tech_score">Tech ↕</th>
+            <th data-sort="funda_score">Funda ↕</th>
+            <th data-sort="rs3m">RS 3M ↕</th>
+            <th data-sort="rsi">RSI ↕</th>
+            <th data-sort="conviction_score">Conv. ↕</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div id="moreWrap" style="text-align:center;padding:14px;"></div>
+    </div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="mTitle">Unternehmen</h2>
+          <p id="mSub" style="color: var(--text-secondary); font-size: 13px;"></p>
+        </div>
+        <div class="modal-head-actions">
+          <div class="mode-switch">
+            <button class="mode-btn" id="modeLongBtn">Long-Plan</button>
+            <button class="mode-btn" id="modeShortBtn">Short-Plan</button>
+          </div>
+          <div class="modal-nav"><button id="modalPrev" type="button" title="Vorheriger Treffer (←)">◀</button><button id="modalNext" type="button" title="Nächster Treffer (→)">▶</button></div>
+          <button class="modal-close" id="modalClose">✕</button>
+        </div>
+      </div>
+      <div class="verdict-banner" id="mVerdict"></div>
+      <div class="thesis-box" id="mThesisBox"></div>
+      <div class="breakdown-box" id="mBreakdownBox"></div>
+      <div class="zones-grid" id="mZones"></div>
+      <div class="chart-legend" id="mChartLegend"></div>
+      <canvas id="priceChart" width="760" height="340"></canvas>
+      <div class="metrics-grid" id="mMetrics"></div>
+
+      <div class="checklist-box">
+        <div class="checklist-title" id="mChecklistTitle">Pre-Trade-Checkliste</div>
+        <div class="checklist-grid" id="mChecklistGrid"></div>
+      </div>
+
+      <div class="news-box">
+        <div class="news-head">
+          <h3>Aktuelle News &amp; Analysten-Update</h3>
+          <span class="upgrade-tag" id="mUpgradeTag">Kein aktuelles Upgrade/Downgrade</span>
+        </div>
+        <div class="news-list" id="mNewsList"></div>
+      </div>
+
+      <div class="planner-box">
+        <div class="planner-head">
+          <h3 id="mPlannerTitle">Tranchen- &amp; Risiko-Planer</h3>
+          <div class="planner-inputs">
+            <label for="budgetInput" style="font-size:12px;color:var(--text-secondary);">Budget (€):</label>
+            <input type="number" id="budgetInput" class="budget-input" min="100" step="100" value="1500" />
+            <label for="riskEurInput" style="font-size:12px;color:var(--text-secondary);">Max. Risiko (€):</label>
+            <input type="number" id="riskEurInput" class="budget-input" min="10" step="10" value="100" />
+          </div>
+        </div>
+        <div class="tranche-grid" id="mTranches"></div>
+        <div class="planner-summary" id="mPlannerSummary"></div>
+      </div>
+
+      <div class="note-box">
+        <label for="tickerNoteInput">Eigene Notiz zum Setup (lokal im Browser gespeichert)</label>
+        <textarea id="tickerNoteInput" class="note-textarea" placeholder="z. B. Short-Einstieg erst bei Abprall an SMA 50 oder Bruch unter Support..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tutorial / Anleitung Modal -->
+  <div class="modal-backdrop" id="guideBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2>Kurzanleitung &amp; Score-Matrix</h2>
+          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Kursziele, Layout, Sektor-Radar und Tranchen</p>
+        </div>
+        <button class="modal-close" id="guideClose">✕</button>
+      </div>
+      <div class="guide-list">
+        <div class="disclaimer-box">
+          <strong>Hinweis:</strong> Alle Scores, Long-/Short-Zonen, Stopps, CRV-Werte und Tranchenberechnungen werden automatisiert aus öffentlichen Marktdaten erzeugt. Sie dienen ausschließlich zur eigenen Recherche und stellen keine Anlageberatung dar (Short-Positionen und Hebelprodukte bergen erhöhtes Verlustrisiko).
+        </div>
+        <div class="guide-step">
+          <h3>1. Long- vs. Short-Setups im Scanner</h3>
+          <div class="guide-matrix">
+            <div class="matrix-card">
+              <strong>Long · Trend &amp; Pullback</strong>
+              Kurs über steigendem SMA 50/200, RS 3M &gt; 0, Stopp 1,5× ATR unter Kaufzone 1.
+            </div>
+            <div class="matrix-card">
+              <strong>Rebound-Short (Rally-Sell)</strong>
+              Klarer Abwärtstrend unter fallendem SMA 50/200, Erholung bis dicht an den Widerstand SMA 20/50.
+            </div>
+            <div class="matrix-card">
+              <strong>Breakdown-Short</strong>
+              Bruch unter SMA 50/200 mit erhöhtem Abwärtsvolumen und negativer Relativer Stärke (RS &lt; -6 %).
+            </div>
+            <div class="matrix-card">
+              <strong>Short-Squeeze-Schutz</strong>
+              Aktien unter den Top-10 auf Stocktwits oder mit Earnings in ≤ 5 Tagen werden als Short blockiert.
+            </div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <h3>2. Sektor-Radar &amp; Umschalter im Detail-Modal</h3>
+          <p>Oben zeigt das <strong>Sektor-Radar</strong> anlaufende Branchen. Im Detail-Modal kannst du oben rechts jederzeit zwischen <strong>Long-Plan</strong> und <strong>Short-Plan</strong> wechseln, um beide Richtungen samt Stopp und CRV im Chart zu prüfen.</p>
+        </div>
+        <div class="guide-step">
+          <h3>3. Handlung: was bedeutet die Stufe?</h3>
+          <div class="guide-matrix">
+            <div class="matrix-card"><strong>Kaufzone aktiv</strong>Kaufsignal, Kurs höchstens 3 % über Kaufzone 1. Erst Checkliste, Stopp und CRV im Detail prüfen.</div>
+            <div class="matrix-card"><strong>Rücksetzer abwarten</strong>Kaufsignal, aber der Kurs ist weit von Kaufzone 1 entfernt. Nicht hinterherlaufen.</div>
+            <div class="matrix-card"><strong>Bodenbildung</strong>Phase „Boden-Check“. Erst nach Bestätigung im Chart handeln.</div>
+            <div class="matrix-card"><strong>Position halten / verwalten</strong>Aufwärtstrend ohne neues Signal bzw. abkühlender Trend. Stopp nachziehen.</div>
+            <div class="matrix-card"><strong>Boden abwarten / Abwarten / Meiden</strong>Abwärtstrend, Seitwärtsphase oder Verkaufssignal. Die Stufe wird aus Signal, Chart-Phase und Abstand zur Kaufzone abgeleitet und ist keine eigene Analyse.</div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <h3>4. Aufgeladen, Aufbau &amp; Anomalien</h3>
+          <p><strong>Aufgeladen</strong> heißt: Aufwärtstrend (Kurs über SMA 50, höchstens 15 % unter dem 60-Tage-Hoch), starke Kurskompression seit mindestens 3 Tagen und genug Beweglichkeit (Tagesspanne ≥ 2,5 % des Kurses). <strong>Aufbau</strong> ist die mildere Vorstufe. <strong>Alarm / Anomalie / Früh</strong> markieren ungewöhnliches Volumen oder Kurssprünge. Das sind Hinweise zum Nachschauen, keine Kaufempfehlungen und keine Prognosen. Die Schwellen sind Erfahrungswerte und noch nicht gegen echte Kursreihen getestet.</p>
+        </div>
+        <div class="guide-step">
+          <h3>5. Themen, Region &amp; Depot</h3>
+          <p>Die <strong>Themen-Chips</strong> kommen aus <code>themes.json</code> (mehrere Themen wirken als „oder“, die Listen pflegst du selbst). Der <strong>Region-Filter</strong> leitet die Region aus dem Land ab. Neben dem Stern markierst du mit dem Koffer-Symbol Werte für <strong>Mein Depot</strong> und filterst sie über den gleichnamigen Chip. Depot und Watchlist liegen nur in deinem Browser und sind im JSON-Export enthalten. Die Zahl an jedem Chip zeigt, wie viele Werte insgesamt dazu passen, unabhängig von anderen Filtern.</p>
+        </div>
+        <div class="guide-step">
+          <h3>6. Kursziele, Seltenheit &amp; Chart</h3>
+          <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. Liegt der Analysten-Durchschnitt über dem Kurs, aber unter dieser Marke, gilt der Durchschnitt als Ziel 1. Bei einem Aufschlag über 40 % steht ein ⚠, dann hängt das Ziel stark an optimistischen Schätzungen. <strong>Ziel 2</strong> liegt auf halbem Weg zwischen Ziel 1 und dem höchsten Analystenziel, ersatzweise bei Ziel 1 + 2× ATR. Die Basis steht im Detail. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Im Chart zeigt Fahren oder Tippen mit dem Finger über die Kurve Kurs, SMA 50 und RSI des jeweiligen Tages.</p>
+        </div>
+        <div class="guide-step">
+          <h3>7. Rückblick-Test</h3>
+          <p>Der Knopf „Rückblick“ oben öffnet eine Auswertung, wie sich frühere Signale (Aufgeladen, Aufbau, Anomalien, Kaufzone, Short) nach 5, 10 und 20 Handelstagen entwickelt haben, verglichen mit dem Vergleichsindex. Die Aufzeichnung startet mit dem ersten Lauf des neuen Skripts. Mit wenigen Fällen sind die Zahlen reiner Zufall und bewusst blass dargestellt.</p>
+        </div>
+        <div class="guide-step">
+          <h3>8. Handy- und Desktopansicht</h3>
+          <p><strong>Handy:</strong> Jede Aktie ist eine Karte, Filter und Presets sind hinter dem Knopf „Filter &amp; Presets“ eingeklappt, die Zahl daran zeigt die aktiven Filter. <strong>Desktop:</strong> Ab etwa 1400 Pixel Breite stehen die Filter in einer festen Seitenleiste links, mit „Filter-Leiste“ in der Werkzeugzeile blendest du sie aus. Tabellenkopf und die Spalten Stern und Unternehmen bleiben beim Scrollen stehen. Über „Spalten“ blendest du einzelne Spalten ein oder aus, die Auswahl bleibt im Browser gespeichert. Bei zu wenig Platz blendet die Tabelle zusätzlich die Chart-Phase automatisch aus, die Phase steht dann im Hinweis der Handlungsstufe.</p>
+          <p><strong>Detail als Seitenpanel:</strong> Ab 1400 Pixel öffnet ein Klick auf eine Aktie das Detail rechts neben der Liste. Die Liste bleibt bedienbar, die aktive Zeile ist markiert und ein Klick auf eine andere Zeile wechselt das Detail. Mit den Pfeilknöpfen im Panel oder den Tasten ← → (alternativ J und K) blätterst du durch die Treffer, Esc schließt. Solange das Panel offen ist, ist die Filter-Leiste ausgeblendet. Unter 1400 Pixel bleibt das Detail ein Overlay.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  try {
+    if (!localStorage.getItem('alphapulse_fold_v1')) {
+      localStorage.setItem('alphapulse_fold_v1', JSON.stringify({kpi:false, radar:true}));
+    }
+  } catch (e) {}
+</script>
+<script src="./chart.js"></script>
+  <script src="./modal.js"></script>
+  <script src="./app.js"></script>
+<script>
+(function(){
+  const mq = window.matchMedia('(max-width:900px)');
+  const tr = document.querySelector('.toolbar-right');
+  const panel = document.querySelector('.filter-panel');
+  if (!tr || !panel) return;
+  const home = tr.parentElement;
+  function place(){
+    if (mq.matches) { panel.appendChild(tr); tr.classList.add('in-panel'); }
+    else { home.appendChild(tr); tr.classList.remove('in-panel'); }
+  }
+  place();
+  mq.addEventListener('change', place);
+})();
+</script>
+</body>
+</html>

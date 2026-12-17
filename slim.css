@@ -100,3 +100,20 @@ body.slim tbody td { padding-top: 7px; padding-bottom: 7px; }
   /* Sekundärschrift etwas größer/heller */
   body.slim .kpi-label { font-size: 10.5px; }
 }
+
+/* ---- Themen-Filter: wie Sektor-Radar einrahmen, Label angleichen ---- */
+body.slim #themeBar {
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 9px 12px; margin-bottom: 10px;
+}
+body.slim #themeBar .toolbar-left > span:first-child {
+  font-size: 12px; font-weight: 700; letter-spacing: .05em;
+  text-transform: uppercase; opacity: .85 !important;
+}
+body.slim #themeChips { align-items: center; }
+body.slim #themeChips .theme-chip { white-space: nowrap; }
+@media (max-width: 760px) {
+  body.slim #themeBar { padding: 8px 10px; }
+  body.slim #themeChips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  body.slim #themeChips::-webkit-scrollbar { display: none; }
+}

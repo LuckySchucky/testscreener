@@ -53,6 +53,11 @@ BACKTEST_FILE = "backtest.json"
 BACKTEST_HORIZONS = (5, 10, 20)
 SIGNAL_COOLDOWN_DAYS = 14
 SIGNAL_KEEP_DAYS = 400
+# Ehrlicher Backtest v2: Einstieg erst zum Open des Folgetages (Signal entsteht
+# nach Börsenschluss aus Schlusskursen), Roundtrip-Kosten (Spread+Gebühren)
+# werden abgezogen. Shorts zahlen zusätzlich Leihgebühr-Schätzung.
+BACKTEST_COST_PCT = 0.20
+BACKTEST_SHORT_COST_PCT = 0.10
 
 
 def _signal_types(r: dict) -> list[str]:
@@ -83,9 +88,9 @@ def _signal_types(r: dict) -> list[str]:
     return out
 
 
-def _clean_close(df) -> pd.Series:
+def _clean_series(df, col="Close") -> pd.Series:
     try:
-        c = df["Close"].dropna()
+        c = df[col].dropna()
     except Exception:
         return pd.Series(dtype=float)
     if c.empty:
@@ -98,46 +103,61 @@ def _clean_close(df) -> pd.Series:
     return c[~c.index.duplicated(keep="last")].sort_index()
 
 
+def _clean_close(df) -> pd.Series:
+    return _clean_series(df, "Close")
+
+
 def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
+    """v2: Einstieg zum Open des Handelstages NACH dem Signal, Ausstieg zum
+    Schlusskurs h Handelstage nach dem Signaltag. Kosten werden abgezogen.
+    Ergebnisse in r{h}/x{h} (v2 überschreibt alte Close-zu-Close-Werte einmalig
+    über das Flag e["v2"])."""
     today = pd.Timestamp(datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     cache: dict = {}
 
-    def closes(sym):
-        if sym not in cache:
+    def series(sym, col="Close"):
+        k = (sym, col)
+        if k not in cache:
             df = history_map.get(sym)
-            cache[sym] = _clean_close(df) if df is not None else None
-        return cache[sym]
+            cache[k] = _clean_series(df, col) if df is not None else None
+        return cache[k]
 
     for e in entries:
-        if all(f"r{h}" in e for h in BACKTEST_HORIZONS):
+        if e.get("v2") and all(f"r{h}" in e for h in BACKTEST_HORIZONS):
             continue
-        c = closes(e.get("ticker"))
-        if c is None or c.empty:
+        c = series(e.get("ticker"))
+        o = series(e.get("ticker"), "Open")
+        if c is None or c.empty or o is None or o.empty:
             continue
         d0 = pd.Timestamp(e["date"])
         pos = int(c.index.get_indexer([d0])[0])
-        if pos < 0:
+        if pos < 0 or pos + 1 >= len(c):
             continue
-        base = float(c.iloc[pos])
-        if base <= 0:
+        entry_date = c.index[pos + 1]
+        entry = o.asof(entry_date)
+        if pd.isna(entry) or float(entry) <= 0:
             continue
-        bc = closes(e.get("bench"))
-        b0 = None
+        entry = float(entry)
+        cost = BACKTEST_COST_PCT + (BACKTEST_SHORT_COST_PCT if e.get("dir", 1) < 0 else 0.0)
+        bc = series(e.get("bench"))
+        b_entry = None
         if bc is not None and not bc.empty:
-            v = bc.asof(d0)
-            b0 = float(v) if pd.notna(v) and float(v) > 0 else None
+            v = bc.asof(entry_date)
+            b_entry = float(v) if pd.notna(v) and float(v) > 0 else None
         for h in BACKTEST_HORIZONS:
-            if f"r{h}" in e or pos + h >= len(c):
+            if pos + h >= len(c):
                 continue
             d1 = c.index[pos + h]
             if d1 >= today:
                 continue
-            ret = (float(c.iloc[pos + h]) / base - 1.0) * 100.0
+            ret = (float(c.iloc[pos + h]) / entry - 1.0) * 100.0
+            ret -= cost  # Kosten immer abziehen (Long wie Short)
             e[f"r{h}"] = round(ret, 2)
-            if b0 is not None:
+            if b_entry is not None:
                 v1 = bc.asof(d1)
                 if pd.notna(v1) and float(v1) > 0:
-                    e[f"x{h}"] = round(ret - (float(v1) / b0 - 1.0) * 100.0, 2)
+                    e[f"x{h}"] = round(ret - (float(v1) / b_entry - 1.0) * 100.0, 2)
+        e["v2"] = 1
 
 
 def build_backtest(entries: list[dict]) -> dict:
@@ -160,6 +180,12 @@ def build_backtest(entries: list[dict]) -> dict:
                 cell["nEx"] = len(exs)
                 cell["meanEx"] = round(sum(exs) / len(exs), 2)
                 cell["hitEx"] = round(100.0 * sum(1 for x in exs if x > 0) / len(exs), 1)
+            if len(rets) >= 10:
+                sd = statistics.pstdev(rets)
+                cell["std"] = round(sd, 2)
+                # t-Statistik: |t| > 2 gilt grob als statistisch belastbar
+                cell["tStat"] = round((sum(rets) / len(rets)) / (sd / math.sqrt(len(rets))), 2) if sd > 0 else None
+                cell["worst10"] = round(sorted(rets)[max(0, int(len(rets) * 0.1) - 1)], 2)
             row[f"h{h}"] = cell
         signals[sig] = row
     return {
@@ -168,7 +194,42 @@ def build_backtest(entries: list[dict]) -> dict:
         "horizons": list(BACKTEST_HORIZONS),
         "entries": len(entries),
         "signals": signals,
+        "factors": factor_analysis(entries),
+        "methodik": "Einstieg Open Folgetag, Ausstieg Schluss h Tage nach Signal, "
+                    f"Kosten {BACKTEST_COST_PCT:.2f}% Roundtrip (+{BACKTEST_SHORT_COST_PCT:.2f}% Short), "
+                    "Cooldown 14 Tage je Ticker+Signal",
     }
+
+
+FACTOR_KEYS = ("tech", "funda", "conviction", "trend", "quality", "momentum", "catalyst", "sentiment")
+
+
+def factor_analysis(entries: list[dict], horizon: int = 5) -> dict:
+    """Welcher Score trägt? Terzile je Faktor gegen Überschussrendite x{h}.
+    Braucht Score-Felder in den Einträgen (werden ab v2 mitgeloggt)."""
+    out = {}
+    for key in FACTOR_KEYS:
+        pts = [(e["scores"][key], e[f"x{horizon}"] * e.get("dir", 1))
+               for e in entries
+               if isinstance(e.get("scores"), dict) and isinstance(e["scores"].get(key), (int, float))
+               and f"x{horizon}" in e]
+        if len(pts) < 60:
+            out[key] = {"n": len(pts), "note": "zu wenig Daten"}
+            continue
+        pts.sort()
+        third = len(pts) // 3
+        groups = {"niedrig": pts[:third], "mittel": pts[third:2 * third], "hoch": pts[2 * third:]}
+        row = {"n": len(pts)}
+        for gname, g in groups.items():
+            vals = [v for _, v in g]
+            row[gname] = {
+                "scoreVon": round(g[0][0]), "scoreBis": round(g[-1][0]),
+                "meanEx": round(sum(vals) / len(vals), 2),
+                "hitEx": round(100.0 * sum(1 for v in vals if v > 0) / len(vals), 1),
+            }
+        row["spread"] = round(row["hoch"]["meanEx"] - row["niedrig"]["meanEx"], 2)
+        out[key] = row
+    return out
 
 
 def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL_LOG_FILE) -> None:
@@ -206,7 +267,18 @@ def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL
             if last is not None and (d - pd.Timestamp(last)).days < SIGNAL_COOLDOWN_DAYS:
                 continue
             ds = d.strftime("%Y-%m-%d")
-            entries.append({"date": ds, "ticker": sym, "signal": sig, "bench": bsym, "dir": -1 if sig == "Short-Kandidat" else 1})
+            bd = r.get("score_breakdown") or {}
+            entries.append({
+                "date": ds, "ticker": sym, "signal": sig, "bench": bsym,
+                "dir": -1 if sig == "Short-Kandidat" else 1,
+                "scores": {
+                    "tech": r.get("tech_score"), "funda": r.get("funda_score"),
+                    "conviction": r.get("conviction_score"),
+                    "trend": bd.get("trend"), "quality": bd.get("quality"),
+                    "momentum": bd.get("momentum"), "catalyst": bd.get("catalyst"),
+                    "sentiment": bd.get("sentiment"),
+                },
+            })
             latest[(sym, sig)] = ds
             new_cnt += 1
 

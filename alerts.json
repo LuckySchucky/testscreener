@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-17T11:23:18.882107+00:00",
+ "generated": "2026-12-17T12:01:19.107375+00:00",
  "alerts": [
   {
    "key": "anomaly|ALKS|2026-12-17",
@@ -40,16 +40,6 @@
    "key": "anomaly|PERI|2026-12-17",
    "prio": 3,
    "text": "Früh: Perion Network Ltd (PERI) 11.61 USD · Volumen 2.3x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.0x)"
-  },
-  {
-   "key": "charged|MBB.DE|2026-12-17",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 212.0: MBB SE                        I (MBB.DE) 209.0 EUR · seit 6 Tagen eng"
-  },
-  {
-   "key": "charged|SBS.DE|2026-12-17",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 30.55: STRATEC SE                    N (SBS.DE) 29.7 EUR · seit 6 Tagen eng"
   }
  ]
 }

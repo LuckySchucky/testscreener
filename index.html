@@ -315,7 +315,7 @@
       <div class="modal-head">
         <div>
           <h2>Kurzanleitung &amp; Score-Matrix</h2>
-          <p style="color: var(--text-secondary); font-size: 13px;">So nutzt du Long- &amp; Short-Zonen, Handlungsstufen, Aufgeladen-Filter, Themen, Kursziele, Layout, Sektor-Radar und Tranchen</p>
+          <p style="color: var(--text-secondary); font-size: 13px;">Scores einfach erklärt, dazu Long- &amp; Short-Zonen, Handlungsstufen, Backtest, Trade-Plan &amp; Journal</p>
         </div>
         <button class="modal-close" id="guideClose">✕</button>
       </div>
@@ -324,7 +324,18 @@
           <strong>Hinweis:</strong> Alle Scores, Long-/Short-Zonen, Stopps, CRV-Werte und Tranchenberechnungen werden automatisiert aus öffentlichen Marktdaten erzeugt. Sie dienen ausschließlich zur eigenen Recherche und stellen keine Anlageberatung dar (Short-Positionen und Hebelprodukte bergen erhöhtes Verlustrisiko).
         </div>
         <div class="guide-step">
-          <h3>1. Long- vs. Short-Setups im Scanner</h3>
+          <h3>1. Die Scores – einfach erklärt</h3>
+          <p>Alle Scores laufen von <strong>0 bis 100</strong>: über 70 ist stark, 50 ist Mittelmaß, unter 35 ist schwach. Kein Score ist eine Kaufempfehlung – sie sortieren nur die Liste, damit du die interessantesten Werte zuerst siehst.</p>
+          <div class="guide-matrix">
+            <div class="matrix-card"><strong>Tech-Score = Timing</strong>Zeigt, ob der Kurs gerade gut läuft: über den Durchschnittslinien SMA 50/200, stärker als der Markt (RS 3M), RSI im gesunden Bereich, Kaufvolumen. Hoher Tech-Score heißt: Trend läuft – sagt nichts über die Firma aus.</div>
+            <div class="matrix-card"><strong>Funda-Score = Firmenqualität</strong>Zeigt, ob das Unternehmen gut wirtschaftet: Umsatzwachstum, Gewinnmarge, Eigenkapitalrendite (ROE), günstige Bewertung (Forward-KGV), positiver Cashflow. Start bei 45, gute Werte geben Pluspunkte, Verluste und hohe Schulden Abzüge. Fehlen Daten, bleibt er nahe der Mitte – dann hilft das Daten-Badge (siehe Punkt 9).</div>
+            <div class="matrix-card"><strong>Gesamt-Score</strong>60 % Tech + 40 % Funda. Die grobe Rangliste des Scanners.</div>
+            <div class="matrix-card"><strong>Conv. (Conviction)</strong>35 % Tech + 30 % Funda + 20 % Katalysator (News, Anomalien, Ereignisse) + 15 % Sentiment (Stocktwits, Analysten). Zeigt, wie viele Signale gleichzeitig in dieselbe Richtung zeigen.</div>
+          </div>
+          <p><strong>Faustregel:</strong> Tech hoch + Funda hoch = Qualität im Aufwärtstrend. Tech hoch + Funda niedrig = Momentum ohne Substanz, Vorsicht. Tech niedrig + Funda hoch = gute Firma im Abwärtstrend, auf Bodenbildung warten.</p>
+        </div>
+        <div class="guide-step">
+          <h3>2. Long- vs. Short-Setups im Scanner</h3>
           <div class="guide-matrix">
             <div class="matrix-card">
               <strong>Long · Trend &amp; Pullback</strong>
@@ -345,11 +356,11 @@
           </div>
         </div>
         <div class="guide-step">
-          <h3>2. Sektor-Radar &amp; Umschalter im Detail-Modal</h3>
+          <h3>3. Sektor-Radar &amp; Umschalter im Detail-Modal</h3>
           <p>Oben zeigt das <strong>Sektor-Radar</strong> anlaufende Branchen. Im Detail-Modal kannst du oben rechts jederzeit zwischen <strong>Long-Plan</strong> und <strong>Short-Plan</strong> wechseln, um beide Richtungen samt Stopp und CRV im Chart zu prüfen.</p>
         </div>
         <div class="guide-step">
-          <h3>3. Handlung: was bedeutet die Stufe?</h3>
+          <h3>4. Handlung: was bedeutet die Stufe?</h3>
           <div class="guide-matrix">
             <div class="matrix-card"><strong>Kaufzone aktiv</strong>Kaufsignal, Kurs höchstens 3 % über Kaufzone 1. Erst Checkliste, Stopp und CRV im Detail prüfen.</div>
             <div class="matrix-card"><strong>Rücksetzer abwarten</strong>Kaufsignal, aber der Kurs ist weit von Kaufzone 1 entfernt. Nicht hinterherlaufen.</div>
@@ -359,25 +370,30 @@
           </div>
         </div>
         <div class="guide-step">
-          <h3>4. Aufgeladen, Aufbau &amp; Anomalien</h3>
+          <h3>5. Aufgeladen, Aufbau &amp; Anomalien</h3>
           <p><strong>Aufgeladen</strong> heißt: Aufwärtstrend (Kurs über SMA 50, höchstens 15 % unter dem 60-Tage-Hoch), starke Kurskompression seit mindestens 3 Tagen und genug Beweglichkeit (Tagesspanne ≥ 2,5 % des Kurses). <strong>Aufbau</strong> ist die mildere Vorstufe. <strong>Alarm / Anomalie / Früh</strong> markieren ungewöhnliches Volumen oder Kurssprünge. Das sind Hinweise zum Nachschauen, keine Kaufempfehlungen und keine Prognosen. Die Schwellen sind Erfahrungswerte und noch nicht gegen echte Kursreihen getestet.</p>
         </div>
         <div class="guide-step">
-          <h3>5. Themen, Region &amp; Depot</h3>
+          <h3>6. Themen, Region &amp; Depot</h3>
           <p>Die <strong>Themen-Chips</strong> kommen aus <code>themes.json</code> (mehrere Themen wirken als „oder“, die Listen pflegst du selbst). Der <strong>Region-Filter</strong> leitet die Region aus dem Land ab. Neben dem Stern markierst du mit dem Koffer-Symbol Werte für <strong>Mein Depot</strong> und filterst sie über den gleichnamigen Chip. Depot und Watchlist liegen nur in deinem Browser und sind im JSON-Export enthalten. Die Zahl an jedem Chip zeigt, wie viele Werte insgesamt dazu passen, unabhängig von anderen Filtern.</p>
         </div>
         <div class="guide-step">
-          <h3>6. Kursziele, Seltenheit &amp; Chart</h3>
+          <h3>7. Kursziele, Seltenheit &amp; Chart</h3>
           <p><strong>Ziel 1</strong> ist die Zielzone des Scanners, ersatzweise das 52-Wochen-Hoch oder Kurs + 2× ATR. Liegt der Analysten-Durchschnitt über dem Kurs, aber unter dieser Marke, gilt der Durchschnitt als Ziel 1. Bei einem Aufschlag über 40 % steht ein ⚠, dann hängt das Ziel stark an optimistischen Schätzungen. <strong>Ziel 2</strong> liegt auf halbem Weg zwischen Ziel 1 und dem höchsten Analystenziel, ersatzweise bei Ziel 1 + 2× ATR. Die Basis steht im Detail. Es sind rechnerische Marken und keine Kursprognosen. <strong>Seltenheit</strong> („Top 8 %“) gibt an, welcher Anteil der Aktien im Scanner einen besseren Gesamtscore hat. Im Chart zeigt Fahren oder Tippen mit dem Finger über die Kurve Kurs, SMA 50 und RSI des jeweiligen Tages.</p>
         </div>
         <div class="guide-step">
-          <h3>7. Rückblick-Test</h3>
-          <p>Der Knopf „Rückblick“ oben öffnet eine Auswertung, wie sich frühere Signale (Aufgeladen, Aufbau, Anomalien, Kaufzone, Short) nach 5, 10 und 20 Handelstagen entwickelt haben, verglichen mit dem Vergleichsindex. Die Aufzeichnung startet mit dem ersten Lauf des neuen Skripts. Mit wenigen Fällen sind die Zahlen reiner Zufall und bewusst blass dargestellt.</p>
+          <h3>8. Rückblick-Test</h3>
+          <p>Der Knopf „Rückblick“ oben öffnet eine Auswertung, wie sich frühere Signale (Aufgeladen, Aufbau, Anomalien, Kaufzone, Short) nach 5, 10 und 20 Handelstagen entwickelt haben, verglichen mit dem Vergleichsindex. Die Aufzeichnung startet mit dem ersten Lauf des neuen Skripts. Mit wenigen Fällen sind die Zahlen reiner Zufall und bewusst blass dargestellt. Die <strong>Backtest-Box</strong> unter der KPI-Leiste zeigt dasselbe kompakt für 5 Handelstage: Einstieg zum Open am Folgetag, Kosten abgezogen. Der <strong>t-Wert</strong> sagt, ob ein Ergebnis Zufall sein kann: unter 2 ist es nicht belastbar, erst darüber wird es interessant.</p>
         </div>
         <div class="guide-step">
-          <h3>8. Handy- und Desktopansicht</h3>
+          <h3>9. Handy- und Desktopansicht</h3>
           <p><strong>Handy:</strong> Jede Aktie ist eine Karte, Filter und Presets sind hinter dem Knopf „Filter &amp; Presets“ eingeklappt, die Zahl daran zeigt die aktiven Filter. <strong>Desktop:</strong> Ab etwa 1400 Pixel Breite stehen die Filter in einer festen Seitenleiste links, mit „Filter-Leiste“ in der Werkzeugzeile blendest du sie aus. Tabellenkopf und die Spalten Stern und Unternehmen bleiben beim Scrollen stehen. Über „Spalten“ blendest du einzelne Spalten ein oder aus, die Auswahl bleibt im Browser gespeichert. Bei zu wenig Platz blendet die Tabelle zusätzlich die Chart-Phase automatisch aus, die Phase steht dann im Hinweis der Handlungsstufe.</p>
           <p><strong>Detail als Seitenpanel:</strong> Ab 1400 Pixel öffnet ein Klick auf eine Aktie das Detail rechts neben der Liste. Die Liste bleibt bedienbar, die aktive Zeile ist markiert und ein Klick auf eine andere Zeile wechselt das Detail. Mit den Pfeilknöpfen im Panel oder den Tasten ← → (alternativ J und K) blätterst du durch die Treffer, Esc schließt. Solange das Panel offen ist, ist die Filter-Leiste ausgeblendet. Unter 1400 Pixel bleibt das Detail ein Overlay.</p>
+        </div>
+        <div class="guide-step">
+          <h3>10. Datenqualität, Trade-Plan &amp; Journal</h3>
+          <p><strong>Daten-Badge</strong> („Daten 90 %“) in jeder Zeile: wie vollständig und plausibel die Daten zu dieser Aktie sind. Grün ab 80 %, gelb ab 60 %, rot darunter. Mit dem Knopf „Nur Datenqualität ≥ 80 %“ blendest du lückenhafte Werte aus. Ein mittlerer Funda-Score bei rotem Badge heißt oft nur: keine Daten, nicht mittelmäßige Firma.</p>
+          <p><strong>Trade-Plan &amp; Journal</strong> über der Trefferliste: Ticker, Einstieg, Stop und Ziel eintragen, Depot und Risiko in Prozent angeben (Regel: höchstens 1 % pro Trade). Der Rechner zeigt Stückzahl und Ziel als <strong>R-Vielfaches</strong> (2R = Ziel ist doppelt so weit weg wie der Stop). Erst die 6 Checklisten-Punkte abhaken, dann den Trade ins Journal übernehmen. Beim Schließen den Exit-Kurs eintragen – das Ergebnis wird in R gerechnet und oben ausgewertet (Trefferquote, Summe und Durchschnitt). So siehst du nach 30 Trades, ob dein System funktioniert.</p>
         </div>
       </div>
     </div>

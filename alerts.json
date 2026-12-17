@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-17T12:01:19.107375+00:00",
+ "generated": "2026-12-17T14:28:07.946994+00:00",
  "alerts": [
   {
    "key": "anomaly|ALKS|2026-12-17",
@@ -30,6 +30,16 @@
    "key": "anomaly|XENE|2026-12-17",
    "prio": 4,
    "text": "Alarm: Xenon Pharmaceuticals Inc. (XENE) 52.86 USD · Volumen 5.9x, Tag +25 %"
+  },
+  {
+   "key": "focus|CVNA|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Carvana Co. (CVNA) 76.74 USD · Score 82.8 · Zone 66.26 – 68.99 · CRV 4.0"
+  },
+  {
+   "key": "focus|SHOP|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Shopify Inc. (SHOP) 168.26 USD · Score 84.8 · Zone 140.66 – 146.46 · CRV 2.42"
   },
   {
    "key": "anomaly|RYTM|2026-12-17",

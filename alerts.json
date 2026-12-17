@@ -1,45 +1,50 @@
 {
- "generated": "2026-12-16T22:27:00.084299+00:00",
+ "generated": "2026-12-17T00:12:33.554582+00:00",
  "alerts": [
   {
-   "key": "anomaly|ALKS|2026-12-16",
+   "key": "anomaly|ALKS|2026-12-17",
    "prio": 4,
    "text": "Alarm: Alkermes plc (ALKS) 67.91 USD · Volumen 5.0x, Tag +27 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|ORKA|2026-12-16",
+   "key": "anomaly|ORKA|2026-12-17",
    "prio": 4,
    "text": "Alarm: Oruka Therapeutics, Inc. (ORKA) 121.75 USD · Volumen 3.6x, Tag +16 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|CHG.DE|2026-12-16",
-   "prio": 4,
-   "text": "Alarm: CHAPTERS Group AG             I (CHG.DE) 49.65 EUR · Volumen 3.8x, Tag +9 %, neues 52W-Hoch, Range > 2,5x ATR"
-  },
-  {
-   "key": "anomaly|WOR|2026-12-16",
+   "key": "anomaly|WOR|2026-12-17",
    "prio": 4,
    "text": "Alarm: Worthington Enterprises, Inc. (WOR) 64.95 USD · Volumen 4.4x, Tag +20 %, nahe 52W-Hoch"
   },
   {
-   "key": "anomaly|IMMR|2026-12-16",
+   "key": "anomaly|IMMR|2026-12-17",
    "prio": 4,
    "text": "Alarm: Immersion Corporation (IMMR) 8.05 USD · Volumen 7.0x, Tag +4 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|CRTO|2026-12-16",
+   "key": "anomaly|CRTO|2026-12-17",
    "prio": 4,
    "text": "Alarm: Criteo S.A. (CRTO) 26.52 USD · Volumen 10.2x, Tag +6 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|XENE|2026-12-16",
+   "key": "anomaly|XENE|2026-12-17",
    "prio": 4,
    "text": "Alarm: Xenon Pharmaceuticals Inc. (XENE) 52.86 USD · Volumen 5.9x, Tag +25 %"
   },
   {
-   "key": "anomaly|RYTM|2026-12-16",
+   "key": "anomaly|RYTM|2026-12-17",
    "prio": 3,
    "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.01 USD · Volumen 2.0x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.2x)"
+  },
+  {
+   "key": "anomaly|PERI|2026-12-17",
+   "prio": 3,
+   "text": "Früh: Perion Network Ltd (PERI) 11.61 USD · Volumen 2.3x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.0x)"
+  },
+  {
+   "key": "charged|CHG.DE|2026-12-17",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 46.0: CHAPTERS Group AG             I (CHG.DE) 45.4 EUR · seit 7 Tagen eng"
   }
  ]
 }

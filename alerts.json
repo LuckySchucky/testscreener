@@ -1,65 +1,20 @@
 {
- "generated": "2026-12-17T18:47:41.386690+00:00",
+ "generated": "2026-12-17T19:28:23.649537+00:00",
  "alerts": [
   {
-   "key": "focus|CBOE|2026-12-17",
+   "key": "focus|DIS|2026-12-17",
    "prio": 3,
-   "text": "Neu in Fokus: Cboe Global Markets, Inc. (CBOE) 363.99 USD · Score 90.8 · Zone 336.48 – 350.36 · CRV 2.15"
+   "text": "Neu in Fokus: Walt Disney Company (The) (DIS) 126.24 USD · Score 84.2 · Zone 114.93 – 119.67 · CRV 2.93"
   },
   {
-   "key": "focus|SN|2026-12-17",
+   "key": "focus|VLTO|2026-12-17",
    "prio": 3,
-   "text": "Neu in Fokus: SharkNinja, Inc. (SN) 248.64 USD · Score 89.4 · Zone 213.97 – 222.8 · CRV 2.84"
-  },
-  {
-   "key": "focus|CLX|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Clorox Company (The) (CLX) 109.4 USD · Score 91.2 · Zone 96.96 – 100.96 · CRV 4.0"
-  },
-  {
-   "key": "focus|RCL|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 305.1 USD · Score 79.6 · Zone 300.25 – 312.63 · CRV 2.4"
-  },
-  {
-   "key": "focus|ALLE|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Allegion plc (ALLE) 179.67 USD · Score 76.8 · Zone 174.51 – 181.71 · CRV 2.1"
-  },
-  {
-   "key": "focus|KO|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Coca-Cola Company (The) (KO) 92.69 USD · Score 70.4 · Zone 91.44 – 95.22 · CRV 1.74"
-  },
-  {
-   "key": "focus|UNP|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Union Pacific Corporation (UNP) 277.58 USD · Score 76.4 · Zone 282.46 – 294.11 · CRV 3.09"
-  },
-  {
-   "key": "focus|BRO|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Brown & Brown, Inc. (BRO) 71.32 USD · Score 74.4 · Zone 69.49 – 72.36 · CRV 2.28"
-  },
-  {
-   "key": "focus|CL|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Colgate-Palmolive Company (CL) 94.08 USD · Score 70.2 · Zone 93.18 – 97.02 · CRV 1.42"
-  },
-  {
-   "key": "focus|BALL|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Ball Corporation (BALL) 62.24 USD · Score 69.4 · Zone 62.44 – 65.01 · CRV 2.8"
-  },
-  {
-   "key": "focus|PPG|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: PPG Industries, Inc. (PPG) 114.43 USD · Score 70.2 · Zone 113.97 – 118.67 · CRV 1.93"
+   "text": "Neu in Fokus: Veralto Corp (VLTO) 114.9 USD · Score 90.0 · Zone 108.9 – 113.39 · CRV 2.39"
   },
   {
    "key": "anomaly|IHS|2026-12-17",
    "prio": 3,
-   "text": "Früh: IHS Holding Limited (IHS) 8.49 USD · Volumen 8.8x, stiller Aufbau (3T-Vol 4.7x)"
+   "text": "Früh: IHS Holding Limited (IHS) 8.5 USD · Volumen 8.8x, stiller Aufbau (3T-Vol 4.7x)"
   },
   {
    "key": "anomaly|YSN.DE|2026-12-17",
@@ -69,7 +24,7 @@
   {
    "key": "anomaly|RYTM|2026-12-17",
    "prio": 3,
-   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.04 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
+   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.12 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
   },
   {
    "key": "anomaly|CRTO|2026-12-17",
@@ -79,7 +34,7 @@
   {
    "key": "anomaly|PRM|2026-12-17",
    "prio": 3,
-   "text": "Früh: Perimeter Group Inc. (PRM) 30.34 USD · stiller Aufbau (3T-Vol 3.5x)"
+   "text": "Früh: Perimeter Group Inc. (PRM) 30.32 USD · stiller Aufbau (3T-Vol 3.5x)"
   },
   {
    "key": "anomaly|DBAN.DE|2026-12-17",
@@ -89,7 +44,7 @@
   {
    "key": "charged|TLN|2026-12-17",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 400.71: Talen Energy Corporation (TLN) 392.9 USD · seit 9 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 400.71: Talen Energy Corporation (TLN) 392.55 USD · seit 9 Tagen eng"
   }
  ]
 }

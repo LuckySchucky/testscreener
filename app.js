@@ -1263,7 +1263,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         'Abstand_KZ1_Pct', 'Kaufzone_1', 'Kaufzone_2', 'Zielzone',
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
-        'Signal', 'Handlung', 'Chart_Phase', 'Setup', 'Tech_Score', 'Funda_Score', 'Conviction_Score',
+        'Signal', 'Handlung', 'Chart_Phase', 'Setup', 'Tech_Score', 'Qualitaet_Score', 'Conviction_Score',
         'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
@@ -1478,7 +1478,7 @@ function resetStateOnly() {
 
     const COL_DEFS = [
       [3, 'Kurs'], [4, 'Abst. Zone'], [5, 'CRV'], [6, 'Ziele'], [7, 'Earnings'], [8, 'Signal'], [9, 'Handlung'],
-      [10, 'Chart-Phase'], [11, 'Chance'], [12, 'Tech'], [13, 'Funda'], [14, 'RS 3M'], [15, 'RSI'], [16, 'Conv.']
+      [10, 'Chart-Phase'], [11, 'Chance'], [12, 'Tech'], [13, 'Qualität'], [14, 'RS 3M'], [15, 'RSI'], [16, 'Conv.']
     ];
 
     function applyCols() {

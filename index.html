@@ -56,7 +56,7 @@
         <div class="kpi-sub">Ab 70 = starker Trend</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Ø Funda-Score (Qualität)</div>
+        <div class="kpi-label">Ø Qualität (Firmen-Score)</div>
         <div class="kpi-value" id="kpiFunda">0</div>
         <div class="kpi-sub">Ab 75 = hohe Substanz</div>
       </div>
@@ -141,7 +141,7 @@
 
         <div class="slider-box">
           <div class="slider-header">
-            <span>Funda-Score · Unternehmensqualität</span>
+            <span>Qualität · Unternehmens-Score</span>
             <span class="slider-val" id="fundaRangeLabel">0 – 100</span>
           </div>
           <div class="slider-desc">Long ideal ab 65–75 · Für Short-Setups sind schwache Fundamentaldaten (&lt; 55) vorteilhaft.</div>
@@ -236,7 +236,7 @@
             <th data-sort="status">Chart-Phase ↕</th>
             <th data-sort="chance">Chance ↕</th>
             <th data-sort="tech_score">Tech ↕</th>
-            <th data-sort="funda_score">Funda ↕</th>
+            <th data-sort="funda_score">Qualität ↕</th>
             <th data-sort="rs3m">RS 3M ↕</th>
             <th data-sort="rsi">RSI ↕</th>
             <th data-sort="conviction_score">Conv. ↕</th>
@@ -328,11 +328,11 @@
           <p>Alle Scores laufen von <strong>0 bis 100</strong>: über 70 ist stark, 50 ist Mittelmaß, unter 35 ist schwach. Kein Score ist eine Kaufempfehlung – sie sortieren nur die Liste, damit du die interessantesten Werte zuerst siehst.</p>
           <div class="guide-matrix">
             <div class="matrix-card"><strong>Tech-Score = Timing</strong>Zeigt, ob der Kurs gerade gut läuft: über den Durchschnittslinien SMA 50/200, stärker als der Markt (RS 3M), RSI im gesunden Bereich, Kaufvolumen. Hoher Tech-Score heißt: Trend läuft – sagt nichts über die Firma aus.</div>
-            <div class="matrix-card"><strong>Funda-Score = Firmenqualität</strong>Zeigt, ob das Unternehmen gut wirtschaftet: Umsatzwachstum, Gewinnmarge, Eigenkapitalrendite (ROE), günstige Bewertung (Forward-KGV), positiver Cashflow. Start bei 45, gute Werte geben Pluspunkte, Verluste und hohe Schulden Abzüge. Fehlen Daten, bleibt er nahe der Mitte – dann hilft das Daten-Badge (siehe Punkt 9).</div>
-            <div class="matrix-card"><strong>Gesamt-Score</strong>60 % Tech + 40 % Funda. Die grobe Rangliste des Scanners.</div>
-            <div class="matrix-card"><strong>Conv. (Conviction)</strong>35 % Tech + 30 % Funda + 20 % Katalysator (News, Anomalien, Ereignisse) + 15 % Sentiment (Stocktwits, Analysten). Zeigt, wie viele Signale gleichzeitig in dieselbe Richtung zeigen.</div>
+            <div class="matrix-card"><strong>Qualität = Firmen-Score</strong>Zeigt, ob das Unternehmen gut wirtschaftet: Umsatzwachstum, Gewinnmarge, Eigenkapitalrendite (ROE), günstige Bewertung (Forward-KGV), positiver Cashflow. Start bei 45, gute Werte geben Pluspunkte, Verluste und hohe Schulden Abzüge. Fehlen Daten, bleibt er nahe der Mitte – dann hilft das Daten-Badge (siehe Punkt 9).</div>
+            <div class="matrix-card"><strong>Gesamt-Score</strong>60 % Tech + 40 % Qualität. Die grobe Rangliste des Scanners.</div>
+            <div class="matrix-card"><strong>Conv. (Conviction)</strong>35 % Tech + 30 % Qualität + 20 % Katalysator (News, Anomalien, Ereignisse) + 15 % Sentiment (Stocktwits, Analysten). Zeigt, wie viele Signale gleichzeitig in dieselbe Richtung zeigen.</div>
           </div>
-          <p><strong>Faustregel:</strong> Tech hoch + Funda hoch = Qualität im Aufwärtstrend. Tech hoch + Funda niedrig = Momentum ohne Substanz, Vorsicht. Tech niedrig + Funda hoch = gute Firma im Abwärtstrend, auf Bodenbildung warten.</p>
+          <p><strong>Faustregel:</strong> Tech hoch + Qualität hoch = Qualität im Aufwärtstrend. Tech hoch + Qualität niedrig = Momentum ohne Substanz, Vorsicht. Tech niedrig + Qualität hoch = gute Firma im Abwärtstrend, auf Bodenbildung warten.</p>
         </div>
         <div class="guide-step">
           <h3>2. Long- vs. Short-Setups im Scanner</h3>
@@ -392,7 +392,7 @@
         </div>
         <div class="guide-step">
           <h3>10. Datenqualität, Trade-Plan &amp; Journal</h3>
-          <p><strong>Daten-Badge</strong> („Daten 90 %“) in jeder Zeile: wie vollständig und plausibel die Daten zu dieser Aktie sind. Grün ab 80 %, gelb ab 60 %, rot darunter. Mit dem Knopf „Nur Datenqualität ≥ 80 %“ blendest du lückenhafte Werte aus. Ein mittlerer Funda-Score bei rotem Badge heißt oft nur: keine Daten, nicht mittelmäßige Firma.</p>
+          <p><strong>Daten-Badge</strong> („Daten 90 %“) in jeder Zeile: wie vollständig und plausibel die Daten zu dieser Aktie sind. Grün ab 80 %, gelb ab 60 %, rot darunter. Mit dem Knopf „Nur Datenqualität ≥ 80 %“ blendest du lückenhafte Werte aus. Ein mittlerer Qualitäts-Score bei rotem Badge heißt oft nur: keine Daten, nicht mittelmäßige Firma.</p>
           <p><strong>Trade-Plan &amp; Journal</strong> über der Trefferliste: Ticker, Einstieg, Stop und Ziel eintragen, Depot und Risiko in Prozent angeben (Regel: höchstens 1 % pro Trade). Der Rechner zeigt Stückzahl und Ziel als <strong>R-Vielfaches</strong> (2R = Ziel ist doppelt so weit weg wie der Stop). Erst die 6 Checklisten-Punkte abhaken, dann den Trade ins Journal übernehmen. Beim Schließen den Exit-Kurs eintragen – das Ergebnis wird in R gerechnet und oben ausgewertet (Trefferquote, Summe und Durchschnitt). So siehst du nach 30 Trades, ob dein System funktioniert.</p>
         </div>
       </div>

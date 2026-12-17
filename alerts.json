@@ -1,55 +1,95 @@
 {
- "generated": "2026-12-17T14:28:07.946994+00:00",
+ "generated": "2026-12-17T18:47:41.386690+00:00",
  "alerts": [
   {
-   "key": "anomaly|ALKS|2026-12-17",
-   "prio": 4,
-   "text": "Alarm: Alkermes plc (ALKS) 67.91 USD · Volumen 5.0x, Tag +27 %, neues 52W-Hoch, Range > 2,5x ATR"
-  },
-  {
-   "key": "anomaly|ORKA|2026-12-17",
-   "prio": 4,
-   "text": "Alarm: Oruka Therapeutics, Inc. (ORKA) 121.75 USD · Volumen 3.6x, Tag +16 %, neues 52W-Hoch"
-  },
-  {
-   "key": "anomaly|WOR|2026-12-17",
-   "prio": 4,
-   "text": "Alarm: Worthington Enterprises, Inc. (WOR) 64.95 USD · Volumen 4.4x, Tag +20 %, nahe 52W-Hoch"
-  },
-  {
-   "key": "anomaly|IMMR|2026-12-17",
-   "prio": 4,
-   "text": "Alarm: Immersion Corporation (IMMR) 8.05 USD · Volumen 7.0x, Tag +4 %, neues 52W-Hoch"
-  },
-  {
-   "key": "anomaly|CRTO|2026-12-17",
-   "prio": 4,
-   "text": "Alarm: Criteo S.A. (CRTO) 26.52 USD · Volumen 10.4x, Tag +6 %, neues 52W-Hoch"
-  },
-  {
-   "key": "anomaly|XENE|2026-12-17",
-   "prio": 4,
-   "text": "Alarm: Xenon Pharmaceuticals Inc. (XENE) 52.86 USD · Volumen 5.9x, Tag +25 %"
-  },
-  {
-   "key": "focus|CVNA|2026-12-17",
+   "key": "focus|CBOE|2026-12-17",
    "prio": 3,
-   "text": "Neu in Fokus: Carvana Co. (CVNA) 76.74 USD · Score 82.8 · Zone 66.26 – 68.99 · CRV 4.0"
+   "text": "Neu in Fokus: Cboe Global Markets, Inc. (CBOE) 363.99 USD · Score 90.8 · Zone 336.48 – 350.36 · CRV 2.15"
   },
   {
-   "key": "focus|SHOP|2026-12-17",
+   "key": "focus|SN|2026-12-17",
    "prio": 3,
-   "text": "Neu in Fokus: Shopify Inc. (SHOP) 168.26 USD · Score 84.8 · Zone 140.66 – 146.46 · CRV 2.42"
+   "text": "Neu in Fokus: SharkNinja, Inc. (SN) 248.64 USD · Score 89.4 · Zone 213.97 – 222.8 · CRV 2.84"
+  },
+  {
+   "key": "focus|CLX|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Clorox Company (The) (CLX) 109.4 USD · Score 91.2 · Zone 96.96 – 100.96 · CRV 4.0"
+  },
+  {
+   "key": "focus|RCL|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 305.1 USD · Score 79.6 · Zone 300.25 – 312.63 · CRV 2.4"
+  },
+  {
+   "key": "focus|ALLE|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Allegion plc (ALLE) 179.67 USD · Score 76.8 · Zone 174.51 – 181.71 · CRV 2.1"
+  },
+  {
+   "key": "focus|KO|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Coca-Cola Company (The) (KO) 92.69 USD · Score 70.4 · Zone 91.44 – 95.22 · CRV 1.74"
+  },
+  {
+   "key": "focus|UNP|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Union Pacific Corporation (UNP) 277.58 USD · Score 76.4 · Zone 282.46 – 294.11 · CRV 3.09"
+  },
+  {
+   "key": "focus|BRO|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Brown & Brown, Inc. (BRO) 71.32 USD · Score 74.4 · Zone 69.49 – 72.36 · CRV 2.28"
+  },
+  {
+   "key": "focus|CL|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Colgate-Palmolive Company (CL) 94.08 USD · Score 70.2 · Zone 93.18 – 97.02 · CRV 1.42"
+  },
+  {
+   "key": "focus|BALL|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Ball Corporation (BALL) 62.24 USD · Score 69.4 · Zone 62.44 – 65.01 · CRV 2.8"
+  },
+  {
+   "key": "focus|PPG|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: PPG Industries, Inc. (PPG) 114.43 USD · Score 70.2 · Zone 113.97 – 118.67 · CRV 1.93"
+  },
+  {
+   "key": "anomaly|IHS|2026-12-17",
+   "prio": 3,
+   "text": "Früh: IHS Holding Limited (IHS) 8.49 USD · Volumen 8.8x, stiller Aufbau (3T-Vol 4.7x)"
+  },
+  {
+   "key": "anomaly|YSN.DE|2026-12-17",
+   "prio": 3,
+   "text": "Früh: SECUNET SECURITY NETWORKS AG  I (YSN.DE) 287.0 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
   },
   {
    "key": "anomaly|RYTM|2026-12-17",
    "prio": 3,
-   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.01 USD · Volumen 2.0x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.2x)"
+   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.04 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
   },
   {
-   "key": "anomaly|PERI|2026-12-17",
+   "key": "anomaly|CRTO|2026-12-17",
    "prio": 3,
-   "text": "Früh: Perion Network Ltd (PERI) 11.61 USD · Volumen 2.3x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.0x)"
+   "text": "Früh: Criteo S.A. (CRTO) 26.5 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.8x)"
+  },
+  {
+   "key": "anomaly|PRM|2026-12-17",
+   "prio": 3,
+   "text": "Früh: Perimeter Group Inc. (PRM) 30.34 USD · stiller Aufbau (3T-Vol 3.5x)"
+  },
+  {
+   "key": "anomaly|DBAN.DE|2026-12-17",
+   "prio": 3,
+   "text": "Früh: Deutsche Beteiligungs AG      N (DBAN.DE) 19.82 EUR · stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "charged|TLN|2026-12-17",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 400.71: Talen Energy Corporation (TLN) 392.9 USD · seit 9 Tagen eng"
   }
  ]
 }

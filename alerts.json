@@ -1,20 +1,10 @@
 {
- "generated": "2026-12-17T19:28:23.649537+00:00",
+ "generated": "2026-12-17T19:49:30.104905+00:00",
  "alerts": [
-  {
-   "key": "focus|DIS|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Walt Disney Company (The) (DIS) 126.24 USD · Score 84.2 · Zone 114.93 – 119.67 · CRV 2.93"
-  },
-  {
-   "key": "focus|VLTO|2026-12-17",
-   "prio": 3,
-   "text": "Neu in Fokus: Veralto Corp (VLTO) 114.9 USD · Score 90.0 · Zone 108.9 – 113.39 · CRV 2.39"
-  },
   {
    "key": "anomaly|IHS|2026-12-17",
    "prio": 3,
-   "text": "Früh: IHS Holding Limited (IHS) 8.5 USD · Volumen 8.8x, stiller Aufbau (3T-Vol 4.7x)"
+   "text": "Früh: IHS Holding Limited (IHS) 8.5 USD · Volumen 9.0x, stiller Aufbau (3T-Vol 4.7x)"
   },
   {
    "key": "anomaly|YSN.DE|2026-12-17",
@@ -24,7 +14,7 @@
   {
    "key": "anomaly|RYTM|2026-12-17",
    "prio": 3,
-   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.12 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
+   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.1 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
   },
   {
    "key": "anomaly|CRTO|2026-12-17",
@@ -34,7 +24,7 @@
   {
    "key": "anomaly|PRM|2026-12-17",
    "prio": 3,
-   "text": "Früh: Perimeter Group Inc. (PRM) 30.32 USD · stiller Aufbau (3T-Vol 3.5x)"
+   "text": "Früh: Perimeter Group Inc. (PRM) 30.27 USD · stiller Aufbau (3T-Vol 3.5x)"
   },
   {
    "key": "anomaly|DBAN.DE|2026-12-17",
@@ -44,7 +34,7 @@
   {
    "key": "charged|TLN|2026-12-17",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 400.71: Talen Energy Corporation (TLN) 392.55 USD · seit 9 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 400.71: Talen Energy Corporation (TLN) 391.52 USD · seit 9 Tagen eng"
   }
  ]
 }

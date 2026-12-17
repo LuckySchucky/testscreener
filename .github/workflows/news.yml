@@ -36,7 +36,7 @@ jobs:
       - name: Kanal-News einlesen
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          NEWS_SOURCES: "SIGNALSNews_bot"
+          NEWS_SOURCES: "CapitalCrewNews,SIGNALSNews_bot"
         run: python channel_news.py
 
       - name: Änderungen committen

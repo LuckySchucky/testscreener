@@ -46,6 +46,7 @@ jobs:
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          NEWS_SOURCES: "CapitalCrewNews,SIGNALSNews_bot"
         run: python channel_news.py
 
       - name: Verlaufs-Cache laden

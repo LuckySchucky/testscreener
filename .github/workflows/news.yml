@@ -39,11 +39,18 @@ jobs:
           NEWS_SOURCES: "CapitalCrewNews,SIGNALSNews_bot"
         run: python channel_news.py
 
+      - name: Eilmeldungen senden
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python send_telegram.py --news
+
       - name: Änderungen committen
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          for f in news_inbox.json data.json; do
+          for f in news_inbox.json data.json telegram_sent.json; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if ! git diff --staged --quiet; then

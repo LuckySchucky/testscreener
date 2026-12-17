@@ -1,17 +1,17 @@
 {
- "updated_at": "2026-12-17 00:12 UTC",
+ "updated_at": "2026-12-17 10:58 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 1783,
+ "entries": 1797,
  "signals": {
   "Kaufsignal": {
-   "n": 623,
+   "n": 625,
    "first": "2026-12-04",
-   "last": "2026-12-16",
+   "last": "2026-12-17",
    "dir": 1,
    "h5": {
     "n": 383,
@@ -20,7 +20,10 @@
     "hit": 17.5,
     "nEx": 383,
     "meanEx": 0.11,
-    "hitEx": 49.9
+    "hitEx": 49.9,
+    "std": 5.23,
+    "tStat": -11.71,
+    "worst10": -8.25
    },
    "h10": {
     "n": 0
@@ -51,9 +54,9 @@
    }
   },
   "Aufgeladen": {
-   "n": 23,
+   "n": 24,
    "first": "2026-12-04",
-   "last": "2026-12-15",
+   "last": "2026-12-17",
    "dir": 1,
    "h5": {
     "n": 15,
@@ -62,7 +65,10 @@
     "hit": 20.0,
     "nEx": 15,
     "meanEx": -1.61,
-    "hitEx": 33.3
+    "hitEx": 33.3,
+    "std": 4.05,
+    "tStat": -5.18,
+    "worst10": -13.02
    },
    "h10": {
     "n": 0
@@ -72,7 +78,7 @@
    }
   },
   "Short-Kandidat": {
-   "n": 305,
+   "n": 307,
    "first": "2026-12-04",
    "last": "2026-12-16",
    "dir": -1,
@@ -83,7 +89,10 @@
     "hit": 76.5,
     "nEx": 136,
     "meanEx": 0.38,
-    "hitEx": 61.0
+    "hitEx": 61.0,
+    "std": 10.58,
+    "tStat": 4.04,
+    "worst10": -6.2
    },
    "h10": {
     "n": 0
@@ -93,9 +102,9 @@
    }
   },
   "Kaufzone aktiv": {
-   "n": 336,
+   "n": 339,
    "first": "2026-12-04",
-   "last": "2026-12-16",
+   "last": "2026-12-17",
    "dir": 1,
    "h5": {
     "n": 127,
@@ -104,7 +113,10 @@
     "hit": 13.4,
     "nEx": 127,
     "meanEx": -0.57,
-    "hitEx": 42.5
+    "hitEx": 42.5,
+    "std": 4.1,
+    "tStat": -11.2,
+    "worst10": -9.67
    },
    "h10": {
     "n": 0
@@ -125,7 +137,10 @@
     "hit": 12.2,
     "nEx": 41,
     "meanEx": 0.2,
-    "hitEx": 56.1
+    "hitEx": 56.1,
+    "std": 3.24,
+    "tStat": -5.97,
+    "worst10": -6.56
    },
    "h10": {
     "n": 0
@@ -146,7 +161,10 @@
     "hit": 46.7,
     "nEx": 15,
     "meanEx": 0.7,
-    "hitEx": 66.7
+    "hitEx": 66.7,
+    "std": 14.49,
+    "tStat": -0.76,
+    "worst10": -38.15
    },
    "h10": {
     "n": 0
@@ -156,7 +174,7 @@
    }
   },
   "8-K-Ereignis": {
-   "n": 72,
+   "n": 73,
    "first": "2026-12-04",
    "last": "2026-12-16",
    "dir": 1,
@@ -167,7 +185,10 @@
     "hit": 20.6,
     "nEx": 34,
     "meanEx": -0.39,
-    "hitEx": 41.2
+    "hitEx": 41.2,
+    "std": 5.65,
+    "tStat": -4.23,
+    "worst10": -12.13
    },
    "h10": {
     "n": 0
@@ -177,7 +198,7 @@
    }
   },
   "WSB-Trend": {
-   "n": 199,
+   "n": 204,
    "first": "2026-12-04",
    "last": "2026-12-16",
    "dir": 1,
@@ -188,7 +209,10 @@
     "hit": 20.0,
     "nEx": 110,
     "meanEx": -0.6,
-    "hitEx": 47.3
+    "hitEx": 47.3,
+    "std": 7.74,
+    "tStat": -5.74,
+    "worst10": -14.97
    },
    "h10": {
     "n": 0
@@ -218,5 +242,40 @@
     "n": 0
    }
   }
- }
+ },
+ "factors": {
+  "tech": {
+   "n": 0,
+   "note": "zu wenig Daten"
+  },
+  "funda": {
+   "n": 0,
+   "note": "zu wenig Daten"
+  },
+  "conviction": {
+   "n": 0,
+   "note": "zu wenig Daten"
+  },
+  "trend": {
+   "n": 0,
+   "note": "zu wenig Daten"
+  },
+  "quality": {
+   "n": 0,
+   "note": "zu wenig Daten"
+  },
+  "momentum": {
+   "n": 0,
+   "note": "zu wenig Daten"
+  },
+  "catalyst": {
+   "n": 0,
+   "note": "zu wenig Daten"
+  },
+  "sentiment": {
+   "n": 0,
+   "note": "zu wenig Daten"
+  }
+ },
+ "methodik": "Einstieg Open Folgetag, Ausstieg Schluss h Tage nach Signal, Kosten 0.20% Roundtrip (+0.10% Short), Cooldown 14 Tage je Ticker+Signal"
 }

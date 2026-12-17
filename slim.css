@@ -60,3 +60,43 @@ body.slim tbody td { padding-top: 7px; padding-bottom: 7px; }
   body.slim .kpi-card:nth-child(4), body.slim .kpi-card:nth-child(5) { display: none; }
   body.slim .table-wrap { max-height: none; }
 }
+
+/* ---- Mobile-Verbesserungen (v2) ---- */
+@media (max-width: 760px) {
+  /* Kopf noch kompakter, Statuszeile einzeilig scrollbar */
+  body.slim header { padding: 6px 0 2px; }
+  body.slim .header-actions .btn-guide { padding: 6px 10px; font-size: 12px; }
+  body.slim .sync-badge { font-size: 11px; white-space: nowrap; overflow-x: auto; max-width: 100%; }
+
+  /* KPI: eine Zeile mit den 3 wichtigsten Werten */
+  body.slim .kpi-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  body.slim .kpi-card { padding: 7px 9px; }
+  body.slim .kpi-value { font-size: 17px; }
+
+  /* Suche + Filter kleben oben, immer erreichbar */
+  body.slim .toolbar {
+    position: sticky; top: 0; z-index: 40;
+    background: var(--bg, #0b1120); padding: 8px 0; margin-bottom: 6px;
+  }
+  body.slim .search-input { flex: 1 1 55%; min-height: 44px; font-size: 16px; }
+  body.slim .select-input { min-height: 44px; }
+
+  /* Tap-Ziele mindestens 44px */
+  body.slim .toggle-chip, body.slim .mquick-chip, body.slim .preset-btn,
+  body.slim .pill, body.slim .radar-chip, body.slim .theme-chip,
+  body.slim details.slim-menu > summary {
+    min-height: 44px; display: inline-flex; align-items: center;
+    padding-top: 8px; padding-bottom: 8px;
+  }
+  body.slim .star-btn, body.slim .depot-btn {
+    min-width: 44px; min-height: 44px; font-size: 19px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  /* Karten kompakter: mehr Aktien pro Bildschirm */
+  body.slim tbody tr { padding: 9px 11px; margin-bottom: 7px; gap: 4px 10px; }
+  body.slim tbody td { padding-top: 2px; padding-bottom: 2px; }
+
+  /* Sekundärschrift etwas größer/heller */
+  body.slim .kpi-label { font-size: 10.5px; }
+}

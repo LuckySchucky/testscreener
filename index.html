@@ -12,8 +12,9 @@
   <meta name="apple-mobile-web-app-title" content="AlphaPulse" />
   <link rel="apple-touch-icon" href="./icon-192.svg" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./slim.css" />
 </head>
-<body>
+<body class="slim">
 <div class="container">
     <header>
       <div class="brand">
@@ -198,22 +199,13 @@
         <button class="toggle-chip" id="watchlistToggle">Watchlist (★)</button>
         <button class="toggle-chip" id="depotToggle">Mein Depot</button>
         <button class="toggle-chip short-chip" id="shortToggle">Short-Chancen</button>
-        <button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button>
-        <button class="toggle-chip" id="catalystToggle">Katalysator</button>
-        <button class="toggle-chip" id="eventChipToggle">Events (5x)</button>
-        <button class="toggle-chip" id="buildupToggle">Aufgeladen</button>
-        <button class="toggle-chip" id="wsbToggle">WSB-Trend</button>
-        <button class="toggle-chip" id="secToggle">8-K aktuell</button>
-        <button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button>
         <button class="toggle-chip" id="noRiskToggle">Ohne Earnings/Burn</button>
-        <button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button>
+        <details class="slim-menu left"><summary>Mehr Filter ▾</summary><div class="slim-menu-panel"><button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button><button class="toggle-chip" id="catalystToggle">Katalysator</button><button class="toggle-chip" id="eventChipToggle">Events (5x)</button><button class="toggle-chip" id="buildupToggle">Aufgeladen</button><button class="toggle-chip" id="wsbToggle">WSB-Trend</button><button class="toggle-chip" id="secToggle">8-K aktuell</button><button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button><button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button></div></details>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
       </div>
       <div class="toolbar-right">
-        <button class="btn-action" id="exportWatchlistJsonBtn">Watchlist JSON Export</button>
-        <button class="btn-action" id="importWatchlistJsonBtn">Watchlist JSON Import</button>
+        <details class="slim-menu"><summary>⋯ Export</summary><div class="slim-menu-panel"><button class="btn-action" id="exportWatchlistJsonBtn">Watchlist JSON Export</button><button class="btn-action" id="importWatchlistJsonBtn">Watchlist JSON Import</button><button class="btn-action" id="exportCsvBtn">Treffer CSV Export</button></div></details>
         <input type="file" id="importWatchlistFile" accept="application/json" style="display:none;" />
-        <button class="btn-action" id="exportCsvBtn">Treffer CSV Export</button>
         <span class="col-wrap"><button class="btn-action" id="colBtn" type="button">Spalten ▾</button><div class="col-menu" id="colMenu"></div></span>
         <button class="btn-action side-toggle" id="sidebarToggle" type="button">◧ Filter-Leiste</button>
         <button class="btn-reset" id="resetBtn">Filter zurücksetzen</button>
@@ -387,7 +379,14 @@
     </div>
   </div>
 
-  <script src="./chart.js"></script>
+  <script>
+  try {
+    if (!localStorage.getItem('alphapulse_fold_v1')) {
+      localStorage.setItem('alphapulse_fold_v1', JSON.stringify({kpi:false, radar:true}));
+    }
+  } catch (e) {}
+</script>
+<script src="./chart.js"></script>
   <script src="./modal.js"></script>
   <script src="./app.js"></script>
 <script>

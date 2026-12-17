@@ -436,7 +436,13 @@ def compute_piotroski(facts: dict) -> dict | None:
     valid = [v for v in t.values() if v is not None]
     if len(valid) < 5:
         return None
-    return {"score": sum(valid), "max": len(valid), "tests": t, "fy": end}
+    sec = {"score": sum(valid), "max": len(valid), "tests": t, "fy": end}
+    # SEC-Primärdaten: Umsatzwachstum + Nettomarge aus dem 10-K
+    if r1 and r0 and r0 > 0:
+        sec["revGrowth"] = round((r1 / r0 - 1.0) * 100.0, 1)
+    if n1 is not None and r1:
+        sec["netMargin"] = round(n1 / r1 * 100.0, 1)
+    return sec
 
 
 def _pio_load_cache() -> dict:
@@ -500,6 +506,22 @@ def apply_piotroski(results: list[dict]) -> None:
                 json.dump(cache, f, ensure_ascii=False)
         except Exception as e:
             print(f"Piotroski: Cache nicht gespeichert ({e!r})")
+    # SEC-Primärdaten aufs Item kopieren; Yahoo-Lücken damit füllen
+    for item in cands:
+        pio = item.get("piotroski")
+        if not isinstance(pio, dict):
+            continue
+        if isinstance(pio.get("revGrowth"), (int, float)):
+            item["secRevGrowth"] = pio["revGrowth"]
+            if item.get("revGrowth") is None:
+                item["revGrowth"] = pio["revGrowth"]
+                item["fundaSource"] = "SEC"
+        if isinstance(pio.get("netMargin"), (int, float)):
+            item["secNetMargin"] = pio["netMargin"]
+            if item.get("profitMargin") is None:
+                item["profitMargin"] = pio["netMargin"]
+                item["fundaSource"] = "SEC"
+        item["secFy"] = pio.get("fy")
     have = sum(1 for r in cands if r.get("piotroski"))
     print(f"Piotroski: {have} von {len(cands)} Kandidaten mit F-Score ({done} neu, {fail} Fehler, {max(0, len(todo) - PIO_MAX_NEW)} offen)")
 
@@ -882,6 +904,40 @@ def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
 
     return breakdown, reasons[:5]
 
+
+
+
+def calibrate_scores(results: list[dict]) -> None:
+    """Score-Inflation bremsen: Tech/Funda als Mischung aus Rohwert und
+    Rang-Perzentil im Universum (35/65). Gleichstände beim Rohwert werden
+    über Zweitkriterien aufgelöst (Tech: RS 3M, Funda: Wachstum+Marge),
+    damit nicht 47 Werte gleichzeitig auf 100 stehen. Rohwerte bleiben
+    als *_raw erhalten. CRV wird bei 1:4 gedeckelt."""
+    tiebreaks = {
+        "tech_score": lambda r: (r.get("rs3m") or 0) + (r.get("mom6m") or 0) / 2,
+        "funda_score": lambda r: (r.get("revGrowth") or 0) + (r.get("profitMargin") or 0),
+    }
+    for key, tie in tiebreaks.items():
+        ranked = sorted(
+            (r for r in results if isinstance(r.get(key), (int, float))),
+            key=lambda r: (r[key], tie(r)),
+        )
+        if len(ranked) < 50:
+            continue
+        n = len(ranked)
+        for i, r in enumerate(ranked):
+            pct = 5.0 + 90.0 * i / (n - 1)  # Perzentil auf 5..95 gestaucht
+            r[key + "_raw"] = r[key]
+            r[key] = int(round(0.35 * r[key] + 0.65 * pct))
+    for r in results:
+        if isinstance(r.get("tech_score"), (int, float)) and isinstance(r.get("funda_score"), (int, float)):
+            r["total_score"] = round(r["tech_score"] * 0.6 + r["funda_score"] * 0.4, 1)
+        for rr_key in ("rrRatio", "shortRrRatio", "swingRR"):
+            v = r.get(rr_key)
+            if isinstance(v, (int, float)) and v > 4:
+                r[rr_key] = 4.0
+                r["rrCapped"] = True
+    print("Scores kalibriert (35% Rohwert + 65% Rang-Perzentil, CRV max. 1:4)")
 
 
 def enrich_stock_scores_and_thesis(item: dict, smallcap_set: set[str]) -> None:

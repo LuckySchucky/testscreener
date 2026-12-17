@@ -7,6 +7,7 @@ import time
 
 from scoring_and_backtest import (
     apply_piotroski,
+    calibrate_scores,
     enrich_stock_scores_and_thesis,
     save_score_snapshot,
     update_signal_log,
@@ -185,6 +186,7 @@ def main():
     except Exception as e:
         print(f"Piotroski übersprungen: {e!r}")
     fill_isins(results, prev_map)
+    calibrate_scores(results)
     for r in results:
         enrich_stock_scores_and_thesis(r, smallcap_set)
     breadth = compute_breadth(results)

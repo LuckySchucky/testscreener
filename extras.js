@@ -276,3 +276,58 @@
 
   calc(); renderJournal();
 })();
+
+/* ---------- Datenqualitäts-Badge + Filter ---------- */
+(function () {
+  'use strict';
+  var quality = {};
+  var onlyGood = false;
+  var bar = document.createElement('div');
+  bar.className = 'dq-bar';
+  bar.innerHTML = '<button class="btn-action" id="dqToggle" type="button">Nur Datenqualität ≥ 80 %</button>' +
+    '<span class="bt-sub" id="dqInfo"></span>';
+  var panel = document.getElementById('tradePanel');
+  if (panel && panel.parentNode) panel.parentNode.insertBefore(bar, panel.nextSibling);
+
+  function apply() {
+    var hidden = 0, shown = 0;
+    document.querySelectorAll('tbody tr').forEach(function (tr) {
+      var btn = tr.querySelector('[data-ticker]');
+      if (!btn) return;
+      var q = quality[btn.dataset.ticker];
+      if (typeof q === 'number' && !tr.querySelector('.dq-badge')) {
+        var badge = document.createElement('span');
+        badge.className = 'dq-badge ' + (q >= 80 ? 'dq-good' : q >= 60 ? 'dq-mid' : 'dq-bad');
+        badge.textContent = 'Daten ' + q + ' %';
+        badge.title = 'Datenqualität (Vollständigkeit der Felder)';
+        var cell = tr.children[1] || tr.children[0];
+        if (cell) cell.appendChild(badge);
+      }
+      if (onlyGood && typeof q === 'number' && q < 80) {
+        tr.style.display = 'none'; hidden++;
+      } else if (tr.style.display === 'none' && onlyGood === false) {
+        tr.style.display = ''; shown++;
+      }
+    });
+    var info = document.getElementById('dqInfo');
+    if (info) info.textContent = onlyGood ? hidden + ' Werte mit Datenlücken ausgeblendet' : '';
+  }
+
+  fetch('data.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
+    var list = (d && (d.stocks || d.results || d.data)) || [];
+    list.forEach(function (s) {
+      if (s && s.ticker && typeof s.dataQuality === 'number') quality[s.ticker] = s.dataQuality;
+    });
+    apply();
+    var tbody = document.querySelector('tbody');
+    if (tbody) new MutationObserver(function () { apply(); }).observe(tbody, { childList: true });
+  }).catch(function () {});
+
+  var toggle = document.getElementById('dqToggle');
+  if (toggle) toggle.addEventListener('click', function () {
+    onlyGood = !onlyGood;
+    toggle.classList.toggle('active', onlyGood);
+    document.querySelectorAll('tbody tr').forEach(function (tr) { tr.style.display = ''; });
+    apply();
+  });
+})();

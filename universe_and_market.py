@@ -1039,7 +1039,7 @@ def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
         try:
             df = yf.download(
                 chunk,
-                period="1y",
+                period="3y",
                 interval="1d",
                 group_by="ticker",
                 auto_adjust=True,
@@ -1372,15 +1372,21 @@ def score_stock(
 
     price = float(close.iloc[-1])
     prev_price = float(close.iloc[-2]) if len(close) >= 2 else price
-    high_52w = float(high.max())
+    high_52w = float(high.tail(252).max())
     low_60d = float(close.tail(60).min())
-    low_52w = float(low.min())
+    low_52w = float(low.tail(252).min())
     dist_52w = ((price - high_52w) / high_52w) * 100.0 if high_52w > 0 else 0.0
 
     price_3m_ago = float(close.iloc[-63]) if len(close) >= 63 else float(close.iloc[0])
     ret_3m = ((price - price_3m_ago) / price_3m_ago) * 100.0 if price_3m_ago > 0 else 0.0
     ref_ret = sp500_3m_ret if bench_ret is None else bench_ret
     rs_3m = ret_3m - ref_ret
+    def _ret_n(n):
+        if len(close) > n and float(close.iloc[-n - 1]) > 0:
+            return round((price / float(close.iloc[-n - 1]) - 1.0) * 100.0, 1)
+        return None
+    mom_6m = _ret_n(126)
+    mom_12m = _ret_n(252)
 
     sma20_s = close.rolling(20).mean()
     sma50_s = close.rolling(50).mean()
@@ -1786,6 +1792,22 @@ def score_stock(
         buildup["reasons"] = list(buildup["reasons"]) + ["Tech-Score unter 70"]
     is_catalyst = bool((sig_meta.get("stocktwits") or sig_meta.get("yahooMover") or sig_meta.get("newsHit")) and avg_vol_20 >= 300_000 and (price * avg_vol_20) >= 1_500_000)
 
+    # Datenqualität 0-100: wie vollständig/verlässlich sind die Felder?
+    dq_checks = [
+        (len(close) >= 252, "Historie < 1 Jahr"),
+        (avg_vol_20 >= 100_000, "geringes Volumen"),
+        (sector not in (None, "", "Sonstige", "Unknown"), "Sektor unbekannt"),
+        (isinstance(fwd_pe, (int, float)) and fwd_pe > 0, "kein Forward-KGV"),
+        (isinstance(rev_growth, (int, float)), "kein Umsatzwachstum"),
+        (isinstance(profit_margin, (int, float)), "keine Marge"),
+        (isinstance(target_mean, (int, float)) and target_mean > 0, "kein Analystenziel"),
+        (days_to_earnings is not None, "Earnings-Termin unbekannt"),
+        (rec_key is not None, "keine Analysten-Empfehlung"),
+        (mom_12m is not None, "keine 12M-Historie"),
+    ]
+    data_quality = round(100.0 * sum(1 for ok, _ in dq_checks if ok) / len(dq_checks))
+    data_issues = [label for ok, label in dq_checks if not ok]
+
     return {
         "ticker": sym,
         "name": name,
@@ -1863,6 +1885,10 @@ def score_stock(
         "funda_score": funda_score,
         "total_score": total_score,
         "mom3m": round(ret_3m, 1),
+        "mom6m": mom_6m,
+        "mom12m": mom_12m,
+        "dataQuality": data_quality,
+        "dataIssues": data_issues,
         "rs3m": round(rs_3m, 1),
         "rsi": rsi,
         "avgVolume": int(avg_vol_20),

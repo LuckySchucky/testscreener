@@ -167,6 +167,17 @@ class Q:
         return f"Qualität {self.pts}/{self.max}: " + ", ".join(self.why[:6])
 
 
+def tg_point(s):
+    """1 Punkt fuer eine frische Kanal-Meldung ohne negativen Tenor (Stichwort-Erkennung, Inhalt bleibt zu pruefen)."""
+    try:
+        if not s.get("tgNews") or s.get("tgNegative"):
+            return 0
+        ts = datetime.fromisoformat(str(s.get("tgNewsTs")))
+        return 1 if (datetime.now(timezone.utc) - ts).total_seconds() <= 48 * 3600 else 0
+    except Exception:
+        return 0
+
+
 def hist_line(sig, hz="h10"):
     try:
         row = (BACKTEST.get("signals") or {}).get(sig) or {}
@@ -276,7 +287,7 @@ def surge_alert(s, today):
         grade, verdict = "🟡", "Nur beobachten: noch kein sauberer Einstieg"
     if grade == "🔴":
         return None
-    q = Q(10)
+    q = Q(11)
     q.add(2 if trend_ok else (1 if mixed_ok else 0), "Trend intakt" if trend_ok else "Kurs über SMA 50")
     q.add(2 if vr >= 5 else (1 if vr >= 3 else 0), f"Volumen {de(vr, 1)}x")
     q.add(1 if earn_done else 0, "Earnings-Katalysator")
@@ -285,6 +296,7 @@ def surge_alert(s, today):
     q.add(1 if (r5 is not None and 8 <= r5 <= 25) else 0, "nicht überdehnt")
     q.add(1 if av >= 1_000_000 else 0, "hohe Liquidität")
     q.add(1 if beat_recent(s) else 0, "Zahlen über Schätzung")
+    q.add(tg_point(s), "frische Kanal-Meldung")
     if not q.ok():
         return None
 
@@ -345,7 +357,7 @@ def swing_alert(s, week):
         grade, verdict = "🟡", f"Fast so weit: Limit-Order bei {px(zhi)} setzen, nicht höher kaufen"
     else:
         grade, verdict = "🟡", "Unter der Kaufzone: erst Rückeroberung der Zone abwarten, nicht nachkaufen"
-    q = Q(9)
+    q = Q(10)
     q.add(2 if grade == "🟢" else 0, "Kurs in der Kaufzone")
     q.add(1 if tech >= 80 else 0, f"Tech {de(tech, 0)}")
     q.add(1 if (num(s.get("fundascore")) or 0) >= 60 else 0, "solide Qualität")
@@ -354,6 +366,7 @@ def swing_alert(s, week):
     q.add(1 if s.get("sma50Rising") else 0, "SMA 50 steigt")
     q.add(1 if (num(s.get("totalscore")) or 0) >= 75 else 0, "hoher Gesamtscore")
     q.add(1 if beat_recent(s) else 0, "Zahlen über Schätzung")
+    q.add(tg_point(s), "frische Kanal-Meldung")
     if not q.ok():
         return None
     sz = s.get("sellZoneMid")
@@ -393,13 +406,14 @@ def charged_alert(s, week):
         return None
     cur = s.get("currency") or ""
     atr = num(s.get("atr14")) or 0.0
-    q = Q(7)
+    q = Q(8)
     q.add(2 if (num(s.get("buildupScore")) or 0) >= 6 else 0, "starke Verdichtung")
     q.add(1 if dp <= 1.5 else 0, "sehr nah an der Marke")
     q.add(1 if (num(s.get("buildupDays")) or 0) >= 10 else 0, "lange Enge")
     q.add(1 if (p > (num(s.get("sma50")) or 1e18) and p > (num(s.get("sma200")) or 1e18)) else 0, "Trend intakt")
     q.add(1 if (num(s.get("avgVolume")) or 0) >= 1_000_000 else 0, "hohe Liquidität")
     q.add(1 if (num(s.get("rs3m")) or 0) > 0 else 0, "relative Stärke")
+    q.add(tg_point(s), "frische Kanal-Meldung")
     if not q.ok():
         return None
     reasons = ", ".join((s.get("buildupReasons") or [])[:3])
@@ -636,9 +650,107 @@ def main():
     print(f"Telegram: {ok} Meldungen gesendet")
 
 
+def load_watch():
+    for fname in ("watchlist.json", "alphapulse-watchlist-backup.json"):
+        try:
+            data = load_json(fname, None)
+            lst = data.get("watchlist") if isinstance(data, dict) else data
+            if isinstance(lst, list):
+                return {str(x).upper() for x in lst if x}
+        except Exception:
+            pass
+    return set()
+
+
+NEWS_ALERT_MAX = int(os.environ.get("NEWS_ALERT_MAX", "3") or 3)
+NEWS_ALERT_HOURS = float(os.environ.get("NEWS_ALERT_HOURS", "6") or 6)
+
+
+def news_alerts():
+    """Eilmeldungen aus dem Kanal zu Aktien auf Watchlist, Fokus-Liste oder Top-Picks."""
+    data = load_json(DATA_FILE, {})
+    inbox = (load_json("news_inbox.json", {}) or {}).get("items") or []
+    stocks = {str(x.get("ticker")).upper(): x for x in (data.get("stocks") or []) if isinstance(x, dict)}
+    stand = str(data.get("updated_at") or "")
+    watch = load_watch()
+    now = datetime.now(timezone.utc)
+    out = []
+    for it in sorted(inbox, key=lambda x: x.get("ts", ""), reverse=True):
+        if not it.get("breaking") or not it.get("tickers"):
+            continue
+        try:
+            if (now - datetime.fromisoformat(it["ts"])).total_seconds() > NEWS_ALERT_HOURS * 3600:
+                continue
+        except Exception:
+            continue
+        t = str(it["tickers"][0]).upper()
+        st = stocks.get(t)
+        if not st:
+            continue
+        why = "Watchlist" if t in watch else ("Fokus-Liste" if st.get("is_core") else ("Top-Pick" if st.get("topPick") else ""))
+        if not why:
+            continue
+        cur = st.get("currency") or ""
+        url = str(it.get("url") or "")
+        ttl = e(str(it.get("title") or "")[:200])
+        if url.startswith("http"):
+            ttl = f'<a href="{html.escape(url, quote=True)}">{ttl}</a>'
+        lage = []
+        if st.get("rating") or st.get("setup_label"):
+            lage.append(f"{e(st.get('setup_label') or st.get('rating'))}")
+        d = earn_delta(st)
+        if d is not None and 0 <= d <= 7:
+            lage.append(f"Earnings in {d} Tagen")
+        dz = num(st.get("distBuyZone1Pct"))
+        if dz is not None and st.get("rating") == "kaufen":
+            lage.append("in der Kaufzone" if -1 <= dz <= 1 else f"{de(abs(dz), 1)} % {'über' if dz > 0 else 'unter'} der Kaufzone")
+        rsi = num(st.get("rsi"))
+        if rsi is not None:
+            lage.append(f"RSI {de(rsi, 0)}")
+        parts = [f"🚨 <b>EILMELDUNG</b> · {e(why)}",
+                 head("📨", str(it.get("src") or "Kanal"), st, num(st.get("price")), cur).split("\n", 1)[1],
+                 f"<b>{ttl}</b>" if not url.startswith("http") else ttl,
+                 f"<i>{e(it.get('src') or '')}{(' · ' + e(it['domain'])) if it.get('domain') else ''} · {e(str(it.get('ts') or '')[:16].replace('T', ' '))} UTC</i>"]
+        if lage:
+            parts.append("🧭 " + " · ".join(lage))
+        if is_neg(it):
+            parts.append("⚠️ Der Titel enthält Stichwörter mit negativem Tenor (automatische Erkennung). Inhalt selbst prüfen.")
+        parts.append(f"<i>Meldung aus dem Kanal, nicht geprüft · {e(FOOTER)}</i>")
+        out.append({"key": f"tgnews|{it['id']}|{t}", "prio": 90, "text": join(parts)})
+    return out
+
+
+def is_neg(it):
+    try:
+        import channel_news
+        return channel_news.is_negative(it)
+    except Exception:
+        return False
+
+
+def main_news():
+    if not DRY_RUN and (not TOKEN or not CHAT_ID):
+        print("Eilmeldungen: Token oder Chat-ID fehlt, übersprungen")
+        return
+    sent = load_json(SENT_FILE, {})
+    sent = sent if isinstance(sent, dict) else {}
+    now = datetime.now(timezone.utc)
+    sent = {k: v for k, v in sent.items() if age_days(v, now) <= KEEP_DAYS}
+    todo = [a for a in news_alerts() if a["key"] not in sent]
+    print(f"Eilmeldungen: {len(todo)} neue, sende höchstens {NEWS_ALERT_MAX}")
+    ok = 0
+    for a in todo[:NEWS_ALERT_MAX]:
+        if send(a["text"] if len(a["text"]) <= 3900 else a["text"][:3900].rsplit("\n\n", 1)[0]):
+            sent[a["key"]] = now.isoformat()
+            ok += 1
+        time.sleep(1.1)
+    save(sent)
+    print(f"Eilmeldungen: {ok} gesendet")
+
+
 if __name__ == "__main__":
     try:
-        main()
+        main_news() if "--news" in sys.argv else main()
     except Exception as e:
         print(f"Telegram übersprungen: {e!r}")
     sys.exit(0)

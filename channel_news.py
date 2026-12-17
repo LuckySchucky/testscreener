@@ -43,6 +43,13 @@ def save(path, obj):
     os.replace(tmp, path)
 
 
+NEG = re.compile(r"gesenkt|senkt|herabgestuft|downgrad|\bcuts?\b|\blowers?\b|slash|plung|plummet|tumbl|\bfalls?\b|\bdrops?\b|\bmiss(?:es|ed)?\b|warn|\bprobe\b|lawsuit|\bklage|recall|rückruf|insolven|bankrupt|fraud|investigat|ermittl|delist|abgestuft|verfehlt|einbruch", re.I)
+
+
+def is_negative(item):
+    return bool(NEG.search(f"{item.get('title') or ''} {item.get('tag') or ''}"))
+
+
 def clean_name(name):
     n = LEGAL.sub(" ", str(name or ""))
     return re.sub(r"\s+", " ", re.sub(r"[,.]", " ", n)).strip()
@@ -107,7 +114,8 @@ def parse_post(text, entities):
     if not url:
         m = re.search(r"https?://\S+", str(text))
         url = m.group(0) if m else ""
-    m = re.search(r"Artikel öffnen\s*·\s*(\S+)", str(text))
+    url = url if re.match(r"https?://[^\s\"<>]+$", url) else ""
+    m = re.search(r"Artikel öffnen\s*·\s*([A-Za-z0-9.-]{3,60})", str(text))
     domain = m.group(1) if m else ""
     return {"title": title, "tag": tag, "url": url, "domain": domain, "breaking": "eilmeldung" in str(text).lower()}
 
@@ -179,6 +187,8 @@ def attach(stocks, inbox):
         s["news"] = (add + news)[:8]
         s["tgNews"] = bool(add)
         s["tgBreaking"] = any(i.get("breaking") for i in mine[:3])
+        s["tgNewsTs"] = mine[0]["ts"] if mine else None
+        s["tgNegative"] = any(is_negative(i) for i in mine[:3])
         if add:
             hits += 1
     return hits

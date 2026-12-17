@@ -93,7 +93,7 @@ def _intro(s, kind, cur):
             url = str(n.get("url") or "")
             if url.startswith("http"):
                 ttl = f'<a href="{html.escape(url, quote=True)}">{ttl}</a>'
-            out.append(f"📨 <b>Kanal-Meldung ({e(n.get('date') or '')}):</b> {ttl}")
+            out.append(f"{'🚨' if s.get('tgBreaking') else '📨'} <b>Kanal-Meldung ({e(n.get('date') or '')}):</b> {ttl}")
             break
     if s.get("status") or s.get("strategy"):
         out.append("Einstufung: " + e(" · ".join(x for x in (s.get("status"), ("Strategie-Typ " + str(s["strategy"])) if s.get("strategy") else "") if x)) + ".")
@@ -226,6 +226,8 @@ def _risks(s, kind, regime):
     av = num(s.get("avgVolume"))
     if av is not None and av < 1_000_000:
         out.append(f"<b>Handelsvolumen:</b> Im Schnitt nur {e(de(av / 1e6, 2))} Mio. Aktien pro Tag, Kauf und Verkauf können Aufschläge kosten.")
+    if s.get("tgNegative"):
+        out.append("<b>Kanal-Meldung:</b> Der Titel enthält Stichwörter mit negativem Tenor (automatische Erkennung). Inhalt selbst prüfen.")
     if s.get("cashBurn"):
         out.append("<b>Finanzierung:</b> Negativer Cashflow, mögliche Kapitalerhöhungen belasten den Kurs.")
     rsi = num(s.get("rsi"))

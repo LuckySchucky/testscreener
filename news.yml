@@ -1,0 +1,53 @@
+name: Kanal-News einlesen
+
+on:
+  schedule:
+    # Mo-Fr alle 15 Minuten von 06:00 bis 21:45 UTC (07:00 bis 22:45 Uhr MEZ)
+    - cron: '*/15 6-21 * * 1-5'
+    # Am Wochenende alle 3 Stunden, damit nichts nach 24 Stunden bei Telegram verfällt
+    - cron: '5 */3 * * 0,6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Gleiche Gruppe wie der Haupt-Workflow: beide laufen nie gleichzeitig und überschreiben sich nicht
+concurrency:
+  group: screener-update
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Abhängigkeit installieren
+        run: pip install requests
+
+      - name: Kanal-News einlesen
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          NEWS_SOURCES: "CapitalCrewNews,SIGNALSNews_bot"
+        run: python channel_news.py
+
+      - name: Änderungen committen
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          for f in news_inbox.json data.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
+          if ! git diff --staged --quiet; then
+            git commit -m "Update Kanal-News"
+            git pull --rebase --autostash
+            git push
+          fi

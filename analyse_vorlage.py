@@ -89,7 +89,11 @@ def _intro(s, kind, cur):
         out.append(f"Anlass: {e(s.get('shortSetup') or 'Short-Setup')} bei schwachem Trend.")
     for n in (s.get("news") or []):
         if str(n.get("publisher") or "").startswith("Telegram"):
-            out.append(f"📨 <b>Kanal-Meldung ({e(n.get('date') or '')}):</b> {e(str(n.get('title') or '')[:160])}")
+            ttl = e(str(n.get("title") or "")[:160])
+            url = str(n.get("url") or "")
+            if url.startswith("http"):
+                ttl = f'<a href="{html.escape(url, quote=True)}">{ttl}</a>'
+            out.append(f"📨 <b>Kanal-Meldung ({e(n.get('date') or '')}):</b> {ttl}")
             break
     if s.get("status") or s.get("strategy"):
         out.append("Einstufung: " + e(" · ".join(x for x in (s.get("status"), ("Strategie-Typ " + str(s["strategy"])) if s.get("strategy") else "") if x)) + ".")

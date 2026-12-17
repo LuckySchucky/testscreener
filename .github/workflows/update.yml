@@ -42,6 +42,12 @@ jobs:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python update_screener.py
 
+      - name: Kanal-News einlesen
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python channel_news.py
+
       - name: Verlaufs-Cache laden
         uses: actions/cache@v4
         with:
@@ -72,7 +78,7 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          for f in data.json alerts.json score_history.json smallcap_cache.json ticker_resolve_cache.json signals_log.json backtest.json piotroski_cache.json telegram_sent.json longterm_cache.json earnings_cache.json; do
+          for f in data.json alerts.json score_history.json smallcap_cache.json ticker_resolve_cache.json signals_log.json backtest.json piotroski_cache.json telegram_sent.json longterm_cache.json earnings_cache.json news_inbox.json; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if ! git diff --staged --quiet; then

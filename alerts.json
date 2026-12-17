@@ -1,40 +1,75 @@
 {
- "generated": "2026-12-17T19:49:30.104905+00:00",
+ "generated": "2026-12-17T23:43:45.788828+00:00",
  "alerts": [
+  {
+   "key": "anomaly|CHG.DE|2026-12-17",
+   "prio": 4,
+   "text": "Alarm: CHAPTERS Group AG             I (CHG.DE) 49.65 EUR · Volumen 3.8x, Tag +9 %, neues 52W-Hoch, Range > 2,5x ATR"
+  },
+  {
+   "key": "focus|CBOE|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Cboe Global Markets, Inc. (CBOE) 364.22 USD · Score 90.8 · Zone 336.49 – 350.36 · CRV 2.15"
+  },
+  {
+   "key": "focus|AMZN|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Amazon.com, Inc. (AMZN) 259.43 USD · Score 83.2 · Zone 247.15 – 257.34 · CRV 4.0"
+  },
+  {
+   "key": "focus|LLY|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Eli Lilly and Company (LLY) 1325.0 USD · Score 75.8 · Zone 1306.65 – 1360.53 · CRV 2.27"
+  },
+  {
+   "key": "focus|HD|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Home Depot, Inc. (The) (HD) 330.11 USD · Score 69.2 · Zone 322.99 – 336.3 · CRV 3.21"
+  },
+  {
+   "key": "focus|UNP|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Union Pacific Corporation (UNP) 278.78 USD · Score 76.4 · Zone 282.52 – 294.17 · CRV 3.07"
+  },
+  {
+   "key": "focus|ROP|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Roper Technologies, Inc. (ROP) 445.42 USD · Score 71.4 · Zone 437.67 – 455.72 · CRV 2.22"
+  },
+  {
+   "key": "focus|OMC|2026-12-17",
+   "prio": 3,
+   "text": "Neu in Fokus: Omnicom Group Inc. (OMC) 85.7 USD · Score 69.4 · Zone 83.25 – 86.68 · CRV 3.4"
+  },
   {
    "key": "anomaly|IHS|2026-12-17",
    "prio": 3,
-   "text": "Früh: IHS Holding Limited (IHS) 8.5 USD · Volumen 9.0x, stiller Aufbau (3T-Vol 4.7x)"
-  },
-  {
-   "key": "anomaly|YSN.DE|2026-12-17",
-   "prio": 3,
-   "text": "Früh: SECUNET SECURITY NETWORKS AG  I (YSN.DE) 287.0 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
-  },
-  {
-   "key": "anomaly|RYTM|2026-12-17",
-   "prio": 3,
-   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 128.1 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
+   "text": "Früh: IHS Holding Limited (IHS) 8.5 USD · Volumen 9.8x, stiller Aufbau (3T-Vol 4.9x)"
   },
   {
    "key": "anomaly|CRTO|2026-12-17",
    "prio": 3,
-   "text": "Früh: Criteo S.A. (CRTO) 26.5 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.8x)"
+   "text": "Früh: Criteo S.A. (CRTO) 26.47 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.9x)"
+  },
+  {
+   "key": "anomaly|RYTM|2026-12-17",
+   "prio": 3,
+   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 127.82 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
   },
   {
    "key": "anomaly|PRM|2026-12-17",
    "prio": 3,
-   "text": "Früh: Perimeter Group Inc. (PRM) 30.27 USD · stiller Aufbau (3T-Vol 3.5x)"
+   "text": "Früh: Perimeter Group Inc. (PRM) 30.59 USD · stiller Aufbau (3T-Vol 3.6x)"
   },
   {
    "key": "anomaly|DBAN.DE|2026-12-17",
    "prio": 3,
-   "text": "Früh: Deutsche Beteiligungs AG      N (DBAN.DE) 19.82 EUR · stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Früh: Deutsche Beteiligungs AG      N (DBAN.DE) 19.74 EUR · stiller Aufbau (3T-Vol 2.0x)"
   },
   {
    "key": "charged|TLN|2026-12-17",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 400.71: Talen Energy Corporation (TLN) 391.52 USD · seit 9 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 400.71: Talen Energy Corporation (TLN) 389.58 USD · seit 9 Tagen eng"
   }
  ]
 }

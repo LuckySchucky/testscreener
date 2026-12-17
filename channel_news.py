@@ -150,8 +150,9 @@ def main():
         print("Kanal-News: keine data.json, übersprungen")
         return
     state = load(INBOX_FILE, {})
-    inbox = state.get("items") if isinstance(state, dict) else []
-    offset = int(state.get("offset") or 0) if isinstance(state, dict) else 0
+    state = state if isinstance(state, dict) else {}
+    inbox = state.get("items") or []
+    offset = int(state.get("offset") or 0)
     new = 0
     if TOKEN:
         try:

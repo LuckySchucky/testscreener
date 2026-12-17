@@ -11,3 +11,32 @@ BTQ
 # Deutsche Nebenwerte
 SNG.DE
 SPOT
+# High-Reward / Wachstum (fehlen in den Indexlisten)
+AEHR
+HIMS
+TEM
+RXRX
+TOST
+ONDS
+AVAV
+JOBY
+PL
+GLXY
+BULL
+ETOR
+ELF
+KEEL
+BTBT
+CAN
+FN
+MTSI
+NVTS
+WOLF
+ALGM
+LAZR
+OUST
+AEVA
+INVZ
+MVIS
+SUSS.DE
+RENK.DE

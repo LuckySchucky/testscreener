@@ -85,6 +85,15 @@ def _signal_types(r: dict) -> list[str]:
         out.append("8-K-Ereignis")
     if r.get("wsbTrend"):
         out.append("WSB-Trend")
+    # Antizyklisches Gegensystem: Qualität im Rücksetzer (Wells-Fargo-Logik),
+    # getrennt vom Trend-System geloggt und im Backtest ausgewertet
+    if ((r.get("funda_score") or 0) >= 90
+            and (r.get("distHighPct") or 0) <= -20
+            and (r.get("tech_score") or 100) <= 60
+            and (r.get("revGrowth") or 0) >= 10
+            and not r.get("cashBurn")
+            and (r.get("dataQuality") or 0) >= 80):
+        out.append("Qualität-Rücksetzer")
     return out
 
 

@@ -281,10 +281,13 @@
 (function () {
   'use strict';
   var quality = {};
+  var qualityWatch = {};
   var onlyGood = false;
+  var onlyWatch = false;
   var bar = document.createElement('div');
   bar.className = 'dq-bar';
   bar.innerHTML = '<button class="btn-action" id="dqToggle" type="button">Nur Datenqualität ≥ 80 %</button>' +
+    '<button class="btn-action" id="qwToggle" type="button">Qualitäts-Watchlist (antizyklisch)</button>' +
     '<span class="bt-sub" id="dqInfo"></span>';
   var panel = document.getElementById('tradePanel');
   if (panel && panel.parentNode) panel.parentNode.insertBefore(bar, panel.nextSibling);
@@ -303,26 +306,38 @@
         var cell = tr.children[1] || tr.children[0];
         if (cell) cell.appendChild(badge);
       }
-      if (onlyGood && typeof q === 'number' && q < 80) {
+      if ((onlyGood && typeof q === 'number' && q < 80) ||
+          (onlyWatch && !qualityWatch[btn.dataset.ticker])) {
         tr.style.display = 'none'; hidden++;
-      } else if (tr.style.display === 'none' && onlyGood === false) {
+      } else if (tr.style.display === 'none' && !onlyGood && !onlyWatch) {
         tr.style.display = ''; shown++;
       }
     });
     var info = document.getElementById('dqInfo');
-    if (info) info.textContent = onlyGood ? hidden + ' Werte mit Datenlücken ausgeblendet' : '';
+    if (info) info.textContent = onlyWatch ? 'Qualität ≥ 90, ≥20 % unter 52W-Hoch, Tech ≤ 60, Wachstum ≥ 10 % – Beobachtung, kein Kaufsignal' : (onlyGood ? hidden + ' Werte mit Datenlücken ausgeblendet' : '');
   }
 
   fetch('data.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
     var list = (d && (d.stocks || d.results || d.data)) || [];
     list.forEach(function (s) {
-      if (s && s.ticker && typeof s.dataQuality === 'number') quality[s.ticker] = s.dataQuality;
+      if (!s || !s.ticker) return;
+      if (typeof s.dataQuality === 'number') quality[s.ticker] = s.dataQuality;
+      if ((s.funda_score || 0) >= 90 && (s.distHighPct || 0) <= -20 &&
+          (s.tech_score || 100) <= 60 && (s.revGrowth || 0) >= 10 &&
+          !s.cashBurn && (s.dataQuality || 0) >= 80) qualityWatch[s.ticker] = true;
     });
     apply();
     var tbody = document.querySelector('tbody');
     if (tbody) new MutationObserver(function () { apply(); }).observe(tbody, { childList: true });
   }).catch(function () {});
 
+  var qw = document.getElementById('qwToggle');
+  if (qw) qw.addEventListener('click', function () {
+    onlyWatch = !onlyWatch;
+    qw.classList.toggle('active', onlyWatch);
+    document.querySelectorAll('tbody tr').forEach(function (tr) { tr.style.display = ''; });
+    apply();
+  });
   var toggle = document.getElementById('dqToggle');
   if (toggle) toggle.addEventListener('click', function () {
     onlyGood = !onlyGood;

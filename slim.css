@@ -190,3 +190,11 @@ body.slim .tp-row {
   border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; font-size: 13px;
 }
 body.slim .tp-exit { width: 110px; min-height: 36px; }
+
+/* Toolbar-Fix: Menü-Buttons nicht quetschen, Suche breiter */
+body.slim .slim-menu { flex: 0 0 auto; }
+body.slim .slim-menu > summary { white-space: nowrap; }
+body.slim .toolbar-left { flex-wrap: wrap; }
+@media (min-width: 900px) {
+  body.slim .search-input { width: 230px; }
+}

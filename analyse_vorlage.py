@@ -95,8 +95,11 @@ def _intro(s, kind, cur):
                 ttl = f'<a href="{html.escape(url, quote=True)}">{ttl}</a>'
             out.append(f"{'🚨' if s.get('tgBreaking') else '📨'} <b>Kanal-Meldung ({e(n.get('date') or '')}):</b> {ttl}")
             break
-    if s.get("status") or s.get("strategy"):
-        out.append("Einstufung: " + e(" · ".join(x for x in (s.get("status"), ("Strategie-Typ " + str(s["strategy"])) if s.get("strategy") else "") if x)) + ".")
+    strat = s.get("strategy")
+    if strat == "Wachstum" and (num(s.get("revGrowth")) is None or num(s.get("revGrowth")) < 8):
+        strat = None
+    if s.get("status") or strat:
+        out.append("Einstufung: " + e(" · ".join(x for x in (s.get("status"), ("Strategie-Typ " + str(strat)) if strat else "") if x)) + ".")
     return out
 
 
@@ -124,6 +127,9 @@ def _numbers(s, cur):
     if ep is not None:
         t = "<b>Letzte Zahlen:</b> "
         t += ("deutlich " + ("über" if ep > 0 else "unter") + " der Schätzung (Basis sehr klein)") if abs(ep) > 100 else f"{e(sg(ep))} % gegenüber der Schätzung"
+        per = str(s.get("epsSurprisePeriod") or "")[:10]
+        if per:
+            t += f" (Quartal per {e(per)})"
         b = s.get("epsBeats")
         if isinstance(b, int):
             t += f", {b} von 4 Quartalen über Schätzung"
@@ -145,7 +151,7 @@ def _chart(s, cur):
         out.append(f"<b>Trend:</b> Kurs {e(pos)} (SMA 50 {e(px(a50))}, {rise}; SMA 200 {e(px(a200))}).")
     h, dh = num(s.get("high52w")), num(s.get("distHighPct"))
     if h and dh is not None:
-        out.append(f"<b>52-Wochen-Hoch:</b> {e(px(h, cur))}, der Kurs liegt {e(de(abs(dh), 1))} % darunter.")
+        out.append(f"<b>52-Wochen-Hoch:</b> {e(px(h, cur))} (dividendenbereinigt, Tageshoch), der Kurs liegt {e(de(abs(dh), 1))} % darunter.")
     m3, rs = num(s.get("mom3m")), num(s.get("rs3m"))
     if m3 is not None and rs is not None:
         out.append(f"<b>Relative Stärke:</b> {e(sg(m3))} % in 3 Monaten, {e(sg(rs))} Punkte gegenüber {e(s.get('benchmark') or 'S&P 500')}.")
@@ -161,7 +167,7 @@ def _chart(s, cur):
         out.append(t + ".")
     a, d, c = num(s.get("athDistPct")), num(s.get("maxDD10y")), num(s.get("cagr10y"))
     if a is not None or d is not None or c is not None:
-        out.append("<b>Langfrist:</b> " + " · ".join(x for x in (f"{de(abs(a), 0)} % unter dem Allzeithoch" if a is not None else "", f"größter Rückgang in 10 Jahren {de(d, 0)} %" if d is not None else "", f"Rendite 10 Jahre {de(c, 1)} % p. a." if c is not None else "") if x) + ".")
+        out.append("<b>Langfrist:</b> " + " · ".join(x for x in (f"{de(abs(a), 0)} % unter dem Hoch der Wochenschlusskurse (10 Jahre)" if a is not None else "", f"größter Rückgang in 10 Jahren {de(d, 0)} %" if d is not None else "", f"Rendite 10 Jahre {de(c, 1)} % p. a." if c is not None else "") if x))
     return out
 
 
@@ -174,7 +180,10 @@ def _marks(s, kind, cur):
         lo, hi, stop, tg = num(s.get("buyZone1Low")), num(s.get("buyZone1High")), num(s.get("stopLoss")), s.get("sellZone")
         if lo and hi:
             out.append(f"🟢 <b>Kaufzone:</b> {e(px(lo))}–{e(px(hi))}. Gestaffelt kaufen statt auf einmal.")
-        if s.get("buyZone2"):
+        z2 = [float(x) for x in re.findall(r"\d+\.\d+", str(s.get("buyZone2") or ""))]
+        if z2 and stop and max(z2) <= stop:
+            out.append(f"ℹ️ Eine tiefere Zone ({e(zone_de(s['buyZone2']))}) läge unter dem Stopp und wird nicht als Einstieg genannt.")
+        elif z2:
             out.append(f"🟢 <b>Tiefere Zone:</b> {e(zone_de(s['buyZone2']))}, falls der Kurs weiter fällt.")
         if tg:
             out.append(f"🔵 <b>Zielzone:</b> {e(zone_de(tg))}.")
@@ -257,7 +266,7 @@ def _view(s, kind, stand):
     elif kind == "short":
         out.append("Die Regeln sehen einen schwachen Trend, aber kein Short ohne Zone. Die Einstiegsdisziplin ist hier wichtiger als die Richtung.")
     if d is not None and d >= 0:
-        out.append(f"Die nächsten Zahlen kommen am <b>{e(_de_date(ed))}</b>.")
+        out.append(f"Die nächsten Zahlen sind laut Datenanbieter für den <b>{e(_de_date(ed))}</b> angesetzt (Termin kann abweichen).")
     return out
 
 
@@ -265,8 +274,16 @@ def build(s, kind, regime="", stand=""):
     """Gibt den Analyse-Text als Telegram-HTML zurueck (unter 4000 Zeichen)."""
     cur = s.get("currency") or ""
     name = str(s.get("name") or s["ticker"]).rstrip(" ,.")
+    age = ""
+    try:
+        dt = datetime.strptime(str(stand).replace(" UTC", "").strip(), "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+        hrs = (datetime.now(timezone.utc) - dt).total_seconds() / 3600
+        if hrs > 3:
+            age = f" · Kurse vom letzten Börsenschluss, Daten {int(hrs)} Std. alt"
+    except Exception:
+        pass
     head = (f"🔶 <b>{e(name)} ${e(s['ticker'])}: {e(TITLES.get(kind, 'Signal'))}</b>\n"
-            f"<i>{e(LABEL.get(kind, 'Analyse'))} · Stand {e(stand or datetime.now(timezone.utc).strftime('%d.%m.%Y'))}</i>")
+            f"<i>{e(LABEL.get(kind, 'Analyse'))} · Stand {e(stand or datetime.now(timezone.utc).strftime('%d.%m.%Y'))}{e(age)}</i>")
     parts = [head,
              _sec("🌐", "Worum es geht", _intro(s, kind, cur)),
              _sec("📈", "Die Zahlen", _numbers(s, cur)),

@@ -1,60 +1,90 @@
 {
- "generated": "2026-12-18T19:23:43.921394+00:00",
+ "generated": "2026-12-18T22:58:24.796120+00:00",
  "alerts": [
+  {
+   "key": "anomaly|ATEN|2026-12-18",
+   "prio": 4,
+   "text": "Alarm: A10 Networks, Inc. (ATEN) 44.19 USD · Volumen 3.5x, Tag +9 %, neues 52W-Hoch"
+  },
   {
    "key": "anomaly|IQMX|2026-12-18",
    "prio": 4,
-   "text": "Alarm: IQM Quantum Computers Oyj (IQMX) 15.5 USD · Volumen 3.4x, Tag +15 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: IQM Quantum Computers Oyj (IQMX) 14.39 USD · Volumen 7.2x, Tag +7 %, nahe 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "focus|SN|2026-12-18",
-   "prio": 3,
-   "text": "Neu in Fokus: SharkNinja, Inc. (SN) 251.96 USD · Score 89.4 · Zone 215.27 – 224.15 · CRV 2.8"
+   "key": "anomaly|BGIN|2026-12-18",
+   "prio": 4,
+   "text": "Alarm: Bgin Blockchain Limited (BGIN) 6.93 USD · Volumen 2.5x, Tag +16 %, neues 52W-Hoch"
   },
   {
-   "key": "focus|REGN|2026-12-18",
-   "prio": 3,
-   "text": "Neu in Fokus: Regeneron Pharmaceuticals, Inc. (REGN) 1031.26 USD · Score 92.0 · Zone 894.25 – 931.12 · CRV 2.75"
+   "key": "anomaly|NWCL|2026-12-18",
+   "prio": 4,
+   "text": "Alarm: newcleo plc (NWCL) 3.55 USD · Volumen 3.8x, Tag +61 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|LEG.DE|2026-12-18",
-   "prio": 3,
-   "text": "Früh: LEG Immobilien SE             N (LEG.DE) 56.9 EUR · Volumen 6.3x, stiller Aufbau (3T-Vol 2.6x)"
+   "key": "anomaly|YSS|2026-12-18",
+   "prio": 4,
+   "text": "Alarm: York Space Systems Inc. (YSS) 4.12 USD · Volumen 3.9x, Tag +37 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|IHS|2026-12-18",
+   "key": "focus|AMGN|2026-12-18",
    "prio": 3,
-   "text": "Früh: IHS Holding Limited (IHS) 8.51 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
+   "text": "Neu in Fokus: Amgen Inc. (AMGN) 475.54 USD · Score 92.2 · Zone 442.37 – 460.61 · CRV 1.44"
   },
   {
-   "key": "anomaly|CRTO|2026-12-18",
+   "key": "focus|GM|2026-12-18",
    "prio": 3,
-   "text": "Früh: Criteo S.A. (CRTO) 26.5 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.9x)"
+   "text": "Neu in Fokus: General Motors Company (GM) 85.1 USD · Score 67.4 · Zone 80.52 – 83.84 · CRV 3.32"
   },
   {
-   "key": "anomaly|NHP|2026-12-18",
+   "key": "focus|MCD|2026-12-18",
    "prio": 3,
-   "text": "Früh: National Healthcare Properties, (NHP) 17.3 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.2x)"
+   "text": "Neu in Fokus: McDonald's Corporation (MCD) 282.6 USD · Score 73.8 · Zone 258.63 – 269.29 · CRV 4.0"
   },
   {
-   "key": "anomaly|IRDM|2026-12-18",
+   "key": "focus|EOG|2026-12-18",
    "prio": 3,
-   "text": "Früh: Iridium Communications Inc (IRDM) 48.46 USD · stiller Aufbau (3T-Vol 3.8x)"
+   "text": "Neu in Fokus: EOG Resources, Inc. (EOG) 141.44 USD · Score 72.2 · Zone 141.65 – 147.49 · CRV 2.62"
   },
   {
-   "key": "anomaly|KOD|2026-12-18",
+   "key": "focus|GEHC|2026-12-18",
    "prio": 3,
-   "text": "Früh: Kodiak Sciences Inc (KOD) 122.85 USD · stiller Aufbau (3T-Vol 2.0x)"
+   "text": "Neu in Fokus: GE HealthCare Technologies Inc. (GEHC) 77.92 USD · Score 71.8 · Zone 75.84 – 78.97 · CRV 2.62"
+  },
+  {
+   "key": "focus|RSG|2026-12-18",
+   "prio": 3,
+   "text": "Neu in Fokus: Republic Services, Inc. (RSG) 242.76 USD · Score 69.8 · Zone 235.62 – 245.33 · CRV 1.66"
+  },
+  {
+   "key": "focus|ITW|2026-12-18",
+   "prio": 3,
+   "text": "Neu in Fokus: Illinois Tool Works Inc. (ITW) 273.67 USD · Score 69.6 · Zone 270.89 – 282.06 · CRV 1.61"
+  },
+  {
+   "key": "focus|NSC|2026-12-18",
+   "prio": 3,
+   "text": "Neu in Fokus: Norfolk Southern Corporation (NSC) 317.45 USD · Score 70.0 · Zone 314.25 – 327.21 · CRV 2.31"
+  },
+  {
+   "key": "anomaly|GM|2026-12-18",
+   "prio": 3,
+   "text": "Früh: General Motors Company (GM) 85.1 USD · Volumen 7.3x, stiller Aufbau (3T-Vol 3.1x)"
+  },
+  {
+   "key": "anomaly|BRK-B|2026-12-18",
+   "prio": 3,
+   "text": "Früh: Berkshire Hathaway Inc. New (BRK-B) 576.17 USD · Volumen 4.4x, nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|TGTX|2026-12-18",
+   "prio": 3,
+   "text": "Früh: TG Therapeutics, Inc. (TGTX) 65.02 USD · Volumen 7.7x, stiller Aufbau (3T-Vol 3.0x)"
   },
   {
    "key": "charged|DG|2026-12-18",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 143.54: Dollar General Corporation (DG) 141.84 USD · seit 17 Tagen eng"
-  },
-  {
-   "key": "charged|VSEC|2026-12-18",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 198.03: VSE Corporation (VSEC) 195.96 USD · seit 14 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 143.54: Dollar General Corporation (DG) 141.21 USD · seit 17 Tagen eng"
   },
   {
    "key": "charged|GFT.DE|2026-12-18",

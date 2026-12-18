@@ -1,15 +1,20 @@
 {
- "generated": "2026-12-18T18:59:51.341876+00:00",
+ "generated": "2026-12-18T19:23:43.921394+00:00",
  "alerts": [
   {
    "key": "anomaly|IQMX|2026-12-18",
    "prio": 4,
-   "text": "Alarm: IQM Quantum Computers Oyj (IQMX) 15.23 USD · Volumen 3.2x, Tag +13 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Alarm: IQM Quantum Computers Oyj (IQMX) 15.5 USD · Volumen 3.4x, Tag +15 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "focus|PG|2026-12-18",
+   "key": "focus|SN|2026-12-18",
    "prio": 3,
-   "text": "Neu in Fokus: Procter & Gamble Company (The) (PG) 174.09 USD · Score 89.0 · Zone 161.78 – 168.45 · CRV 1.81"
+   "text": "Neu in Fokus: SharkNinja, Inc. (SN) 251.96 USD · Score 89.4 · Zone 215.27 – 224.15 · CRV 2.8"
+  },
+  {
+   "key": "focus|REGN|2026-12-18",
+   "prio": 3,
+   "text": "Neu in Fokus: Regeneron Pharmaceuticals, Inc. (REGN) 1031.26 USD · Score 92.0 · Zone 894.25 – 931.12 · CRV 2.75"
   },
   {
    "key": "anomaly|LEG.DE|2026-12-18",
@@ -24,12 +29,12 @@
   {
    "key": "anomaly|CRTO|2026-12-18",
    "prio": 3,
-   "text": "Früh: Criteo S.A. (CRTO) 26.51 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.9x)"
+   "text": "Früh: Criteo S.A. (CRTO) 26.5 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.9x)"
   },
   {
    "key": "anomaly|NHP|2026-12-18",
    "prio": 3,
-   "text": "Früh: National Healthcare Properties, (NHP) 17.23 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.2x)"
+   "text": "Früh: National Healthcare Properties, (NHP) 17.3 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.2x)"
   },
   {
    "key": "anomaly|IRDM|2026-12-18",
@@ -39,17 +44,17 @@
   {
    "key": "anomaly|KOD|2026-12-18",
    "prio": 3,
-   "text": "Früh: Kodiak Sciences Inc (KOD) 123.89 USD · stiller Aufbau (3T-Vol 2.0x)"
+   "text": "Früh: Kodiak Sciences Inc (KOD) 122.85 USD · stiller Aufbau (3T-Vol 2.0x)"
   },
   {
    "key": "charged|DG|2026-12-18",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 143.54: Dollar General Corporation (DG) 142.46 USD · seit 17 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 143.54: Dollar General Corporation (DG) 141.84 USD · seit 17 Tagen eng"
   },
   {
    "key": "charged|VSEC|2026-12-18",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 198.03: VSE Corporation (VSEC) 195.88 USD · seit 14 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 198.03: VSE Corporation (VSEC) 195.96 USD · seit 14 Tagen eng"
   },
   {
    "key": "charged|GFT.DE|2026-12-18",

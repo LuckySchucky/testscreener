@@ -1,30 +1,50 @@
 {
- "generated": "2026-12-18T14:06:01.496554+00:00",
+ "generated": "2026-12-18T18:30:25.785670+00:00",
  "alerts": [
   {
-   "key": "anomaly|KYTX|2026-12-18",
+   "key": "anomaly|IQMX|2026-12-18",
    "prio": 4,
-   "text": "Alarm: Kyverna Therapeutics, Inc. (KYTX) 6.28 USD · Volumen 3.4x, Tag +27 %, Range > 2,5x ATR"
+   "text": "Alarm: IQM Quantum Computers Oyj (IQMX) 15.19 USD · Volumen 2.9x, Tag +13 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "focus|UPS|2026-12-18",
+   "key": "focus|HAS|2026-12-18",
    "prio": 3,
-   "text": "Neu in Fokus: United Parcel Service, Inc. (UPS) 109.16 USD · Score 81.8 · Zone 103.54 – 107.81 · CRV 2.46"
+   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 113.76 USD · Score 92.8 · Zone 110.04 – 114.58 · CRV 2.05"
   },
   {
-   "key": "anomaly|IHS|2026-12-18",
+   "key": "focus|DIS|2026-12-18",
    "prio": 3,
-   "text": "Früh: IHS Holding Limited (IHS) 8.5 USD · Volumen 9.8x, stiller Aufbau (3T-Vol 4.9x)"
+   "text": "Neu in Fokus: Walt Disney Company (The) (DIS) 129.04 USD · Score 84.2 · Zone 115.38 – 120.14 · CRV 2.74"
+  },
+  {
+   "key": "focus|TRGP|2026-12-18",
+   "prio": 3,
+   "text": "Neu in Fokus: Targa Resources, Inc. (TRGP) 305.96 USD · Score 92.8 · Zone 284.84 – 296.59 · CRV 2.64"
+  },
+  {
+   "key": "focus|CSX|2026-12-18",
+   "prio": 3,
+   "text": "Neu in Fokus: CSX Corporation (CSX) 48.09 USD · Score 71.0 · Zone 48.38 – 50.38 · CRV 1.52"
+  },
+  {
+   "key": "focus|RRC|2026-12-18",
+   "prio": 3,
+   "text": "Neu in Fokus: Range Resources Corporation (RRC) 45.78 USD · Score 72.8 · Zone 47.12 – 49.07 · CRV 2.81"
+  },
+  {
+   "key": "anomaly|LEG.DE|2026-12-18",
+   "prio": 3,
+   "text": "Früh: LEG Immobilien SE             N (LEG.DE) 56.9 EUR · Volumen 6.3x, stiller Aufbau (3T-Vol 2.6x)"
   },
   {
    "key": "anomaly|CRTO|2026-12-18",
    "prio": 3,
-   "text": "Früh: Criteo S.A. (CRTO) 26.47 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.9x)"
+   "text": "Früh: Criteo S.A. (CRTO) 26.51 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 3.9x)"
   },
   {
-   "key": "anomaly|RYTM|2026-12-18",
+   "key": "anomaly|NHP|2026-12-18",
    "prio": 3,
-   "text": "Früh: Rhythm Pharmaceuticals, Inc. (RYTM) 127.82 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.0x)"
+   "text": "Früh: National Healthcare Properties, (NHP) 17.2 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.2x)"
   },
   {
    "key": "anomaly|IRDM|2026-12-18",
@@ -32,19 +52,29 @@
    "text": "Früh: Iridium Communications Inc (IRDM) 48.46 USD · stiller Aufbau (3T-Vol 3.8x)"
   },
   {
-   "key": "anomaly|PRM|2026-12-18",
+   "key": "anomaly|IHS|2026-12-18",
    "prio": 3,
-   "text": "Früh: Perimeter Group Inc. (PRM) 30.59 USD · stiller Aufbau (3T-Vol 3.6x)"
+   "text": "Früh: IHS Holding Limited (IHS) 8.5 USD · stiller Aufbau (3T-Vol 3.9x)"
   },
   {
-   "key": "charged|TLN|2026-12-18",
+   "key": "anomaly|KOD|2026-12-18",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 400.71: Talen Energy Corporation (TLN) 389.58 USD · seit 9 Tagen eng"
+   "text": "Früh: Kodiak Sciences Inc (KOD) 123.75 USD · stiller Aufbau (3T-Vol 2.0x)"
+  },
+  {
+   "key": "charged|DG|2026-12-18",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 143.54: Dollar General Corporation (DG) 142.02 USD · seit 17 Tagen eng"
+  },
+  {
+   "key": "charged|VSEC|2026-12-18",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 198.03: VSE Corporation (VSEC) 195.43 USD · seit 14 Tagen eng"
   },
   {
    "key": "charged|GFT.DE|2026-12-18",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 27.25: GFT Technologies SE           I (GFT.DE) 27.05 EUR · seit 5 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 27.25: GFT Technologies SE           I (GFT.DE) 27.0 EUR · seit 5 Tagen eng"
   }
  ]
 }

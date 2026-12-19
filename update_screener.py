@@ -34,7 +34,9 @@ from universe_and_market import (
     compute_breadth,
     download_history_batches,
     enrich_top_candidates,
+    evaluate_fast_regime,
     evaluate_market_regime,
+    fetch_intraday_layer,
     fetch_info_single,
     fetch_russell2000_list,
     fill_isins,
@@ -158,6 +160,11 @@ def main():
     else:
         print(f"Alle {len(info_map)} Fundamentaldaten aus Cache (< {FUNDAMENTAL_REFRESH_HOURS}h) übernommen.")
 
+    # Schnelle Regime-Ebene: Breite aus Vortagesdaten, ETFs aus history_map
+    fast_regime = evaluate_fast_regime(history_map, compute_breadth(prev_stocks), mkt["regime"])
+    if fast_regime["earlySignal"]:
+        print(f"Trendwende-Frühsignal aktiv (Breite {fast_regime['breadthChange5d']:+.1f} Pkt, Tech-Lead {fast_regime['techLead']})")
+
     results = []
     for sym in valid_symbols:
         bsym, bname = bench_for(sym)
@@ -173,6 +180,7 @@ def main():
             signal_meta.get(sym),
             bench_ret=b_ret,
             bench_name=bname,
+            early_signal=fast_regime["earlySignal"],
         )
         if item is not None:
             results.append(item)
@@ -189,7 +197,12 @@ def main():
     calibrate_scores(results)
     for r in results:
         enrich_stock_scores_and_thesis(r, smallcap_set)
+    try:
+        fetch_intraday_layer(results)
+    except Exception as e:
+        print(f"Intraday-Layer übersprungen: {e!r}")
     breadth = compute_breadth(results)
+    fast_regime = evaluate_fast_regime(history_map, breadth, mkt["regime"])
     print(f"Marktbreite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200")
     sector_radar = build_sector_radar(results, top_n=8)
     results.sort(
@@ -209,6 +222,7 @@ def main():
         "count": len(results),
         "benchmarks": {"^GSPC": sp500_3m_ret, **bench_rets},
         "breadth": breadth,
+        "fast_regime": fast_regime,
         "warnings": list(WARNINGS),
         "stocks": results,
     }

@@ -33,6 +33,23 @@ MAX_TICKERS = 1200
 MOMENTUM_RET20D = 15.0
 MOMENTUM_RET5D = 8.0
 RECOVERY_MIN_RET10D = 3.0
+FAST_REGIME_TICKERS = ("QQQ", "SMH", "XLK", "IWM")
+FAST_BREADTH_JUMP_PTS = 8.0      # Breite ueber SMA20 steigt in 5 Tagen um >= 8 Prozentpunkte
+FAST_TECH_LEAD_MIN = 2           # mind. 2 Tech-ETFs ueber SMA20 mit positiver 5T-Rendite
+INTRADAY_MAX_CANDIDATES = 60
+INTRADAY_GAP_MIN_PCT = 3.0
+RUNNER_ATR_MULT_3D = 5.0  # entschärft nach Backtest 19.12.: Median negativ        # 3T-Rendite >= 4x ATR% (normiert statt fest %)
+RUNNER_ATR_MULT_5D = 7.5
+RUNNER_MAX_PER_DAY = 5
+NEWHIGH_MIN_VOL_RATIO = 2.0  # entschärft nach Backtest 19.12.
+NEWHIGH_MAX_PER_DAY = 5
+RS_LEADER_DECILE = 0.90
+RS_LEADER_MAX_PER_DAY = 5
+SECTOR_INFLOW_MIN_TURNOVER_RATIO = 1.30
+SECTOR_INFLOW_MIN_ADVANCERS_PCT = 65.0
+EXTENDED_MIN_DIST_ZONE_PCT = 8.0
+ALERTS_TOTAL_MAX = 30
+TECH_FAST_WEIGHT = 0.20          # schnelle Komponenten ersetzen 20% des Tech-Scores
 BATCH_SIZE = 125
 INFO_WORKERS = 4
 ENRICH_WORKERS = 5
@@ -602,7 +619,19 @@ def compute_breadth(results: list[dict]) -> dict:
         return {"n": 0, "above50": None, "above200": None}
     a50 = sum(1 for r in results if r.get("price") and r.get("sma50") and r["price"] > r["sma50"])
     a200 = sum(1 for r in results if r.get("price") and r.get("sma200") and r["price"] > r["sma200"])
-    return {"n": n, "above50": round(100.0 * a50 / n, 1), "above200": round(100.0 * a200 / n, 1)}
+    def _above_sma20(r, back=0):
+        h = r.get("history") or []
+        if len(h) < 20 + back:
+            return None
+        window = h[len(h) - 20 - back: len(h) - back] if back else h[-20:]
+        return h[-1 - back] > sum(window) / len(window)
+    cur = [v for v in (_above_sma20(r) for r in results) if v is not None]
+    prev = [v for v in (_above_sma20(r, 5) for r in results) if v is not None]
+    above20 = round(100.0 * sum(cur) / len(cur), 1) if cur else None
+    above20_5d = round(100.0 * sum(prev) / len(prev), 1) if prev else None
+    return {"n": n, "above50": round(100.0 * a50 / n, 1), "above200": round(100.0 * a200 / n, 1),
+            "above20": above20, "above20_5d_ago": above20_5d,
+            "breadth_change_5d": round(above20 - above20_5d, 1) if above20 is not None and above20_5d is not None else None}
 
 
 def _load_watchlist() -> set[str]:
@@ -692,8 +721,94 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
             "text": f"Aufgeladen nahe Pivot {r.get('buildupPivot')}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · seit {r.get('buildupDays')} Tagen eng",
         })
 
+    # --- Läufer-Alarme (neu, bestehende Alarme unverändert) ---
+    week = datetime.now(timezone.utc).strftime("%Y-W%V")
+    def _hist(r):
+        return r.get("history") or []
+    def _ret(r, n):
+        h = _hist(r)
+        return (h[-1] / h[-n - 1] - 1.0) * 100.0 if len(h) > n and h[-n - 1] else None
+    def _sma20(r):
+        h = _hist(r)
+        return sum(h[-20:]) / 20.0 if len(h) >= 20 else None
+
+    # a) Mehrtages-Läufer, ATR-normiert
+    runners = []
+    for r in results:
+        atr_pct = r.get("atrPct") or 0
+        r3, r5 = _ret(r, 3), _ret(r, 5)
+        sma20 = _sma20(r)
+        close_pos = r.get("intradayClosePos")
+        upper_third = (close_pos is not None and close_pos >= 0.66) or bool(r.get("strongClose"))
+        if (atr_pct > 0 and r3 is not None and r5 is not None and sma20
+                and r3 >= RUNNER_ATR_MULT_3D * atr_pct
+                and r5 >= RUNNER_ATR_MULT_5D * atr_pct
+                and r["price"] > sma20 and upper_third):
+            runners.append((r5 / atr_pct, r, r3, r5))
+    runners.sort(key=lambda x: -x[0])
+    for score, r, r3, r5 in runners[:RUNNER_MAX_PER_DAY]:
+        alerts.append({
+            "key": f"runner|{r['ticker']}|{week}", "prio": 4,
+            "text": f"Mehrtages-Läufer (Beobachtung, kein Kaufsignal): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · 3T {r3:+.0f} % · 5T {r5:+.0f} % ({score:.1f}x ATR) · RSI {r.get('rsi')}",
+        })
+
+    # b) Neues 52W-Hoch mit Volumenbestätigung
+    newhighs = [r for r in results
+                if (r.get("distHighPct") or -99) >= -0.5
+                and (r.get("volRatio") or 0) >= NEWHIGH_MIN_VOL_RATIO]
+    newhighs.sort(key=lambda r: -(r.get("volRatio") or 0))
+    for r in newhighs[:NEWHIGH_MAX_PER_DAY]:
+        alerts.append({
+            "key": f"newhigh|{r['ticker']}|{week}", "prio": 4,
+            "text": f"Neues 52W-Hoch (Beobachtung, kein Kaufsignal): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Volumen {r.get('volRatio')}x · Tech {r.get('tech_score')}",
+        })
+
+    # c) RS-Führer: oberstes Dezil + Verbesserung 5 Tage (RS-Proxy: ret5 - Markt)
+    rs_vals = sorted(r["rs3m"] for r in results if isinstance(r.get("rs3m"), (int, float)))
+    if len(rs_vals) >= 50:
+        cutoff = rs_vals[int(len(rs_vals) * RS_LEADER_DECILE)]
+        leaders = [r for r in results
+                   if (r.get("rs3m") or -999) >= cutoff and (_ret(r, 5) or 0) > 0
+                   and r.get("rating") == "kaufen"]
+        leaders.sort(key=lambda r: -(r.get("rs3m") or 0))
+        for r in leaders[:RS_LEADER_MAX_PER_DAY]:
+            alerts.append({
+                "key": f"rsleader|{r['ticker']}|{week}", "prio": 4,
+                "text": f"RS-Führer (Beobachtung, kein Kaufsignal): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · RS 3M {r.get('rs3m'):+.0f} % · 5T {_ret(r, 5):+.0f} %",
+            })
+
+    # d) Sektorzufluss Tech/Halbleiter/KI
+    sector_groups = {
+        "Halbleiter": ("semiconductor",),
+        "Tech/KI": ("software", "information technology", "internet", "computer"),
+    }
+    for label, keys in sector_groups.items():
+        items = [r for r in results
+                 if any(k in str(r.get("industry") or "").lower() or k in str(r.get("sector") or "").lower()
+                        for k in keys)]
+        if len(items) < 10:
+            continue
+        turnover = sum((r.get("price") or 0) * (r.get("avgVolume") or 0) * (r.get("volRatio") or 1) for r in items)
+        base = sum((r.get("price") or 0) * (r.get("avgVolume") or 0) for r in items)
+        ratio = turnover / base if base else 0
+        adv = 100.0 * sum(1 for r in items if (_ret(r, 5) or 0) > 0) / len(items)
+        if ratio >= SECTOR_INFLOW_MIN_TURNOVER_RATIO and adv >= SECTOR_INFLOW_MIN_ADVANCERS_PCT:
+            alerts.append({
+                "key": f"sectorflow|{label}|{today}", "prio": 4,
+                "text": f"Sektorzufluss {label}: Umsatz {ratio:.2f}x Ø20T · {adv:.0f} % steigend (5T) · {len(items)} Werte",
+            })
+
+    # e) Extended: Rücksetzer-Zone erreicht
+    for r in results:
+        lo, hi = r.get("pullbackZoneLow"), r.get("pullbackZoneHigh")
+        if r.get("extended") and lo and hi and lo <= r["price"] <= hi * 1.02:
+            alerts.append({
+                "key": f"pullback|{r['ticker']}|{week}", "prio": 5,
+                "text": f"Rücksetzer-Zone erreicht: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {lo} – {hi} · Stopp {r.get('stopLoss')}",
+            })
+
     alerts.sort(key=lambda a: -a["prio"])
-    return alerts[:30]
+    return alerts[:ALERTS_TOTAL_MAX]
 
 
 def load_extra_tickers(path: str = "extra_tickers.txt") -> list[str]:
@@ -1030,7 +1145,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
-    all_tickers = list(dict.fromkeys(["^GSPC", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
+    all_tickers = list(dict.fromkeys(["^GSPC", "QQQ", "SMH", "XLK", "IWM", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
     history_map: dict[str, pd.DataFrame] = {}
 
     for i in range(0, len(all_tickers), BATCH_SIZE):
@@ -1298,6 +1413,90 @@ def evaluate_market_regime(sp500_hist: pd.DataFrame | None) -> dict:
     }
 
 
+def evaluate_fast_regime(history_map: dict, breadth: dict | None, regime: str) -> dict:
+    """Schnelle Ebene: QQQ/SMH/XLK/IWM vs SMA10/20, 5T-Rendite, Breite.
+    Trendwende-Fruehsignal mildert Risk-Off-Aufschlaege ab (kein Regime-Wechsel)."""
+    etfs = {}
+    tech_lead = 0
+    for sym in FAST_REGIME_TICKERS:
+        df = history_map.get(sym)
+        if df is None:
+            continue
+        c = df["Close"].dropna()
+        if len(c) < 21:
+            continue
+        price = float(c.iloc[-1])
+        sma10 = float(c.rolling(10).mean().iloc[-1])
+        sma20 = float(c.rolling(20).mean().iloc[-1])
+        ret5 = (price / float(c.iloc[-6]) - 1.0) * 100.0
+        etfs[sym] = {"aboveSma10": price > sma10, "aboveSma20": price > sma20, "ret5d": round(ret5, 1)}
+        if sym in ("QQQ", "SMH", "XLK") and price > sma20 and ret5 > 0:
+            tech_lead += 1
+    breadth = breadth or {}
+    jump = breadth.get("breadth_change_5d") or 0
+    qqq = etfs.get("QQQ", {})
+    early = bool(
+        regime in ("Risk-Off", "Erholung", "Selektiv")
+        and jump >= FAST_BREADTH_JUMP_PTS
+        and qqq.get("aboveSma20")
+        and tech_lead >= FAST_TECH_LEAD_MIN
+    )
+    return {"etfs": etfs, "techLead": tech_lead, "breadthChange5d": jump,
+            "earlySignal": early,
+            "label": "Trendwende-Frühsignal" if early else ""}
+
+
+def fetch_intraday_layer(results: list[dict], max_candidates: int = INTRADAY_MAX_CANDIDATES) -> int:
+    """1h-Daten fuer max. 60 Kandidaten (Top-Mover, Fokus, Watchlist).
+    Ergaenzt intraday*-Felder; Fehler sind nicht fatal."""
+    watch = _load_watchlist()
+    ranked = sorted(results, key=lambda r: -abs(r.get("ret5d") or 0))
+    cands, seen = [], set()
+    for r in ranked:
+        if r["ticker"] in watch or r.get("is_core") or r.get("newInFocus") or len(cands) < 30:
+            if r["ticker"] not in seen:
+                cands.append(r); seen.add(r["ticker"])
+        if len(cands) >= max_candidates:
+            break
+    if not cands:
+        return 0
+    try:
+        df = yf.download([r["ticker"] for r in cands], period="5d", interval="1h",
+                         group_by="ticker", auto_adjust=True, threads=True, progress=False)
+    except Exception as e:
+        warn(f"Intraday-Layer fehlgeschlagen: {e}")
+        return 0
+    done = 0
+    for r in cands:
+        sub = _extract_single_history(df, r["ticker"]) if len(cands) > 1 else df
+        if sub is None or len(sub) < 8:
+            r["intradayMissing"] = True
+            continue
+        try:
+            close = sub["Close"].dropna(); vol = sub["Volume"].reindex(close.index).fillna(0)
+            last_day = close.index[-1].date()
+            today = close[[d.date() == last_day for d in close.index]]
+            prev = close[[d.date() != last_day for d in close.index]]
+            if len(today) < 2 or prev.empty:
+                r["intradayMissing"] = True; continue
+            gap = (float(today.iloc[0]) / float(prev.iloc[-1]) - 1.0) * 100.0
+            vol_today = float(vol[[d.date() == last_day for d in vol.index]].sum())
+            vol_prev = float(vol[[d.date() != last_day for d in vol.index]].tail(7).sum())
+            day_high = float(sub["High"].reindex(today.index).max())
+            day_low = float(sub["Low"].reindex(today.index).min())
+            close_pos = (float(today.iloc[-1]) - day_low) / (day_high - day_low) if day_high > day_low else 0.5
+            r["intradayGapPct"] = round(gap, 1)
+            r["intradayGapUp"] = gap >= INTRADAY_GAP_MIN_PCT
+            r["intradayVolAccel"] = round(vol_today / vol_prev, 2) if vol_prev > 0 else None
+            r["intradayClosePos"] = round(close_pos, 2)
+            r["intradayMissing"] = False
+            done += 1
+        except Exception:
+            r["intradayMissing"] = True
+    print(f"Intraday-Layer: {done}/{len(cands)} Kandidaten mit 1h-Daten")
+    return done
+
+
 def compute_sr_zones(high, low, close, price: float, atr: float, lookback: int = 250, k: int = 5) -> list[dict]:
     """Unterstuetzungs-/Widerstandszonen aus Umkehrpunkten (Hoch-/Tiefpunkte), gebuendelt nach Naehe.
     Reine Rechenregel, keine Prognose. Liefert bis zu 2 Zonen je Seite (Typ 'R' oben, 'S' unten)."""
@@ -1361,6 +1560,7 @@ def score_stock(
     sig_meta: dict | None = None,
     bench_ret: float | None = None,
     bench_name: str = "S&P 500",
+    early_signal: bool = False,
 ) -> dict | None:
     close = hist["Close"].dropna()
     high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
@@ -1444,6 +1644,34 @@ def score_stock(
         tech_score += 6
     tech_score = max(0, min(100, tech_score))
 
+    # Schnelle Komponenten (20% Gewicht, ersetzt entsprechenden Anteil)
+    ema8 = float(close.ewm(span=8, adjust=False).mean().iloc[-1])
+    ema21 = float(close.ewm(span=21, adjust=False).mean().iloc[-1])
+    def _reclaim(sma_s):
+        if len(close) < 6 or sma_s.isna().iloc[-6:].any():
+            return False
+        was_below = bool((close.iloc[-6:-1] <= sma_s.iloc[-6:-1]).any())
+        return was_below and price > float(sma_s.iloc[-1])
+    reclaim50 = _reclaim(sma50_s)
+    reclaim200 = _reclaim(close.rolling(200).mean()) if len(close) >= 200 else False
+    breakout20 = price >= float(high.tail(21).iloc[:-1].max()) if len(high) >= 21 else False
+    roc10 = ((price / float(close.iloc[-11])) - 1.0) * 100.0 if len(close) > 11 else 0.0
+    fast_score = 0
+    if ema8 > ema21:
+        fast_score += 30
+    if reclaim50:
+        fast_score += 25
+    if reclaim200:
+        fast_score += 15
+    if breakout20:
+        fast_score += 20
+    if roc10 >= 5:
+        fast_score += 10
+    elif roc10 >= 2:
+        fast_score += 5
+    fast_score = max(0, min(100, fast_score))
+    tech_score = int(round((1 - TECH_FAST_WEIGHT) * tech_score + TECH_FAST_WEIGHT * fast_score))
+
     rev_growth = info.get("revenueGrowth") if info else None
     short_float = info.get("shortPercentOfFloat") if info else None
     roe = info.get("returnOnEquity") if info else None
@@ -1459,6 +1687,26 @@ def score_stock(
     rec_key = (info.get("recommendationKey") or info.get("recommendationMean")) if info else None
     earnings_date = info.get("_earningsDate") if info else None
     days_to_earnings = info.get("_daysToEarnings") if info else None
+
+    # Plausibilität: Yahoo-Ausreißer verwerfen statt in Scores laufen lassen
+    plausibility_issues = []
+    def _sane(val, lo, hi, label):
+        if isinstance(val, (int, float)) and not (lo <= val <= hi):
+            plausibility_issues.append(label)
+            return None
+        return val
+    fwd_pe = _sane(fwd_pe, 0.1, 300, "Forward-KGV unplausibel")
+    rev_growth = _sane(rev_growth, -0.95, 5.0, "Umsatzwachstum unplausibel")
+    profit_margin = _sane(profit_margin, -2.0, 1.0, "Marge unplausibel")
+    roe = _sane(roe, -3.0, 3.0, "ROE unplausibel")
+    debt_eq = _sane(debt_eq, 0, 5000, "Verschuldung unplausibel")
+    if isinstance(target_mean, (int, float)) and price > 0 and not (0.2 * price <= target_mean <= 5 * price):
+        plausibility_issues.append("Analystenziel unplausibel")
+        target_mean = target_high = target_low = None
+    info_price = (info.get("currentPrice") or info.get("regularMarketPrice")) if info else None
+    if isinstance(info_price, (int, float)) and info_price > 0 and price > 0:
+        if abs(info_price / price - 1.0) > 0.25:
+            plausibility_issues.append("Kurs-Abweichung Info vs. Historie")
 
     cash_burn = bool(info.get("_cachedCashBurn")) if info else False
     if isinstance(fcf, (int, float)) and fcf < 0:
@@ -1586,10 +1834,12 @@ def score_stock(
 
     is_risk_off = (market_regime == "Risk-Off")
     is_risk_on = (market_regime == "Risk-On")
-    min_score_trend = 64 if is_risk_off else 56
-    min_score_breakout = 63 if is_risk_off else 55
-    min_funda_pullback = 66 if is_risk_off else 60
-    min_score_bottom = 60 if is_risk_off else 52
+    # Trendwende-Fruehsignal: Aufschlaege halbieren statt hart beibehalten
+    soften = 0.5 if (is_risk_off and early_signal) else 1.0
+    min_score_trend = 56 + (8 * soften if is_risk_off else 0)
+    min_score_breakout = 55 + (8 * soften if is_risk_off else 0)
+    min_funda_pullback = 60 + (6 * soften if is_risk_off else 0)
+    min_score_bottom = 52 + (8 * soften if is_risk_off else 0)
 
     is_trend_buy = (
         total_score >= min_score_trend
@@ -1659,6 +1909,16 @@ def score_stock(
     buy_zone_1_high = round(ref_buy1 * 1.01, 2)
     buy_zone_1_mid = round((buy_zone_1_low + buy_zone_1_high) / 2.0, 2)
     dist_bz1_pct = round(((price - buy_zone_1_high) / buy_zone_1_high) * 100.0, 1) if buy_zone_1_high > 0 else 0.0
+    # Extended: Läufer weit über Kaufzone -> Rücksetzer-Zone statt nur Abwarten
+    extended = bool(rating == "kaufen" and dist_bz1_pct >= EXTENDED_MIN_DIST_ZONE_PCT)
+    pullback_zone_low = pullback_zone_high = None
+    if extended:
+        breakout_level = float(close.tail(21).iloc[:-1].max()) if len(close) >= 21 else price
+        candidates = [ema8, ema21, breakout_level, buy_zone_1_high]
+        below = [c for c in candidates if 0 < c < price]
+        if below:
+            pullback_zone_high = round(max(below), 2)
+            pullback_zone_low = round(min(below), 2)
 
     ref_buy2 = min(sma200, low_60d * 1.03) if sma200 > 0 else low_60d
     if ref_buy2 >= buy_zone_1_low:
@@ -1806,7 +2066,8 @@ def score_stock(
         (mom_12m is not None, "keine 12M-Historie"),
     ]
     data_quality = round(100.0 * sum(1 for ok, _ in dq_checks if ok) / len(dq_checks))
-    data_issues = [label for ok, label in dq_checks if not ok]
+    data_quality = max(0, data_quality - 5 * len(plausibility_issues))
+    data_issues = [label for ok, label in dq_checks if not ok] + plausibility_issues
 
     return {
         "ticker": sym,
@@ -1867,6 +2128,9 @@ def score_stock(
         "high52w": round(high_52w, 2),
         "distHighPct": round(dist_52w, 1),
         "distBuyZone1Pct": dist_bz1_pct,
+        "extended": extended,
+        "pullbackZoneLow": pullback_zone_low,
+        "pullbackZoneHigh": pullback_zone_high,
         "atr14": round(atr14, 2),
         "atrPct": atr_pct,
         "stopLoss": stop_loss,
@@ -1882,6 +2146,12 @@ def score_stock(
         "chance": chance,
         "risk": risk,
         "tech_score": tech_score,
+        "techFastScore": fast_score,
+        "ema8Above21": ema8 > ema21,
+        "reclaimSma50": reclaim50,
+        "reclaimSma200": reclaim200,
+        "breakout20d": breakout20,
+        "roc10d": round(roc10, 1),
         "funda_score": funda_score,
         "total_score": total_score,
         "mom3m": round(ret_3m, 1),

@@ -38,6 +38,6 @@ OUST
 AEVA
 INVZ
 MVIS
-ANT
-SUSS.DE
+SMHN.DE
 RENK.DE
+ANT  # AirNet Technology, Ausbruch +80 % Dez 2026, war nicht im Universum

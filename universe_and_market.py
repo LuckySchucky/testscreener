@@ -59,6 +59,7 @@ ENRICH_WORKERS = 5
 MAX_ENRICH_STOCKS = 110
 FUNDAMENTAL_REFRESH_HOURS = 24
 MAX_DISCOVERED_TICKERS = 95
+YAHOO_MOVERS_COUNT = 100  # je Screener (day_gainers, most_actives), vorher 25
 
 GENERIC_CATALYST_QUERIES = [
     "stock rally contract deal",
@@ -236,20 +237,23 @@ def fetch_stocktwits_trending() -> dict[str, dict]:
     return trending
 
 
-def fetch_yahoo_movers() -> set[str]:
-    movers: set[str] = set()
+def fetch_yahoo_movers() -> list[str]:
+    # Liste statt Set: Yahoo-Rangfolge bleibt erhalten, Tagesgewinner zuerst.
+    movers: list[str] = []
+    seen: set[str] = set()
     screen_fn = getattr(yf, "screen", None)
     if screen_fn is None:
         return movers
 
     for scr_name in ("day_gainers", "most_actives"):
         try:
-            res = screen_fn(scr_name, count=25)
+            res = screen_fn(scr_name, count=YAHOO_MOVERS_COUNT)
             quotes = res.get("quotes") if isinstance(res, dict) else []
             for q in quotes or []:
                 sym = _extract_ticker_from_quote(q)
-                if sym:
-                    movers.add(sym)
+                if sym and sym not in seen:
+                    seen.add(sym)
+                    movers.append(sym)
         except Exception as e:
             print(f"Yahoo-Screener '{scr_name}' übersprungen: {e}")
         time.sleep(0.3)
@@ -293,10 +297,12 @@ def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DIS
             time.sleep(0.35)
 
     st_trending = {sanitize_symbol(k): v for k, v in st_trending.items() if sanitize_symbol(k)}
-    yh_movers = {s for s in map(sanitize_symbol, yh_movers) if s}
+    yh_movers = [x for x in dict.fromkeys(map(sanitize_symbol, yh_movers)) if x]
     news_hits = {s for s in map(sanitize_symbol, news_hits) if s}
 
-    combined_priority = list(st_trending.keys()) + list(yh_movers) + list(news_hits)
+    # Mover vor Stocktwits: echte Kursbewegung schlaegt Hype (ANT-Fall 19.12.2026,
+    # +80 % nach Ausbruch, war in keinem Index und nicht unter Top-25-Gewinnern).
+    combined_priority = list(yh_movers) + list(news_hits) + list(st_trending.keys())
     new_symbols: set[str] = set()
     for sym in combined_priority:
         if sym not in existing_set and sym not in new_symbols:
@@ -305,7 +311,7 @@ def discover_dynamic_signals(existing_tickers: list[str], max_new: int = MAX_DIS
             new_symbols.add(sym)
 
     signal_meta: dict[str, dict] = {}
-    all_signal_syms = set(st_trending.keys()) | yh_movers | news_hits
+    all_signal_syms = set(st_trending.keys()) | set(yh_movers) | news_hits
     for sym in all_signal_syms:
         signal_meta[sym] = {
             "stocktwits": sym in st_trending,

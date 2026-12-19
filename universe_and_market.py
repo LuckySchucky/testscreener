@@ -48,6 +48,9 @@ RS_LEADER_MAX_PER_DAY = 5
 SECTOR_INFLOW_MIN_TURNOVER_RATIO = 1.30
 SECTOR_INFLOW_MIN_ADVANCERS_PCT = 65.0
 EXTENDED_MIN_DIST_ZONE_PCT = 8.0
+PULLBACK_MAX_PER_DAY = 5
+PULLBACK_MAX_ZONE_WIDTH_PCT = 15.0  # breitere Zonen sind keine Zone, sondern ein Abgrund
+PULLBACK_ZONE_TOLERANCE_PCT = 2.0
 ALERTS_TOTAL_MAX = 30
 TECH_FAST_WEIGHT = 0.20          # schnelle Komponenten ersetzen 20% des Tech-Scores
 BATCH_SIZE = 125
@@ -798,14 +801,22 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
                 "text": f"Sektorzufluss {label}: Umsatz {ratio:.2f}x Ø20T · {adv:.0f} % steigend (5T) · {len(items)} Werte",
             })
 
-    # e) Extended: Rücksetzer-Zone erreicht
+    # e) Extended: Rücksetzer-Zone erreicht, max. PULLBACK_MAX_PER_DAY,
+    # staerkste Conviction zuerst. Ohne Limit fluteten 38 Treffer alle
+    # 30 Alert-Plaetze (Live-Lauf 19.12.2026).
+    pullback_hits = []
     for r in results:
         lo, hi = r.get("pullbackZoneLow"), r.get("pullbackZoneHigh")
-        if r.get("extended") and lo and hi and lo <= r["price"] <= hi * 1.02:
-            alerts.append({
-                "key": f"pullback|{r['ticker']}|{week}", "prio": 5,
-                "text": f"Rücksetzer-Zone erreicht: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {lo} – {hi} · Stopp {r.get('stopLoss')}",
-            })
+        if r.get("extended") and lo and hi and lo <= r["price"] <= hi * (1.0 + PULLBACK_ZONE_TOLERANCE_PCT / 100.0):
+            if (hi / lo - 1.0) * 100.0 <= PULLBACK_MAX_ZONE_WIDTH_PCT:
+                pullback_hits.append(r)
+    pullback_hits.sort(key=lambda r: -(r.get("conviction_score") or 0))
+    for r in pullback_hits[:PULLBACK_MAX_PER_DAY]:
+        lo, hi = r["pullbackZoneLow"], r["pullbackZoneHigh"]
+        alerts.append({
+            "key": f"pullback|{r['ticker']}|{week}", "prio": 5,
+            "text": f"Rücksetzer-Zone erreicht: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {lo} – {hi} · Stopp {r.get('stopLoss')}",
+        })
 
     alerts.sort(key=lambda a: -a["prio"])
     return alerts[:ALERTS_TOTAL_MAX]
@@ -1494,6 +1505,8 @@ def fetch_intraday_layer(results: list[dict], max_candidates: int = INTRADAY_MAX
         except Exception:
             r["intradayMissing"] = True
     print(f"Intraday-Layer: {done}/{len(cands)} Kandidaten mit 1h-Daten")
+    if done == 0 and cands:
+        warn(f"Intraday-Layer: 0/{len(cands)} Kandidaten mit 1h-Daten (Wochenende oder Yahoo-Limit)")
     return done
 
 
@@ -1915,10 +1928,15 @@ def score_stock(
     if extended:
         breakout_level = float(close.tail(21).iloc[:-1].max()) if len(close) >= 21 else price
         candidates = [ema8, ema21, breakout_level, buy_zone_1_high]
-        below = [c for c in candidates if 0 < c < price]
+        below = sorted(c for c in candidates if 0 < c < price)
         if below:
-            pullback_zone_high = round(max(below), 2)
-            pullback_zone_low = round(min(below), 2)
+            pullback_zone_high = round(below[-1], 2)
+            floor = pullback_zone_high / (1.0 + PULLBACK_MAX_ZONE_WIDTH_PCT / 100.0)
+            near = [c for c in below if c >= floor]
+            # Untergrenze ist der naechste Strukturanker innerhalb der Breite,
+            # sonst pauschal 3 % unter der Obergrenze. Nie min(below): das gab
+            # Zonen bis 63 % Breite (Live-Lauf 19.12.2026).
+            pullback_zone_low = round(near[0], 2) if len(near) > 1 else round(pullback_zone_high * 0.97, 2)
 
     ref_buy2 = min(sma200, low_60d * 1.03) if sma200 > 0 else low_60d
     if ref_buy2 >= buy_zone_1_low:

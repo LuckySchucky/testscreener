@@ -51,6 +51,15 @@ EXTENDED_MIN_DIST_ZONE_PCT = 8.0
 PULLBACK_MAX_PER_DAY = 5
 PULLBACK_MAX_ZONE_WIDTH_PCT = 15.0  # breitere Zonen sind keine Zone, sondern ein Abgrund
 PULLBACK_ZONE_TOLERANCE_PCT = 2.0
+SR_MIN_TOUCHES = 2
+SR_TOUCH_GAP_BARS = 5
+SR_MAX_WIDTH_ATR_MULT = 2.0
+SR_NEAR_MA_ATR_MULT = 0.5
+RETEST_WINDOW_DAYS = 20
+RETEST_BAND_ATR_MULT = 0.5
+SWING_STRUCT_BUFFER_ATR = 0.25
+SESSION_TZ = "America/New_York"
+INTRADAY_CONFIRM_MAX = 10
 ALERTS_TOTAL_MAX = 30
 TECH_FAST_WEIGHT = 0.20          # schnelle Komponenten ersetzen 20% des Tech-Scores
 BATCH_SIZE = 125
@@ -1503,6 +1512,8 @@ def fetch_intraday_layer(results: list[dict], max_candidates: int = INTRADAY_MAX
             day_low = float(sub["Low"].reindex(today.index).min())
             close_pos = (float(today.iloc[-1]) - day_low) / (day_high - day_low) if day_high > day_low else 0.5
             r["intradayGapPct"] = round(gap, 1)
+            r["intradayOpenGapPct"] = round(gap, 1)
+            r["intradaySession"] = "regular_1h"
             r["intradayGapUp"] = gap >= INTRADAY_GAP_MIN_PCT
             r["intradayVolAccel"] = round(vol_today / vol_prev, 2) if vol_prev > 0 else None
             r["intradayClosePos"] = round(close_pos, 2)
@@ -1568,6 +1579,97 @@ def compute_sr_zones(high, low, close, price: float, atr: float, lookback: int =
     for z in inside[:1]:
         out.append({"type": "I", "low": round(z["low"], 2), "high": round(z["high"], 2), "touches": z["touches"], "age": z["age"]})
     return out
+
+
+def compute_sr_meta(high, low, close, price: float, atr: float, zones: list[dict], sma50: float = 0.0, sma200: float = 0.0, lookback: int = 250, k: int = 5) -> dict:
+    """Struktur-Metadaten zu bestehenden srZones (nur ergänzend, ändert keine Zone).
+    Unabhängige Berührungen zählen erst nach SR_TOUCH_GAP_BARS Abstand neu.
+    Breiten- und MA-Nähe werden in ATR-Einheiten gemessen."""
+    try:
+        h_ = [float(x) for x in high.tail(lookback).tolist()]
+        l_ = [float(x) for x in low.tail(lookback).tolist()]
+    except Exception:
+        return {"touchesIndependent": {}, "widthAtr": {}, "nearMa": {}, "singleHigh": None}
+    n = len(h_)
+    pivots: list[tuple[float, int, str]] = []
+    for i in range(k, n - k):
+        try:
+            if h_[i] >= max(h_[i - k:i + k + 1]):
+                pivots.append((h_[i], i, "H"))
+            if l_[i] <= min(l_[i - k:i + k + 1]):
+                pivots.append((l_[i], i, "L"))
+        except Exception:
+            continue
+    out_touches: dict[int, int] = {}
+    out_width: dict[int, float] = {}
+    out_near: dict[int, bool] = {}
+    for zi, z in enumerate(zones or []):
+        try:
+            lo = float(z.get("low", 0.0))
+            hi = float(z.get("high", 0.0))
+        except Exception:
+            continue
+        inside = sorted(idx for px, idx, _ in pivots if lo <= px <= hi)
+        indep = 0
+        last = -10**9
+        for idx in inside:
+            if idx - last >= SR_TOUCH_GAP_BARS:
+                indep += 1
+                last = idx
+        out_touches[zi] = indep if indep else int(z.get("touches", 0) or 0)
+        out_width[zi] = round((hi - lo) / atr, 2) if atr and atr > 0 else 0.0
+        mid = (lo + hi) / 2.0
+        dists = [abs(mid - m) / atr for m in (sma50, sma200) if m and atr and atr > 0]
+        out_near[zi] = bool(dists and min(dists) <= SR_NEAR_MA_ATR_MULT)
+    single = None
+    try:
+        if h_:
+            single = {"price": round(float(max(h_)), 2), "age": int(n - 1 - int(max(range(n), key=lambda i: h_[i])))}
+    except Exception:
+        single = None
+    return {"touchesIndependent": out_touches, "widthAtr": out_width, "nearMa": out_near, "singleHigh": single}
+
+
+def fetch_confirm_layer(results: list[dict], max_candidates: int = INTRADAY_CONFIRM_MAX) -> int:
+    """15-Minuten-Bestätigung für Rücksetzer-Kandidaten (optional, nie fatal).
+    Setzt je Aktie retestTouchBars / retestConfirmClose / retestConfirm (None = unbekannt)."""
+    cands = [r for r in results if r.get("extended") and r.get("pullbackZoneLow") and r.get("pullbackZoneHigh")]
+    cands = cands[:max_candidates]
+    if not cands:
+        return 0
+    for r in cands:
+        r.setdefault("retestTouchBars", None)
+        r.setdefault("retestConfirmClose", None)
+        r.setdefault("retestConfirm", None)
+    try:
+        df = yf.download([r["ticker"] for r in cands], period="5d", interval="15m",
+                         group_by="ticker", auto_adjust=True, threads=True, progress=False)
+    except Exception as e:
+        warn(f"Confirm-Layer fehlgeschlagen: {e}")
+        return 0
+    done = 0
+    for r in cands:
+        try:
+            sub = _extract_single_history(df, r["ticker"]) if len(cands) > 1 else df
+            if sub is None or len(sub) < 10:
+                continue
+            lo = float(r["pullbackZoneLow"])
+            hi = float(r["pullbackZoneHigh"])
+            lows = sub["Low"].dropna()
+            closes = sub["Close"].dropna()
+            touch = [i for i in range(len(sub)) if float(lows.iloc[i]) <= hi and float(sub["High"].iloc[i]) >= lo] if len(lows) == len(sub) else []
+            r["retestTouchBars"] = len(touch)
+            if touch:
+                last = max(touch)
+                prev_high = float(sub["High"].iloc[max(0, last - 1):last + 1].max()) if last > 0 else float(sub["High"].iloc[last])
+                last_close = float(closes.iloc[-1])
+                r["retestConfirmClose"] = round(last_close, 2)
+                r["retestConfirm"] = bool(last_close > prev_high)
+                done += 1
+        except Exception:
+            continue
+    print(f"Confirm-Layer: {done}/{len(cands)} Kandidaten mit 15m-Bestätigung")
+    return done
 
 
 def score_stock(
@@ -2068,6 +2170,65 @@ def score_stock(
         sr_zones = compute_sr_zones(high, low, close, price, atr14)
     except Exception:
         sr_zones = []
+    try:
+        sr_meta = compute_sr_meta(high, low, close, price, atr14, sr_zones, sma50, sma200)
+    except Exception:
+        sr_meta = {"touchesIndependent": {}, "widthAtr": {}, "nearMa": {}, "singleHigh": None}
+    try:
+        prev_high_252 = float(high.iloc[:-1].tail(252).max()) if len(high) > 1 else high_52w
+    except Exception:
+        prev_high_252 = high_52w
+    try:
+        ath_price = float(high.max())
+    except Exception:
+        ath_price = high_52w
+    def _overlaps(lo1, hi1, lo2, hi2) -> bool:
+        try:
+            return max(lo1, lo2) <= min(hi1, hi2)
+        except Exception:
+            return False
+    sr_support_near = None
+    sr_resistance_near = None
+    try:
+        sup = sorted([z for z in sr_zones if z.get("type") == "S"], key=lambda z: z.get("high", 0.0), reverse=True)
+        res = sorted([z for z in sr_zones if z.get("type") == "R"], key=lambda z: z.get("low", 0.0))
+        if sup:
+            sr_support_near = f"{sup[0]['low']} \u2013 {sup[0]['high']}"
+        if res:
+            sr_resistance_near = f"{res[0]['low']} \u2013 {res[0]['high']}"
+    except Exception:
+        pass
+    buy_zone_structure_overlap = False
+    sell_zone_structure_overlap = False
+    short_zone_structure_overlap = False
+    try:
+        for z in sr_zones:
+            if z.get("type") == "S" and _overlaps(buy_zone_1_low, buy_zone_1_high, float(z["low"]), float(z["high"])):
+                buy_zone_structure_overlap = True
+            if z.get("type") == "R" and _overlaps(sell_zone_low, sell_zone_high, float(z["low"]), float(z["high"])):
+                sell_zone_structure_overlap = True
+            if z.get("type") == "R" and _overlaps(short_zone_1_low, short_zone_1_high, float(z["low"]), float(z["high"])):
+                short_zone_structure_overlap = True
+    except Exception:
+        pass
+    retest_state = None
+    try:
+        if extended and pullback_zone_low and pullback_zone_high:
+            if pullback_zone_low <= price <= pullback_zone_high * (1.0 + PULLBACK_ZONE_TOLERANCE_PCT / 100.0):
+                retest_state = "aktiv"
+            elif price > pullback_zone_high:
+                retest_state = "wartend"
+    except Exception:
+        retest_state = None
+    swing_struct_stop = swing_struct_target = None
+    try:
+        if atr14 and atr14 > 0 and len(low) >= 5:
+            swing_low_5 = float(low.tail(5).min())
+            swing_struct_stop = round(max(0.01, swing_low_5 - SWING_STRUCT_BUFFER_ATR * atr14), 2)
+            if swing_struct_stop and swing_struct_stop < price:
+                swing_struct_target = round(price + 2.0 * (price - swing_struct_stop), 2)
+    except Exception:
+        swing_struct_stop = swing_struct_target = None
 
     anomaly = detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200)
     buildup = detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50)
@@ -2212,6 +2373,22 @@ def score_stock(
         "volSeries": vol_pts if len(vol_pts) == len(history_pts) else [],
         "volAvgSeries": vol_avg_pts if len(vol_avg_pts) == len(history_pts) else [],
         "srZones": sr_zones,
+        "srMeta": sr_meta,
+        "srSupportNear": sr_support_near,
+        "srResistanceNear": sr_resistance_near,
+        "buyZoneStructureOverlap": buy_zone_structure_overlap,
+        "sellZoneStructureOverlap": sell_zone_structure_overlap,
+        "shortZoneStructureOverlap": short_zone_structure_overlap,
+        "prevHigh252": round(prev_high_252, 2),
+        "athPrice": round(ath_price, 2),
+        "retestState": retest_state,
+        "retestTouchBars": None,
+        "retestConfirmClose": None,
+        "retestConfirm": None,
+        "swingStructStop": swing_struct_stop,
+        "swingStructTarget": swing_struct_target,
+        "intradayOpenGapPct": None,
+        "intradaySession": None,
     }
 
 

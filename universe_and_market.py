@@ -55,11 +55,16 @@ SR_MIN_TOUCHES = 2
 SR_TOUCH_GAP_BARS = 5
 SR_MAX_WIDTH_ATR_MULT = 2.0
 SR_NEAR_MA_ATR_MULT = 0.5
-RETEST_WINDOW_DAYS = 20
 RETEST_BAND_ATR_MULT = 0.5
 SWING_STRUCT_BUFFER_ATR = 0.25
-SESSION_TZ = "America/New_York"
+SESSION_TZ_US = "America/New_York"
+SESSION_TZ_EU = "Europe/Berlin"
 INTRADAY_CONFIRM_MAX = 10
+HISTORY_MIN_BARS_DAILY = 20       # darunter keine belastbare Tagesauswertung
+HISTORY_FULL_BARS_DAILY = 65      # darunter Kurz-Historie: sichtbar, aber kein Kaufsignal
+HISTORY_MIN_BARS_1H = 8
+HISTORY_MIN_BARS_15M = 10
+SHORT_HISTORY_TECH_CAP = 49
 ALERTS_TOTAL_MAX = 30
 TECH_FAST_WEIGHT = 0.20          # schnelle Komponenten ersetzen 20% des Tech-Scores
 BATCH_SIZE = 125
@@ -1120,7 +1125,7 @@ def _pick_field_series(block: pd.DataFrame, field: str, fallback_series: pd.Seri
     return pd.Series(np.nan, index=block.index)
 
 
-def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
+def _extract_single_history(df: pd.DataFrame, sym: str, min_rows: int = 60) -> pd.DataFrame | None:
     if df is None or df.empty:
         return None
 
@@ -1132,7 +1137,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
         low_s = df["Low"] if "Low" in df.columns else close_s
         vol_s = df["Volume"] if "Volume" in df.columns else pd.Series(0.0, index=df.index)
         sub = pd.DataFrame({"Close": close_s, "High": high_s, "Low": low_s, "Volume": vol_s}).dropna(subset=["Close"])
-        return sub if len(sub) >= 60 else None
+        return sub if len(sub) >= min_rows else None
 
     lvl0 = set(df.columns.get_level_values(0))
     lvl1 = set(df.columns.get_level_values(1))
@@ -1167,7 +1172,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str) -> pd.DataFrame | None:
         return None
 
     sub = pd.DataFrame({"Close": close_s, "High": high_s, "Low": low_s, "Volume": vol_s}).dropna(subset=["Close"])
-    return sub if len(sub) >= 60 else None
+    return sub if len(sub) >= min_rows else None
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
@@ -1188,7 +1193,7 @@ def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
                 progress=False,
             )
             for sym in chunk:
-                sub = _extract_single_history(df, sym)
+                sub = _extract_single_history(df, sym, min_rows=HISTORY_MIN_BARS_DAILY)
                 if sub is not None:
                     history_map[sym] = sub
         except Exception as e:
@@ -1494,8 +1499,8 @@ def fetch_intraday_layer(results: list[dict], max_candidates: int = INTRADAY_MAX
         return 0
     done = 0
     for r in cands:
-        sub = _extract_single_history(df, r["ticker"]) if len(cands) > 1 else df
-        if sub is None or len(sub) < 8:
+        sub = _extract_single_history(df, r["ticker"], min_rows=HISTORY_MIN_BARS_1H) if len(cands) > 1 else df
+        if sub is None or len(sub) < HISTORY_MIN_BARS_1H:
             r["intradayMissing"] = True
             continue
         try:
@@ -1513,7 +1518,7 @@ def fetch_intraday_layer(results: list[dict], max_candidates: int = INTRADAY_MAX
             close_pos = (float(today.iloc[-1]) - day_low) / (day_high - day_low) if day_high > day_low else 0.5
             r["intradayGapPct"] = round(gap, 1)
             r["intradayOpenGapPct"] = round(gap, 1)
-            r["intradaySession"] = "regular_1h"
+            r["intradaySession"] = SESSION_TZ_EU if "." in r["ticker"] else SESSION_TZ_US
             r["intradayGapUp"] = gap >= INTRADAY_GAP_MIN_PCT
             r["intradayVolAccel"] = round(vol_today / vol_prev, 2) if vol_prev > 0 else None
             r["intradayClosePos"] = round(close_pos, 2)
@@ -1567,11 +1572,11 @@ def compute_sr_zones(high, low, close, price: float, atr: float, lookback: int =
         touches = len(c)
         last_i = max(p[1] for p in c)
         zones.append({"low": lo, "high": hi, "touches": touches, "age": n - 1 - last_i})
-    res = [z for z in zones if z["low"] > price * 1.003 and z["touches"] >= 2]
-    sup = [z for z in zones if z["high"] < price * 0.997 and z["touches"] >= 2]
+    res = [z for z in zones if z["low"] > price * 1.003 and z["touches"] >= SR_MIN_TOUCHES]
+    sup = [z for z in zones if z["high"] < price * 0.997 and z["touches"] >= SR_MIN_TOUCHES]
     res.sort(key=lambda z: z["low"])
     sup.sort(key=lambda z: z["high"], reverse=True)
-    inside = [z for z in zones if z["low"] * 0.997 <= price <= z["high"] * 1.003 and z["touches"] >= 2]
+    inside = [z for z in zones if z["low"] * 0.997 <= price <= z["high"] * 1.003 and z["touches"] >= SR_MIN_TOUCHES]
     out = []
     for kind, lst in (("R", res[:2]), ("S", sup[:2])):
         for z in lst:
@@ -1602,6 +1607,7 @@ def compute_sr_meta(high, low, close, price: float, atr: float, zones: list[dict
             continue
     out_touches: dict[int, int] = {}
     out_width: dict[int, float] = {}
+    out_width_ok: dict[int, bool] = {}
     out_near: dict[int, bool] = {}
     for zi, z in enumerate(zones or []):
         try:
@@ -1618,6 +1624,7 @@ def compute_sr_meta(high, low, close, price: float, atr: float, zones: list[dict
                 last = idx
         out_touches[zi] = indep if indep else int(z.get("touches", 0) or 0)
         out_width[zi] = round((hi - lo) / atr, 2) if atr and atr > 0 else 0.0
+        out_width_ok[zi] = bool(out_width[zi] <= SR_MAX_WIDTH_ATR_MULT)
         mid = (lo + hi) / 2.0
         dists = [abs(mid - m) / atr for m in (sma50, sma200) if m and atr and atr > 0]
         out_near[zi] = bool(dists and min(dists) <= SR_NEAR_MA_ATR_MULT)
@@ -1627,20 +1634,26 @@ def compute_sr_meta(high, low, close, price: float, atr: float, zones: list[dict
             single = {"price": round(float(max(h_)), 2), "age": int(n - 1 - int(max(range(n), key=lambda i: h_[i])))}
     except Exception:
         single = None
-    return {"touchesIndependent": out_touches, "widthAtr": out_width, "nearMa": out_near, "singleHigh": single}
+    return {"touchesIndependent": out_touches, "widthAtr": out_width, "widthOk": out_width_ok, "nearMa": out_near, "singleHigh": single}
 
 
 def fetch_confirm_layer(results: list[dict], max_candidates: int = INTRADAY_CONFIRM_MAX) -> int:
-    """15-Minuten-Bestätigung für Rücksetzer-Kandidaten (optional, nie fatal).
-    Setzt je Aktie retestTouchBars / retestConfirmClose / retestConfirm (None = unbekannt)."""
-    cands = [r for r in results if r.get("extended") and r.get("pullbackZoneLow") and r.get("pullbackZoneHigh")]
+    """15-Minuten-Bestätigung nur für aktive Retests (optional, nie fatal).
+    Kandidaten werden nach Conviction sortiert. Bestätigung heißt: Nach Berührung der
+    Rücksetzer-Zone schließt eine spätere 15m-Kerze über dem Hoch der Berührungs-Kerze.
+    retestConfirm bleibt Beobachtung und ändert weder Rating noch Alerts."""
+    cands = [r for r in results
+             if r.get("extended") and r.get("retestState") == "aktiv"
+             and r.get("pullbackZoneLow") and r.get("pullbackZoneHigh")]
+    cands.sort(key=lambda r: (-(r.get("conviction_score") or 0), -(r.get("total_score") or 0)))
     cands = cands[:max_candidates]
     if not cands:
         return 0
     for r in cands:
-        r.setdefault("retestTouchBars", None)
-        r.setdefault("retestConfirmClose", None)
-        r.setdefault("retestConfirm", None)
+        r["retestTouchBars"] = None
+        r["retestConfirmClose"] = None
+        r["retestConfirm"] = None
+        r["retestSession"] = SESSION_TZ_EU if "." in r["ticker"] else SESSION_TZ_US
     try:
         df = yf.download([r["ticker"] for r in cands], period="5d", interval="15m",
                          group_by="ticker", auto_adjust=True, threads=True, progress=False)
@@ -1650,26 +1663,29 @@ def fetch_confirm_layer(results: list[dict], max_candidates: int = INTRADAY_CONF
     done = 0
     for r in cands:
         try:
-            sub = _extract_single_history(df, r["ticker"]) if len(cands) > 1 else df
-            if sub is None or len(sub) < 10:
+            sub = _extract_single_history(df, r["ticker"], min_rows=HISTORY_MIN_BARS_15M) if len(cands) > 1 else df
+            if sub is None or len(sub) < HISTORY_MIN_BARS_15M:
                 continue
             lo = float(r["pullbackZoneLow"])
             hi = float(r["pullbackZoneHigh"])
+            band = max(float(r.get("atr14") or 0.0) * RETEST_BAND_ATR_MULT, hi * PULLBACK_ZONE_TOLERANCE_PCT / 100.0)
             lows = sub["Low"].dropna()
-            closes = sub["Close"].dropna()
-            touch = [i for i in range(len(sub)) if float(lows.iloc[i]) <= hi and float(sub["High"].iloc[i]) >= lo] if len(lows) == len(sub) else []
+            highs = sub["High"].reindex(lows.index)
+            closes = sub["Close"].reindex(lows.index)
+            touch = [i for i in range(len(lows)) if float(lows.iloc[i]) <= hi + band and float(highs.iloc[i]) >= lo - band]
             r["retestTouchBars"] = len(touch)
             if touch:
                 last = max(touch)
-                prev_high = float(sub["High"].iloc[max(0, last - 1):last + 1].max()) if last > 0 else float(sub["High"].iloc[last])
-                last_close = float(closes.iloc[-1])
-                r["retestConfirmClose"] = round(last_close, 2)
-                r["retestConfirm"] = bool(last_close > prev_high)
+                touch_high = float(highs.iloc[last])
+                later_closes = closes.iloc[last + 1:]
+                r["retestConfirm"] = bool(len(later_closes) and float(later_closes.max()) > touch_high)
+                r["retestConfirmClose"] = round(float(closes.iloc[-1]), 2)
                 done += 1
         except Exception:
             continue
-    print(f"Confirm-Layer: {done}/{len(cands)} Kandidaten mit 15m-Bestätigung")
+    print(f"Confirm-Layer: {done}/{len(cands)} aktive Retests mit 15m-Daten")
     return done
+
 
 
 def score_stock(
@@ -1688,8 +1704,10 @@ def score_stock(
     low = hist["Low"].reindex(close.index).fillna(close) if "Low" in hist else close
     volume = hist["Volume"].reindex(close.index).fillna(0.0) if "Volume" in hist else pd.Series(0.0, index=close.index)
 
-    if len(close) < 65:
+    if len(close) < HISTORY_MIN_BARS_DAILY:
         return None
+    history_bars = len(close)
+    short_history = history_bars < HISTORY_FULL_BARS_DAILY
 
     price = float(close.iloc[-1])
     prev_price = float(close.iloc[-2]) if len(close) >= 2 else price
@@ -1792,6 +1810,8 @@ def score_stock(
         fast_score += 5
     fast_score = max(0, min(100, fast_score))
     tech_score = int(round((1 - TECH_FAST_WEIGHT) * tech_score + TECH_FAST_WEIGHT * fast_score))
+    if short_history:
+        tech_score = min(tech_score, SHORT_HISTORY_TECH_CAP)
 
     rev_growth = info.get("revenueGrowth") if info else None
     short_float = info.get("shortPercentOfFloat") if info else None
@@ -2008,6 +2028,8 @@ def score_stock(
     else:
         rating = "halten"
 
+    if short_history and rating == "kaufen":
+        rating = "halten"
     if rating == "kaufen":
         if is_pullback_buy:
             setup_label = "Pullback-Chance"
@@ -2214,7 +2236,8 @@ def score_stock(
     retest_state = None
     try:
         if extended and pullback_zone_low and pullback_zone_high:
-            if pullback_zone_low <= price <= pullback_zone_high * (1.0 + PULLBACK_ZONE_TOLERANCE_PCT / 100.0):
+            band = max(atr14 * RETEST_BAND_ATR_MULT, pullback_zone_high * PULLBACK_ZONE_TOLERANCE_PCT / 100.0)
+            if pullback_zone_low - band <= price <= pullback_zone_high + band:
                 retest_state = "aktiv"
             elif price > pullback_zone_high:
                 retest_state = "wartend"
@@ -2381,10 +2404,13 @@ def score_stock(
         "shortZoneStructureOverlap": short_zone_structure_overlap,
         "prevHigh252": round(prev_high_252, 2),
         "athPrice": round(ath_price, 2),
+        "historyBars": history_bars,
+        "shortHistory": short_history,
         "retestState": retest_state,
         "retestTouchBars": None,
         "retestConfirmClose": None,
         "retestConfirm": None,
+        "retestSession": None,
         "swingStructStop": swing_struct_stop,
         "swingStructTarget": swing_struct_target,
         "intradayOpenGapPct": None,

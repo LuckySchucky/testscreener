@@ -182,7 +182,11 @@ def _marks(s, kind, cur):
             out.append(f"🟢 <b>Kaufzone:</b> {e(px(lo))}–{e(px(hi))}. Gestaffelt kaufen statt auf einmal.")
         if s.get("buyZoneStructureOverlap") and s.get("srSupportNear"):
             out.append(f"🧱 <b>Struktur:</b> Kaufzone fällt mit technischer Unterstützung {e(zone_de(s.get('srSupportNear')))} zusammen.")
-        if s.get("retestState") == "aktiv":
+        if s.get("shortHistory"):
+            out.append(f"⚠️ <b>Kurz-Historie:</b> nur {e(s.get('historyBars'))} Tageskerzen – Beobachtung, kein Kaufsignal.")
+        if s.get("retestState") == "aktiv" and s.get("retestConfirm"):
+            out.append("🔁 <b>Retest bestätigt (15m):</b> Schluss über dem Hoch der Berührungs-Kerze. Trotzdem Tagesschluss und Risiko prüfen.")
+        elif s.get("retestState") == "aktiv":
             out.append("🔁 <b>Retest:</b> Kurs in der Rücksetzer-Zone – Bestätigung per Schlusskurs abwarten, nicht in den ersten Tick kaufen.")
         elif s.get("retestState") == "wartend":
             out.append("🔁 <b>Retest:</b> Kurs über der Rücksetzer-Zone – erst einen Rücklauf abwarten.")

@@ -39,5 +39,5 @@ AEVA
 INVZ
 MVIS
 SMHN.DE
-RENK.DE
+R3NK.DE  # RENK Group, Yahoo-Symbol R3NK.DE (RENK.DE liefert 404)
 ANT  # AirNet Technology, Ausbruch +80 % Dez 2026, war nicht im Universum

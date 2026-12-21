@@ -36,6 +36,7 @@ from universe_and_market import (
     enrich_top_candidates,
     evaluate_fast_regime,
     evaluate_market_regime,
+    fetch_confirm_layer,
     fetch_intraday_layer,
     fetch_info_single,
     fetch_russell2000_list,
@@ -201,6 +202,10 @@ def main():
         fetch_intraday_layer(results)
     except Exception as e:
         print(f"Intraday-Layer übersprungen: {e!r}")
+    try:
+        fetch_confirm_layer(results)
+    except Exception as e:
+        print(f"Confirm-Layer übersprungen: {e!r}")
     breadth = compute_breadth(results)
     fast_regime = evaluate_fast_regime(history_map, breadth, mkt["regime"])
     print(f"Marktbreite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200")

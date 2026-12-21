@@ -52,7 +52,7 @@ jobs:
           required = ['ticker','price','buyZone1Low','buyZone1High','stopLoss','sellZoneMid','shortZone1Low','shortStop','srZones','atr14']
           missing = [k for k in required if k not in d['stocks'][0]]
           assert not missing, f'SCHEMABRUCH: fehlende Bestandsfelder {missing}'
-          new_fields = ['srMeta','srSupportNear','srResistanceNear','buyZoneStructureOverlap','retestState','swingStructStop','intradayOpenGapPct']
+          new_fields = ['srMeta','srSupportNear','srResistanceNear','buyZoneStructureOverlap','retestState','swingStructStop','intradayOpenGapPct','historyBars','shortHistory','retestSession','retestConfirm']
           cov = {k: sum(1 for r in d['stocks'] if r.get(k) is not None) for k in new_fields}
           print('OK:', len(d['stocks']), 'Aktien, Warnungen:', d.get('warnings'))
           print('Neue Felder Abdeckung:', cov)

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-21T21:57:11.366583+00:00",
+ "generated": "2026-12-21T22:22:00.371791+00:00",
  "alerts": [
   {
    "key": "pullback|CVNA|2026-W52",
@@ -92,19 +92,14 @@
    "text": "Vor Hürde (Beobachtung): Clear Secure, Inc. (YOU) 57.14 USD · Hürde 59.92 – 63.37 (4.9 %, 2 Berührungen) · Trigger Tagesschluss > 63.37 · Invalidierung < 59.92 · Ziel1 63.37 · CRV1 1.97"
   },
   {
-   "key": "hurdle|RCL|2026-W52",
+   "key": "hurdle|META|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Royal Caribbean Cruises Ltd. (RCL) 318.11 USD · Hürde 326.25 – 337.2 (2.6 %, 2 Berührungen) · Trigger Tagesschluss > 337.2 · Invalidierung < 326.25 · Ziel1 337.2 · CRV1 1.29"
+   "text": "Vor Hürde (Beobachtung): Meta Platforms, Inc. (META) 722.49 USD · Hürde 762.0 – 787.91 (5.5 %, 2 Berührungen) · Trigger Tagesschluss > 787.91 · Invalidierung < 762.0 · Ziel1 779.22 · CRV1 2.63"
   },
   {
-   "key": "focus|NXPI|2026-12-21",
+   "key": "focus|V|2026-12-21",
    "prio": 3,
-   "text": "Neu in Fokus: NXP Semiconductors N.V. (NXPI) 272.35 USD · Score 91.4 · Zone 243.78 – 253.83 · CRV 3.54"
-  },
-  {
-   "key": "focus|STGW|2026-12-21",
-   "prio": 3,
-   "text": "Neu in Fokus: Stagwell Inc. (STGW) 11.07 USD · Score 70.0 · Zone 10.16 – 10.58 · CRV 3.82"
+   "text": "Neu in Fokus: Visa Inc. (V) 432.7 USD · Score 81.6 · Zone 405.24 – 421.95 · CRV 2.2"
   },
   {
    "key": "anomaly|BFSA.DE|2026-12-21",
@@ -122,14 +117,14 @@
    "text": "Früh: IHS Holding Limited (IHS) 8.51 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.6x)"
   },
   {
-   "key": "anomaly|TGTX|2026-12-21",
-   "prio": 3,
-   "text": "Früh: TG Therapeutics, Inc. (TGTX) 65.22 USD · stiller Aufbau (3T-Vol 2.9x)"
-  },
-  {
    "key": "anomaly|LEG.DE|2026-12-21",
    "prio": 3,
    "text": "Früh: LEG Immobilien SE             N (LEG.DE) 55.95 EUR · stiller Aufbau (3T-Vol 2.5x)"
+  },
+  {
+   "key": "anomaly|TGTX|2026-12-21",
+   "prio": 3,
+   "text": "Früh: TG Therapeutics, Inc. (TGTX) 65.22 USD · stiller Aufbau (3T-Vol 2.9x)"
   },
   {
    "key": "anomaly|PAY|2026-12-21",

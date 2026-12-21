@@ -1,12 +1,12 @@
 {
- "updated_at": "2026-12-21 21:57 UTC",
+ "updated_at": "2026-12-21 22:22 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 2659,
+ "entries": 2660,
  "signals": {
   "Kaufsignal": {
    "n": 987,
@@ -102,7 +102,7 @@
    }
   },
   "Short-Kandidat": {
-   "n": 415,
+   "n": 416,
    "first": "2026-12-04",
    "last": "2026-12-21",
    "dir": -1,

@@ -126,7 +126,7 @@ def plan_rows(lo, hi, stop, target, cur):
     risk = mid - stop
     if risk <= 0:
         return []
-    crv = (target - mid) / risk
+    crv = min(4.0, (target - mid) / risk)
     entry = px(lo) if abs(hi - lo) < 1e-9 else px(lo) + " – " + px(hi)
     return [("Einstieg", entry), ("Stopp", px(stop)), ("Ziel", f"{px(target)}  (CRV 1:{de(crv, 1)})"),
             ("Risiko", f"{de(risk, 2)} {cur} je Aktie"),
@@ -242,7 +242,7 @@ def plan_line(label, lo, hi, stop, target, cur):
     risk = entry_mid - stop
     if risk <= 0:
         return [], None
-    crv = (target - entry_mid) / risk
+    crv = min(4.0, (target - entry_mid) / risk)
     entry = px(lo) if abs(hi - lo) < 1e-9 else px(lo) + "–" + px(hi)
     lines = [
         f"{label}: Einstieg {entry} · Stopp {px(stop)} · Ziel {px(target)} (CRV 1:{de(crv, 1)})",
@@ -369,8 +369,14 @@ def swing_alert(s, week):
     q.add(tg_point(s), "frische Kanal-Meldung")
     if not q.ok():
         return None
-    sz = s.get("sellZoneMid")
-    target = num(sz) if num(sz) else None
+    ladder = s.get("targetLadder") or []
+    target = num(ladder[0].get("price")) if ladder else None
+    if target is None:
+        sz = s.get("sellZoneMid")
+        target = num(sz) if num(sz) else None
+    analyst_high = num(s.get("targetHigh"))
+    if target and analyst_high and target > analyst_high:
+        target = analyst_high
     parts = [head("🎯", "SWING-SETUP", s, p, cur), vtext(verdict, grade),
              f"📊 {e(s.get('setuplabel') or 'Setup')} · Tech <b>{de(tech, 0)}</b> · Funda <b>{de(s.get('fundascore'), 0)}</b> · RSI <b>{de(rsi, 0)}</b>",
              qline(q)]

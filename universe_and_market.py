@@ -66,6 +66,15 @@ HISTORY_MIN_BARS_1H = 8
 HISTORY_MIN_BARS_15M = 10
 SHORT_HISTORY_TECH_CAP = 49
 ALERTS_TOTAL_MAX = 30
+HURDLE_MAX_DIST_PCT = 6.0
+HURDLE_MIN_TOUCHES = 2
+HURDLE_MAX_PER_DAY = 5
+TARGET_LADDER_MAX = 4
+CONFLUENCE_NEAR_ATR_MULT = 0.75
+GAP_MIN_PCT = 3.0
+GAP_LOOKBACK_DAYS = 120
+WEEKLY_ZONE_LOOKBACK_WEEKS = 52
+REGIME_LIGHT_TICKERS = {"US": "^GSPC", "DE": "^GDAXI"}
 TECH_FAST_WEIGHT = 0.20          # schnelle Komponenten ersetzen 20% des Tech-Scores
 BATCH_SIZE = 125
 INFO_WORKERS = 4
@@ -838,6 +847,16 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
             "text": f"Rücksetzer-Zone erreicht: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {lo} – {hi} · Stopp {r.get('stopLoss')}",
         })
 
+    hurdles = [r for r in results if r.get("hurdleState") == "vor_huerde" and not r.get("shortHistory")]
+    hurdles.sort(key=lambda r: (-(r.get("conviction_score") or 0), r.get("hurdleDistPct") or 99))
+    for r in hurdles[:HURDLE_MAX_PER_DAY]:
+        ladder = r.get("targetLadder") or []
+        target = ladder[0]["price"] if ladder else r.get("sellZoneMid")
+        alerts.append({
+            "key": f"hurdle|{r['ticker']}|{week}", "prio": 4,
+            "text": f"Vor Hürde (Beobachtung): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Hürde {r.get('hurdleLow')} – {r.get('hurdleHigh')} ({r.get('hurdleDistPct')} %, {r.get('hurdleTouches')} Berührungen) · Trigger Tagesschluss > {r.get('hurdleTrigger')} · Invalidierung < {r.get('hurdleInvalidation')} · Ziel1 {target} · CRV1 {r.get('crvTarget1')}",
+        })
+
     alerts.sort(key=lambda a: -a["prio"])
     return alerts[:ALERTS_TOTAL_MAX]
 
@@ -1176,7 +1195,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str, min_rows: int = 60) -> p
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
-    all_tickers = list(dict.fromkeys(["^GSPC", "QQQ", "SMH", "XLK", "IWM", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
+    all_tickers = list(dict.fromkeys(["^GSPC", "^GDAXI", "QQQ", "SMH", "XLK", "IWM", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
     history_map: dict[str, pd.DataFrame] = {}
 
     for i in range(0, len(all_tickers), BATCH_SIZE):
@@ -1686,6 +1705,185 @@ def fetch_confirm_layer(results: list[dict], max_candidates: int = INTRADAY_CONF
     print(f"Confirm-Layer: {done}/{len(cands)} aktive Retests mit 15m-Daten")
     return done
 
+
+
+def _round_number_near(price: float) -> float | None:
+    if price <= 0:
+        return None
+    step = 1.0
+    while step * 10 <= price:
+        step *= 10
+    for mult in (1.0, 0.5, 0.25):
+        cand = round(price / (step * mult)) * (step * mult)
+        if cand > 0 and abs(cand / price - 1.0) <= 0.03:
+            return round(cand, 2)
+    return None
+
+
+def _is_third_friday(dt) -> bool:
+    try:
+        return dt.weekday() == 4 and 15 <= dt.day <= 21
+    except Exception:
+        return False
+
+
+def compute_bullexpert_fields(price, close, high, low, volume, sr_zones, sr_meta,
+                             buy_low, buy_high, stop_loss, target_mean, target_high,
+                             ema8, ema21, sma50, sma200, atr14, extended, retest_state):
+    """BulleXpert-Arbeitsweise als Beobachtungsfelder. Keine Rating-Änderung.
+    Vor Hürde, Ziel-Leiter, Konfluenz, Gap-Zonen, Rollenwechsel, Wochenzonen."""
+    out = {
+        "setupType": "retest" if retest_state == "aktiv" else ("extended" if extended else "beobachtung"),
+        "hurdleState": None, "hurdleLow": None, "hurdleHigh": None,
+        "hurdleDistPct": None, "hurdleTouches": None,
+        "hurdleTrigger": None, "hurdleInvalidation": None,
+        "targetLadder": [], "crvTarget1": None,
+        "confluenceScore": 0, "confluenceReasons": [],
+        "gapZones": [], "roleReversal": None, "weeklyZones": [],
+        "volumeExpirySuspect": False,
+    }
+    try:
+        resistances = sorted([z for z in (sr_zones or []) if z.get("type") == "R"],
+                             key=lambda z: float(z.get("low", 0.0)))
+        supports = sorted([z for z in (sr_zones or []) if z.get("type") == "S"],
+                          key=lambda z: float(z.get("high", 0.0)), reverse=True)
+        nearest_r = resistances[0] if resistances else None
+        if nearest_r:
+            lo, hi = float(nearest_r["low"]), float(nearest_r["high"])
+            dist = (lo / price - 1.0) * 100.0 if price > 0 else 999.0
+            touches = int(nearest_r.get("touches", 0) or 0)
+            if 0 <= dist <= HURDLE_MAX_DIST_PCT and touches >= HURDLE_MIN_TOUCHES:
+                out.update({
+                    "setupType": "vor_huerde", "hurdleState": "vor_huerde",
+                    "hurdleLow": round(lo, 2), "hurdleHigh": round(hi, 2),
+                    "hurdleDistPct": round(dist, 1), "hurdleTouches": touches,
+                    "hurdleTrigger": round(hi, 2),
+                    "hurdleInvalidation": round(lo, 2),
+                })
+        # Ausbruch / Rollenwechsel: Schluss über früherer Widerstandszone in letzten 5 Tagen
+        if len(close) >= 6 and resistances:
+            for z in resistances:
+                hi = float(z["high"])
+                if price > hi and float(close.iloc[-6:-1].min()) <= hi:
+                    out["roleReversal"] = {"zoneLow": round(float(z["low"]), 2),
+                                           "zoneHigh": round(hi, 2),
+                                           "state": "widerstand_jetzt_support"}
+                    if out["hurdleState"] is None:
+                        out["setupType"] = "ausbruch"
+                        out["hurdleState"] = "ausbruch"
+                        out["hurdleLow"] = round(float(z["low"]), 2)
+                        out["hurdleHigh"] = round(hi, 2)
+                        out["hurdleTrigger"] = round(hi, 2)
+                        out["hurdleInvalidation"] = round(float(z["low"]), 2)
+                    break
+        # Ziel-Leiter: nächste Hürden, 52W-Hoch, Analystenmittel/-hoch als Kontext, nie erfinden
+        ladder = []
+        for z in resistances[:TARGET_LADDER_MAX]:
+            ladder.append({"label": "Hürde", "price": round(float(z["high"]), 2),
+                           "distPct": round((float(z["high"]) / price - 1.0) * 100.0, 1)})
+        high_52w = float(high.tail(252).max()) if len(high) else price
+        if high_52w > price * 1.01:
+            ladder.append({"label": "52W-Hoch", "price": round(high_52w, 2),
+                           "distPct": round((high_52w / price - 1.0) * 100.0, 1)})
+        for label, val in (("Analysten-Mittel", target_mean), ("Analysten-Hoch", target_high)):
+            if isinstance(val, (int, float)) and val > price * 1.01:
+                ladder.append({"label": label, "price": round(float(val), 2),
+                               "distPct": round((float(val) / price - 1.0) * 100.0, 1)})
+        dedup = []
+        for item in sorted(ladder, key=lambda x: x["price"]):
+            if not dedup or abs(item["price"] / dedup[-1]["price"] - 1.0) > 0.01:
+                dedup.append(item)
+        out["targetLadder"] = dedup[:TARGET_LADDER_MAX]
+        entry_mid = (buy_low + buy_high) / 2.0
+        risk = entry_mid - stop_loss
+        if out["targetLadder"] and risk > 0:
+            out["crvTarget1"] = round((out["targetLadder"][0]["price"] - entry_mid) / risk, 2)
+        # Konfluenz der Kaufzone: SR-Support, EMA8/21, SMA50/200, runde Zahl
+        reasons = []
+        score = 0
+        mid = entry_mid
+        tol = max(atr14 * CONFLUENCE_NEAR_ATR_MULT, mid * 0.01)
+        if any(max(buy_low, float(z["low"])) <= min(buy_high, float(z["high"])) for z in supports):
+            score += 35; reasons.append("SR-Support")
+        for label, val in (("EMA8", ema8), ("EMA21", ema21), ("SMA50", sma50), ("SMA200", sma200)):
+            if val and abs(val - mid) <= tol:
+                score += 15; reasons.append(label)
+        rn = _round_number_near(mid)
+        if rn and abs(rn - mid) <= tol:
+            score += 15; reasons.append(f"runde Zahl {rn}")
+        out["confluenceScore"] = min(100, score)
+        out["confluenceReasons"] = reasons
+        # Gap-Zonen der letzten 120 Tage
+        gaps = []
+        n = min(len(close), GAP_LOOKBACK_DAYS)
+        for i in range(len(close) - n + 1, len(close)):
+            prev_close = float(close.iloc[i - 1])
+            day_low, day_high = float(low.iloc[i]), float(high.iloc[i])
+            if prev_close > 0 and day_low > prev_close * (1.0 + GAP_MIN_PCT / 100.0):
+                gaps.append({"type": "gap_up", "low": round(prev_close, 2), "high": round(day_low, 2),
+                             "age": int(len(close) - 1 - i)})
+            elif prev_close > 0 and day_high < prev_close * (1.0 - GAP_MIN_PCT / 100.0):
+                gaps.append({"type": "gap_down", "low": round(day_high, 2), "high": round(prev_close, 2),
+                             "age": int(len(close) - 1 - i)})
+        out["gapZones"] = gaps[-3:]
+        # Wochenzonen: Pivot-Hochs/-Tiefs auf Wochenbasis, grobe stabile Marken
+        weekly = []
+        if len(close) >= 60:
+            frame = pd.DataFrame({"Close": close, "High": high, "Low": low})
+            wk = frame.resample("W-FRI").agg({"Close": "last", "High": "max", "Low": "min"}).dropna().tail(WEEKLY_ZONE_LOOKBACK_WEEKS)
+            for kind, series in (("R", wk["High"]), ("S", wk["Low"])):
+                vals = [float(v) for v in series]
+                pivots = []
+                for i in range(2, len(vals) - 2):
+                    window = vals[i - 2:i + 3]
+                    if (kind == "R" and vals[i] == max(window)) or (kind == "S" and vals[i] == min(window)):
+                        pivots.append(vals[i])
+                near = [v for v in pivots if (v > price if kind == "R" else v < price)]
+                if near:
+                    level = min(near) if kind == "R" else max(near)
+                    weekly.append({"type": kind, "price": round(level, 2),
+                                   "distPct": round((level / price - 1.0) * 100.0, 1)})
+        out["weeklyZones"] = weekly
+        if len(close):
+            out["volumeExpirySuspect"] = _is_third_friday(close.index[-1])
+    except Exception:
+        pass
+    return out
+
+
+def evaluate_regime_lights(history_map: dict) -> dict:
+    """US/DE-Ampel aus eigener Struktur, Anzeige und Backtest-Bedingung, kein hartes Gate."""
+    lights = {}
+    for market, sym in REGIME_LIGHT_TICKERS.items():
+        hist = history_map.get(sym)
+        if hist is None or "Close" not in hist or len(hist["Close"].dropna()) < 60:
+            lights[market] = {"symbol": sym, "state": "unbekannt"}
+            continue
+        close = hist["Close"].dropna()
+        high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
+        low = hist["Low"].reindex(close.index).fillna(close) if "Low" in hist else close
+        price = float(close.iloc[-1])
+        sma20 = float(close.rolling(20).mean().iloc[-1])
+        sma50 = float(close.rolling(50).mean().iloc[-1])
+        pivot = float(close.tail(10).mean())
+        weekly_zone = float(low.tail(25).min())
+        hurdle = float(high.tail(25).max())
+        if price >= hurdle * 0.995:
+            state = "gruen"
+        elif price >= pivot:
+            state = "gelb"
+        elif price >= weekly_zone:
+            state = "orange"
+        else:
+            state = "rot"
+        lights[market] = {
+            "symbol": sym, "state": state, "price": round(price, 2),
+            "pivot": round(pivot, 2), "weeklyZone": round(weekly_zone, 2),
+            "hurdle": round(hurdle, 2), "aboveSma20": price > sma20,
+            "aboveSma50": price > sma50,
+            "note": "Anzeige/Backtest-Bedingung, kein hartes Gate",
+        }
+    return lights
 
 
 def score_stock(
@@ -2253,6 +2451,10 @@ def score_stock(
     except Exception:
         swing_struct_stop = swing_struct_target = None
 
+    bullexpert = compute_bullexpert_fields(
+        price, close, high, low, volume, sr_zones, sr_meta,
+        buy_zone_1_low, buy_zone_1_high, stop_loss, target_mean, target_high,
+        ema8, ema21, sma50, sma200, atr14, extended, retest_state)
     anomaly = detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14, sma50, sma200)
     buildup = detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50)
     if buildup["level"] == "Aufgeladen" and tech_score < 70:
@@ -2413,6 +2615,7 @@ def score_stock(
         "retestSession": None,
         "swingStructStop": swing_struct_stop,
         "swingStructTarget": swing_struct_target,
+        **bullexpert,
         "intradayOpenGapPct": None,
         "intradaySession": None,
     }

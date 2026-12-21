@@ -182,6 +182,19 @@ def _marks(s, kind, cur):
             out.append(f"🟢 <b>Kaufzone:</b> {e(px(lo))}–{e(px(hi))}. Gestaffelt kaufen statt auf einmal.")
         if s.get("buyZoneStructureOverlap") and s.get("srSupportNear"):
             out.append(f"🧱 <b>Struktur:</b> Kaufzone fällt mit technischer Unterstützung {e(zone_de(s.get('srSupportNear')))} zusammen.")
+        if s.get("hurdleState") == "vor_huerde":
+            out.append(f"🧱 <b>Vor Hürde:</b> {e(zone_de(str(s.get('hurdleLow')) + ' – ' + str(s.get('hurdleHigh'))))} ({e(s.get('hurdleDistPct'))} %, {e(s.get('hurdleTouches'))} Berührungen). Trigger Tagesschluss &gt; {e(s.get('hurdleTrigger'))}, Invalidierung &lt; {e(s.get('hurdleInvalidation'))}.")
+        ladder = s.get("targetLadder") or []
+        if ladder:
+            steps = " → ".join(f"{e(x.get('label'))} {e(x.get('price'))}" for x in ladder[:4])
+            out.append(f"🪜 <b>Ziel-Leiter:</b> {steps} · CRV Ziel1 {e(s.get('crvTarget1'))} (Warnsignal, kein Filter).")
+        if s.get("confluenceScore"):
+            out.append(f"🎯 <b>Konfluenz Kaufzone:</b> {e(s.get('confluenceScore'))}/100 ({e(', '.join(s.get('confluenceReasons') or []))}).")
+        if s.get("roleReversal"):
+            rr = s.get("roleReversal") or {}
+            out.append(f"🔄 <b>Rollenwechsel:</b> frühere Hürde {e(rr.get('zoneLow'))} – {e(rr.get('zoneHigh'))} jetzt Support, Rückfall darunter entwertet.")
+        if s.get("volumeExpirySuspect"):
+            out.append("⚠️ <b>Volumen:</b> Verfallstag-Verdacht (3. Freitag) – Volumen nicht als Bestätigung werten.")
         if s.get("shortHistory"):
             out.append(f"⚠️ <b>Kurz-Historie:</b> nur {e(s.get('historyBars'))} Tageskerzen – Beobachtung, kein Kaufsignal.")
         if s.get("retestState") == "aktiv" and s.get("retestConfirm"):

@@ -36,6 +36,7 @@ from universe_and_market import (
     enrich_top_candidates,
     evaluate_fast_regime,
     evaluate_market_regime,
+    evaluate_regime_lights,
     fetch_confirm_layer,
     fetch_intraday_layer,
     fetch_info_single,
@@ -228,6 +229,7 @@ def main():
         "benchmarks": {"^GSPC": sp500_3m_ret, **bench_rets},
         "breadth": breadth,
         "fast_regime": fast_regime,
+        "regime_lights": evaluate_regime_lights(history_map),
         "warnings": list(WARNINGS),
         "stocks": results,
     }

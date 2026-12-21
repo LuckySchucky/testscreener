@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-21T22:22:00.371791+00:00",
+ "generated": "2026-12-21T23:43:59.274030+00:00",
  "alerts": [
   {
    "key": "pullback|CVNA|2026-W52",
@@ -17,14 +17,14 @@
    "text": "Rücksetzer-Zone erreicht: Copart, Inc. (CPRT) 33.43 USD · Zone 30.86 – 33.2 · Stopp 27.88"
   },
   {
+   "key": "pullback|PCZ.DE|2026-W52",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: ProCredit Holding AG          N (PCZ.DE) 10.3 EUR · Zone 9.53 – 10.21 · Stopp 8.66"
+  },
+  {
    "key": "pullback|DUOL|2026-W52",
    "prio": 5,
    "text": "Rücksetzer-Zone erreicht: Duolingo, Inc. (DUOL) 177.41 USD · Zone 154.4 – 176.68 · Stopp 133.96"
-  },
-  {
-   "key": "pullback|IDXX|2026-W52",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: IDEXX Laboratories, Inc. (IDXX) 719.28 USD · Zone 663.52 – 708.71 · Stopp 613.42"
   },
   {
    "key": "anomaly|CARS|2026-12-21",
@@ -37,6 +37,11 @@
    "text": "Alarm: Lyntris Inc. (LYNX) 17.49 USD · Volumen 2.6x, Tag +16 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
+   "key": "newhigh|BFSA.DE|2026-W52",
+   "prio": 4,
+   "text": "Neues 52W-Hoch (Beobachtung, kein Kaufsignal): BEFESA S.A.                   A (BFSA.DE) 40.8 EUR · Volumen 6.62x · Tech 90"
+  },
+  {
    "key": "newhigh|LYNX|2026-W52",
    "prio": 4,
    "text": "Neues 52W-Hoch (Beobachtung, kein Kaufsignal): Lyntris Inc. (LYNX) 17.49 USD · Volumen 2.59x · Tech 73"
@@ -47,14 +52,14 @@
    "text": "Neues 52W-Hoch (Beobachtung, kein Kaufsignal): Ralliant Corporation (RAL) 79.77 USD · Volumen 2.41x · Tech 93"
   },
   {
-   "key": "rsleader|LEOW.DE|2026-W52",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Leo Intl Precision Health AG  I (LEOW.DE) 0.65 EUR · RS 3M +605 % · 5T +23 %"
-  },
-  {
    "key": "rsleader|NAUT|2026-W52",
    "prio": 4,
    "text": "RS-Führer (Beobachtung, kein Kaufsignal): Nautilus Biotechnology, Inc. (NAUT) 2.68 USD · RS 3M +186 % · 5T +13 %"
+  },
+  {
+   "key": "rsleader|NTSK|2026-W52",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Netskope, Inc. (NTSK) 38.73 USD · RS 3M +113 % · 5T +18 %"
   },
   {
    "key": "rsleader|ZIP|2026-W52",
@@ -77,6 +82,11 @@
    "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 269.62 USD · Hürde 274.0 – 278.56 (1.6 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 278.56 · CRV1 1.6"
   },
   {
+   "key": "hurdle|CVNA|2026-W52",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Carvana Co. (CVNA) 81.05 USD · Hürde 81.95 – 83.97 (1.1 %, 4 Berührungen) · Trigger Tagesschluss > 83.97 · Invalidierung < 81.95 · Ziel1 82.0 · CRV1 2.35"
+  },
+  {
    "key": "hurdle|AVGO|2026-W52",
    "prio": 4,
    "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 399.79 USD · Hürde 403.43 – 413.89 (0.9 %, 3 Berührungen) · Trigger Tagesschluss > 413.89 · Invalidierung < 403.43 · Ziel1 413.89 · CRV1 2.45"
@@ -87,24 +97,19 @@
    "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 31.09 USD · Hürde 31.78 – 32.79 (2.2 %, 2 Berührungen) · Trigger Tagesschluss > 32.79 · Invalidierung < 31.78 · Ziel1 32.79 · CRV1 2.18"
   },
   {
-   "key": "hurdle|YOU|2026-W52",
+   "key": "hurdle|RCL|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Clear Secure, Inc. (YOU) 57.14 USD · Hürde 59.92 – 63.37 (4.9 %, 2 Berührungen) · Trigger Tagesschluss > 63.37 · Invalidierung < 59.92 · Ziel1 63.37 · CRV1 1.97"
+   "text": "Vor Hürde (Beobachtung): Royal Caribbean Cruises Ltd. (RCL) 318.11 USD · Hürde 326.25 – 337.2 (2.6 %, 2 Berührungen) · Trigger Tagesschluss > 337.2 · Invalidierung < 326.25 · Ziel1 337.2 · CRV1 1.29"
   },
   {
-   "key": "hurdle|META|2026-W52",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Meta Platforms, Inc. (META) 722.49 USD · Hürde 762.0 – 787.91 (5.5 %, 2 Berührungen) · Trigger Tagesschluss > 787.91 · Invalidierung < 762.0 · Ziel1 779.22 · CRV1 2.63"
-  },
-  {
-   "key": "focus|V|2026-12-21",
+   "key": "focus|MA|2026-12-21",
    "prio": 3,
-   "text": "Neu in Fokus: Visa Inc. (V) 432.7 USD · Score 81.6 · Zone 405.24 – 421.95 · CRV 2.2"
+   "text": "Neu in Fokus: Mastercard Incorporated (MA) 658.99 USD · Score 79.8 · Zone 625.33 – 651.11 · CRV 2.99"
   },
   {
-   "key": "anomaly|BFSA.DE|2026-12-21",
+   "key": "anomaly|LEG.DE|2026-12-21",
    "prio": 3,
-   "text": "Früh: BEFESA S.A.                   A (BFSA.DE) 41.05 EUR · neues 52W-Hoch, stiller Aufbau (3T-Vol 2.7x)"
+   "text": "Früh: LEG Immobilien SE             N (LEG.DE) 56.9 EUR · Volumen 6.3x, stiller Aufbau (3T-Vol 2.6x)"
   },
   {
    "key": "anomaly|BRK-B|2026-12-21",
@@ -117,11 +122,6 @@
    "text": "Früh: IHS Holding Limited (IHS) 8.51 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.6x)"
   },
   {
-   "key": "anomaly|LEG.DE|2026-12-21",
-   "prio": 3,
-   "text": "Früh: LEG Immobilien SE             N (LEG.DE) 55.95 EUR · stiller Aufbau (3T-Vol 2.5x)"
-  },
-  {
    "key": "anomaly|TGTX|2026-12-21",
    "prio": 3,
    "text": "Früh: TG Therapeutics, Inc. (TGTX) 65.22 USD · stiller Aufbau (3T-Vol 2.9x)"
@@ -132,19 +132,19 @@
    "text": "Früh: Paymentus Holdings, Inc. (PAY) 36.18 USD · stiller Aufbau (3T-Vol 2.2x)"
   },
   {
-   "key": "charged|MBB.DE|2026-12-21",
+   "key": "anomaly|IQMX|2026-12-21",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 214.0: MBB SE                        I (MBB.DE) 213.0 EUR · seit 8 Tagen eng"
-  },
-  {
-   "key": "charged|AOF.DE|2026-12-21",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 87.2: ATOSS Software SE             I (AOF.DE) 87.2 EUR · seit 11 Tagen eng"
+   "text": "Früh: IQM Quantum Computers Oyj (IQMX) 13.53 USD · stiller Aufbau (3T-Vol 3.0x)"
   },
   {
    "key": "charged|RMD|2026-12-21",
    "prio": 3,
    "text": "Aufgeladen nahe Pivot 247.49: ResMed Inc. (RMD) 241.25 USD · seit 17 Tagen eng"
+  },
+  {
+   "key": "charged|GFT.DE|2026-12-21",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 27.25: GFT Technologies SE           I (GFT.DE) 27.0 EUR · seit 5 Tagen eng"
   }
  ]
 }

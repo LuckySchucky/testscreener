@@ -58,6 +58,7 @@ SIGNAL_KEEP_DAYS = 400
 # werden abgezogen. Shorts zahlen zusätzlich Leihgebühr-Schätzung.
 BACKTEST_COST_PCT = 0.20
 BACKTEST_SHORT_COST_PCT = 0.10
+BACKTEST_SCHEMA_VERSION = 3
 
 
 def _signal_types(r: dict) -> list[str]:
@@ -132,7 +133,7 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
         return cache[k]
 
     for e in entries:
-        if e.get("v2") and all(f"r{h}" in e for h in BACKTEST_HORIZONS):
+        if e.get("v3") == BACKTEST_SCHEMA_VERSION and all(f"r{h}Gross" in e for h in BACKTEST_HORIZONS):
             continue
         c = series(e.get("ticker"))
         o = series(e.get("ticker"), "Open")
@@ -159,14 +160,51 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
             d1 = c.index[pos + h]
             if d1 >= today:
                 continue
-            ret = (float(c.iloc[pos + h]) / entry - 1.0) * 100.0
-            ret -= cost  # Kosten immer abziehen (Long wie Short)
+            gross = (float(c.iloc[pos + h]) / entry - 1.0) * 100.0
+            ret = gross - cost  # Kosten immer abziehen (Long wie Short)
             e[f"r{h}"] = round(ret, 2)
+            e[f"r{h}Gross"] = round(gross, 2)
+            e[f"r{h}Cost"] = round(cost, 2)
             if b_entry is not None:
                 v1 = bc.asof(d1)
                 if pd.notna(v1) and float(v1) > 0:
-                    e[f"x{h}"] = round(ret - (float(v1) / b_entry - 1.0) * 100.0, 2)
+                    bench_ret = (float(v1) / b_entry - 1.0) * 100.0
+                    e[f"x{h}"] = round(ret - bench_ret, 2)
+                    e[f"x{h}Gross"] = round(gross - bench_ret, 2)
         e["v2"] = 1
+        e["v3"] = BACKTEST_SCHEMA_VERSION
+
+
+def _directed_net(e: dict, h: int) -> float | None:
+    """Gerichtete Netto-Rendite: Richtung * Brutto - Kosten (Short-Kosten bleiben Kosten).
+    Fallback für Altbestand ohne Brutto-Trennung (dort steckt der alte Vorzeichenfehler)."""
+    d = e.get("dir", 1)
+    if f"r{h}Gross" in e and f"r{h}Cost" in e:
+        try:
+            return float(e[f"r{h}Gross"]) * d - float(e[f"r{h}Cost"])
+        except Exception:
+            return None
+    if f"r{h}" in e:
+        try:
+            return float(e[f"r{h}"]) * d
+        except Exception:
+            return None
+    return None
+
+
+def _directed_excess(e: dict, h: int) -> float | None:
+    d = e.get("dir", 1)
+    if f"x{h}Gross" in e and f"r{h}Cost" in e:
+        try:
+            return float(e[f"x{h}Gross"]) * d - float(e[f"r{h}Cost"])
+        except Exception:
+            return None
+    if f"x{h}" in e:
+        try:
+            return float(e[f"x{h}"]) * d
+        except Exception:
+            return None
+    return None
 
 
 def build_backtest(entries: list[dict]) -> dict:
@@ -178,9 +216,11 @@ def build_backtest(entries: list[dict]) -> dict:
     for sig, es in groups.items():
         row = {"n": len(es), "first": min(e["date"] for e in es), "last": max(e["date"] for e in es), "dir": es[0].get("dir", 1)}
         for h in BACKTEST_HORIZONS:
-            rets = [e[f"r{h}"] * e.get("dir", 1) for e in es if f"r{h}" in e]
-            exs = [e[f"x{h}"] * e.get("dir", 1) for e in es if f"x{h}" in e]
-            cell = {"n": len(rets)}
+            rets = [v for v in (_directed_net(e, h) for e in es) if v is not None]
+            exs = [v for v in (_directed_excess(e, h) for e in es) if v is not None]
+            legacy = [e[f"r{h}"] * e.get("dir", 1) for e in es if f"r{h}" in e]
+            n_gross = sum(1 for e in es if f"r{h}Gross" in e)
+            cell = {"n": len(rets), "nGross": n_gross, "nLegacy": len(legacy)}
             if rets:
                 cell["mean"] = round(sum(rets) / len(rets), 2)
                 cell["median"] = round(statistics.median(rets), 2)
@@ -189,6 +229,9 @@ def build_backtest(entries: list[dict]) -> dict:
                 cell["nEx"] = len(exs)
                 cell["meanEx"] = round(sum(exs) / len(exs), 2)
                 cell["hitEx"] = round(100.0 * sum(1 for x in exs if x > 0) / len(exs), 1)
+            if legacy:
+                cell["meanLegacy"] = round(sum(legacy) / len(legacy), 2)
+                cell["hitLegacy"] = round(100.0 * sum(1 for x in legacy if x > 0) / len(legacy), 1)
             if len(rets) >= 10:
                 sd = statistics.pstdev(rets)
                 cell["std"] = round(sd, 2)
@@ -206,7 +249,8 @@ def build_backtest(entries: list[dict]) -> dict:
         "factors": factor_analysis(entries),
         "methodik": "Einstieg Open Folgetag, Ausstieg Schluss h Tage nach Signal, "
                     f"Kosten {BACKTEST_COST_PCT:.2f}% Roundtrip (+{BACKTEST_SHORT_COST_PCT:.2f}% Short), "
-                    "Cooldown 14 Tage je Ticker+Signal",
+                    "Cooldown 14 Tage je Ticker+Signal. v3: Richtung*Brutto-Kosten (Short-Fix); "
+                    "meanLegacy zeigt die alte Rechnung zum Vergleich.",
     }
 
 
@@ -218,10 +262,11 @@ def factor_analysis(entries: list[dict], horizon: int = 5) -> dict:
     Braucht Score-Felder in den Einträgen (werden ab v2 mitgeloggt)."""
     out = {}
     for key in FACTOR_KEYS:
-        pts = [(e["scores"][key], e[f"x{horizon}"] * e.get("dir", 1))
+        pts = [((e["scores"][key], _directed_excess(e, horizon)))
                for e in entries
                if isinstance(e.get("scores"), dict) and isinstance(e["scores"].get(key), (int, float))
-               and f"x{horizon}" in e]
+               and (_directed_excess(e, horizon) is not None)]
+        pts = [(a, b) for a, b in pts if b is not None]
         if len(pts) < 60:
             out[key] = {"n": len(pts), "note": "zu wenig Daten"}
             continue

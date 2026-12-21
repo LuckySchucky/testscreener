@@ -180,6 +180,15 @@ def _marks(s, kind, cur):
         lo, hi, stop, tg = num(s.get("buyZone1Low")), num(s.get("buyZone1High")), num(s.get("stopLoss")), s.get("sellZone")
         if lo and hi:
             out.append(f"🟢 <b>Kaufzone:</b> {e(px(lo))}–{e(px(hi))}. Gestaffelt kaufen statt auf einmal.")
+        if s.get("buyZoneStructureOverlap") and s.get("srSupportNear"):
+            out.append(f"🧱 <b>Struktur:</b> Kaufzone fällt mit technischer Unterstützung {e(zone_de(s.get('srSupportNear')))} zusammen.")
+        if s.get("retestState") == "aktiv":
+            out.append("🔁 <b>Retest:</b> Kurs in der Rücksetzer-Zone – Bestätigung per Schlusskurs abwarten, nicht in den ersten Tick kaufen.")
+        elif s.get("retestState") == "wartend":
+            out.append("🔁 <b>Retest:</b> Kurs über der Rücksetzer-Zone – erst einen Rücklauf abwarten.")
+        sst = num(s.get("swingStructStop"))
+        if sst and stop and abs(sst - stop) > 1e-9:
+            out.append(f"🛟 <b>Struktur-Stopp (ergänzend):</b> {e(px(sst))} (Tief der letzten 5 Tage minus Puffer).")
         z2 = [float(x) for x in re.findall(r"\d+\.\d+", str(s.get("buyZone2") or ""))]
         if z2 and stop and max(z2) <= stop:
             out.append(f"ℹ️ Eine tiefere Zone ({e(zone_de(s['buyZone2']))}) läge unter dem Stopp und wird nicht als Einstieg genannt.")
@@ -203,6 +212,8 @@ def _marks(s, kind, cur):
         lo, hi, stop, tg = num(s.get("shortZone1Low")), num(s.get("shortZone1High")), num(s.get("shortStop")), num(s.get("shortTargetMid"))
         if lo and hi:
             out.append(f"🟡 <b>Short-Zone:</b> {e(px(lo))}–{e(px(hi))}. Nur auf einen Rücklauf in die Zone, nie in einen Anstieg hinein.")
+        if s.get("shortZoneStructureOverlap") and s.get("srResistanceNear"):
+            out.append(f"🧱 <b>Struktur:</b> Short-Zone fällt mit Widerstand {e(zone_de(s.get('srResistanceNear')))} zusammen.")
         if tg:
             out.append(f"🔵 <b>Ziel:</b> etwa {e(px(tg))}.")
         if stop:

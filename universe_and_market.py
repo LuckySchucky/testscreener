@@ -864,14 +864,17 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
 def load_extra_tickers(path: str = "extra_tickers.txt") -> list[str]:
     try:
         with open(path, "r", encoding="utf-8") as f:
-            raw = f.read().replace(",", "\n").splitlines()
+            raw = f.read().splitlines()
     except FileNotFoundError:
         return []
     out = []
     for line in raw:
-        sym = line.split("#")[0].strip().upper()
-        if sym:
-            out.append(sym)
+        # Kommentar zuerst abtrennen, erst danach Kommas als Trenner behandeln.
+        # Sonst werden Kommentar-Fragmente nach Kommas als Ticker gelesen.
+        for part in line.split("#")[0].replace(",", " ").split():
+            sym = part.strip().upper()
+            if sym and re.fullmatch(r"[A-Z0-9.^=_-]{1,15}", sym):
+                out.append(sym)
     return list(dict.fromkeys(out))
 
 

@@ -1,150 +1,155 @@
 {
- "generated": "2026-12-22T06:35:00.904894+00:00",
+ "generated": "2026-12-22T15:09:55.782001+00:00",
  "alerts": [
-  {
-   "key": "pullback|CVNA|2026-W52",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Carvana Co. (CVNA) 81.05 USD · Zone 69.97 – 79.66 · Stopp 62.88"
-  },
   {
    "key": "pullback|SN|2026-W52",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: SharkNinja, Inc. (SN) 253.36 USD · Zone 225.55 – 248.63 · Stopp 203.35"
+   "text": "Rücksetzer-Zone erreicht: SharkNinja, Inc. (SN) 253.28 USD · Zone 226.83 – 249.67 · Stopp 206.04"
   },
   {
-   "key": "pullback|CPRT|2026-W52",
+   "key": "pullback|REGN|2026-W52",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Copart, Inc. (CPRT) 33.43 USD · Zone 30.86 – 33.2 · Stopp 27.88"
+   "text": "Rücksetzer-Zone erreicht: Regeneron Pharmaceuticals, Inc. (REGN) 1040.83 USD · Zone 942.47 – 1029.8 · Stopp 868.7"
   },
   {
-   "key": "pullback|PCZ.DE|2026-W52",
+   "key": "pullback|FOXA|2026-W52",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: ProCredit Holding AG          N (PCZ.DE) 10.3 EUR · Zone 9.53 – 10.21 · Stopp 8.66"
+   "text": "Rücksetzer-Zone erreicht: Fox Corporation (FOXA) 73.05 USD · Zone 67.58 – 71.76 · Stopp 61.9"
   },
   {
-   "key": "pullback|DUOL|2026-W52",
+   "key": "pullback|CHA|2026-W52",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Duolingo, Inc. (DUOL) 177.41 USD · Zone 154.4 – 176.68 · Stopp 133.96"
+   "text": "Rücksetzer-Zone erreicht: Chagee Holdings Limited (CHA) 14.15 USD · Zone 12.92 – 13.88 · Stopp 10.41"
   },
   {
-   "key": "anomaly|CARS|2026-12-22",
-   "prio": 4,
-   "text": "Alarm: Cars.com Inc. (CARS) 16.93 USD · Volumen 9.0x, Tag +32 %, neues 52W-Hoch"
+   "key": "pullback|PGNY|2026-W52",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: Progyny, Inc. (PGNY) 38.52 USD · Zone 34.02 – 38.32 · Stopp 31.09"
   },
   {
-   "key": "anomaly|LYNX|2026-12-22",
+   "key": "runner|CARS|2026-W52",
    "prio": 4,
-   "text": "Alarm: Lyntris Inc. (LYNX) 17.49 USD · Volumen 2.6x, Tag +16 %, neues 52W-Hoch, Range > 2,5x ATR"
+   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Cars.com Inc. (CARS) 16.99 USD · 3T +34 % · 5T +36 % (8.0x ATR) · RSI 78.5"
   },
   {
-   "key": "newhigh|BFSA.DE|2026-W52",
+   "key": "rsleader|LEOW.DE|2026-W52",
    "prio": 4,
-   "text": "Neues 52W-Hoch (Beobachtung, kein Kaufsignal): BEFESA S.A.                   A (BFSA.DE) 40.8 EUR · Volumen 6.62x · Tech 90"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Leo Intl Precision Health AG  I (LEOW.DE) 0.71 EUR · RS 3M +670 % · 5T +48 %"
   },
   {
-   "key": "newhigh|LYNX|2026-W52",
+   "key": "rsleader|SNG.DE|2026-W52",
    "prio": 4,
-   "text": "Neues 52W-Hoch (Beobachtung, kein Kaufsignal): Lyntris Inc. (LYNX) 17.49 USD · Volumen 2.59x · Tech 73"
-  },
-  {
-   "key": "newhigh|RAL|2026-W52",
-   "prio": 4,
-   "text": "Neues 52W-Hoch (Beobachtung, kein Kaufsignal): Ralliant Corporation (RAL) 79.77 USD · Volumen 2.41x · Tech 93"
-  },
-  {
-   "key": "rsleader|NAUT|2026-W52",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Nautilus Biotechnology, Inc. (NAUT) 2.68 USD · RS 3M +186 % · 5T +13 %"
-  },
-  {
-   "key": "rsleader|NTSK|2026-W52",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Netskope, Inc. (NTSK) 38.73 USD · RS 3M +113 % · 5T +18 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Singulus Technologies AG      I (SNG.DE) 46.2 EUR · RS 3M +340 % · 5T +22 %"
   },
   {
    "key": "rsleader|ZIP|2026-W52",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): ZipRecruiter, Inc. (ZIP) 7.4 USD · RS 3M +111 % · 5T +13 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): ZipRecruiter, Inc. (ZIP) 7.56 USD · RS 3M +124 % · 5T +16 %"
   },
   {
-   "key": "rsleader|CDNA|2026-W52",
+   "key": "rsleader|ALEC|2026-W52",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): CareDx, Inc. (CDNA) 92.89 USD · RS 3M +76 % · 5T +12 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Alector, Inc. (ALEC) 3.42 USD · RS 3M +83 % · 5T +4 %"
   },
   {
-   "key": "rsleader|CARS|2026-W52",
+   "key": "rsleader|CRTO|2026-W52",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Cars.com Inc. (CARS) 16.93 USD · RS 3M +68 % · 5T +29 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Criteo S.A. (CRTO) 26.49 USD · RS 3M +65 % · 5T +6 %"
   },
   {
    "key": "hurdle|AMZN|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 269.62 USD · Hürde 274.0 – 278.56 (1.6 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 278.56 · CRV1 1.6"
+   "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 270.42 USD · Hürde 274.0 – 278.56 (1.3 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 278.56 · CRV1 1.6"
   },
   {
    "key": "hurdle|AVGO|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 399.79 USD · Hürde 402.68 – 413.12 (0.7 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 2.45"
-  },
-  {
-   "key": "hurdle|YOU|2026-W52",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Clear Secure, Inc. (YOU) 57.14 USD · Hürde 59.92 – 63.37 (4.9 %, 2 Berührungen) · Trigger Tagesschluss > 63.37 · Invalidierung < 59.92 · Ziel1 63.37 · CRV1 1.97"
-  },
-  {
-   "key": "hurdle|META|2026-W52",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Meta Platforms, Inc. (META) 722.49 USD · Hürde 762.0 – 787.91 (5.5 %, 2 Berührungen) · Trigger Tagesschluss > 787.91 · Invalidierung < 762.0 · Ziel1 779.22 · CRV1 2.63"
+   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 380.85 USD · Hürde 402.68 – 413.12 (5.7 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 2.36"
   },
   {
    "key": "hurdle|RCL|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Royal Caribbean Cruises Ltd. (RCL) 318.11 USD · Hürde 326.25 – 337.2 (2.6 %, 2 Berührungen) · Trigger Tagesschluss > 337.2 · Invalidierung < 326.25 · Ziel1 337.2 · CRV1 1.29"
+   "text": "Vor Hürde (Beobachtung): Royal Caribbean Cruises Ltd. (RCL) 316.44 USD · Hürde 326.45 – 337.0 (3.2 %, 2 Berührungen) · Trigger Tagesschluss > 337.0 · Invalidierung < 326.45 · Ziel1 337.0 · CRV1 1.28"
   },
   {
-   "key": "focus|LMT|2026-12-22",
-   "prio": 3,
-   "text": "Neu in Fokus: Lockheed Martin Corporation (LMT) 609.81 USD · Score 87.8 · Zone 572.56 – 596.17 · CRV 2.88"
+   "key": "hurdle|EXPD|2026-W52",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Expeditors International of Was (EXPD) 199.17 USD · Hürde 207.08 – 209.38 (4.0 %, 2 Berührungen) · Trigger Tagesschluss > 209.38 · Invalidierung < 207.08 · Ziel1 206.5 · CRV1 1.11"
   },
   {
-   "key": "anomaly|LEG.DE|2026-12-22",
-   "prio": 3,
-   "text": "Früh: LEG Immobilien SE             N (LEG.DE) 56.9 EUR · Volumen 6.3x, stiller Aufbau (3T-Vol 2.6x)"
+   "key": "hurdle|MCD|2026-W52",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): McDonald's Corporation (MCD) 284.37 USD · Hürde 287.38 – 292.06 (1.1 %, 2 Berührungen) · Trigger Tagesschluss > 292.06 · Invalidierung < 287.38 · Ziel1 292.06 · CRV1 2.11"
   },
   {
-   "key": "anomaly|BRK-B|2026-12-22",
+   "key": "focus|REGN|2026-12-22",
    "prio": 3,
-   "text": "Früh: Berkshire Hathaway Inc. New (BRK-B) 577.74 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Neu in Fokus: Regeneron Pharmaceuticals, Inc. (REGN) 1040.83 USD · Score 90.2 · Zone 905.14 – 942.47 · CRV 2.62"
+  },
+  {
+   "key": "focus|MCD|2026-12-22",
+   "prio": 3,
+   "text": "Neu in Fokus: McDonald's Corporation (MCD) 284.37 USD · Score 73.8 · Zone 260.54 – 271.28 · CRV 4.0"
+  },
+  {
+   "key": "focus|BRK-B|2026-12-22",
+   "prio": 3,
+   "text": "Neu in Fokus: Berkshire Hathaway Inc. New (BRK-B) 582.05 USD · Score 88.6 · Zone 547.05 – 569.6 · CRV 1.59"
+  },
+  {
+   "key": "focus|KBR|2026-12-22",
+   "prio": 3,
+   "text": "Neu in Fokus: KBR, Inc. (KBR) 37.19 USD · Score 80.6 · Zone 34.81 – 36.25 · CRV 3.73"
+  },
+  {
+   "key": "focus|ZTO|2026-12-22",
+   "prio": 3,
+   "text": "Neu in Fokus: ZTO Express (Cayman) Inc. (ZTO) 20.68 USD · Score 72.4 · Zone 19.69 – 20.5 · CRV 4.0"
+  },
+  {
+   "key": "anomaly|CDNA|2026-12-22",
+   "prio": 3,
+   "text": "Früh: CareDx, Inc. (CDNA) 91.59 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
+  },
+  {
+   "key": "anomaly|MGNI|2026-12-22",
+   "prio": 3,
+   "text": "Früh: Magnite, Inc. (MGNI) 32.83 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.4x)"
+  },
+  {
+   "key": "anomaly|BFSA.DE|2026-12-22",
+   "prio": 3,
+   "text": "Früh: BEFESA S.A.                   A (BFSA.DE) 40.95 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.5x)"
+  },
+  {
+   "key": "anomaly|YSN.DE|2026-12-22",
+   "prio": 3,
+   "text": "Früh: SECUNET SECURITY NETWORKS AG  I (YSN.DE) 291.0 EUR · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.7x)"
   },
   {
    "key": "anomaly|IHS|2026-12-22",
    "prio": 3,
-   "text": "Früh: IHS Holding Limited (IHS) 8.51 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 4.6x)"
+   "text": "Früh: IHS Holding Limited (IHS) 8.58 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.5x)"
+  },
+  {
+   "key": "anomaly|LEG.DE|2026-12-22",
+   "prio": 3,
+   "text": "Früh: LEG Immobilien SE             N (LEG.DE) 57.05 EUR · stiller Aufbau (3T-Vol 2.4x)"
+  },
+  {
+   "key": "anomaly|MIAX|2026-12-22",
+   "prio": 3,
+   "text": "Früh: Miami International Holdings, I (MIAX) 38.67 USD · stiller Aufbau (3T-Vol 3.1x)"
   },
   {
    "key": "anomaly|TGTX|2026-12-22",
    "prio": 3,
-   "text": "Früh: TG Therapeutics, Inc. (TGTX) 65.22 USD · stiller Aufbau (3T-Vol 2.9x)"
-  },
-  {
-   "key": "anomaly|PAY|2026-12-22",
-   "prio": 3,
-   "text": "Früh: Paymentus Holdings, Inc. (PAY) 36.18 USD · stiller Aufbau (3T-Vol 2.2x)"
-  },
-  {
-   "key": "anomaly|IQMX|2026-12-22",
-   "prio": 3,
-   "text": "Früh: IQM Quantum Computers Oyj (IQMX) 13.53 USD · stiller Aufbau (3T-Vol 3.0x)"
+   "text": "Früh: TG Therapeutics, Inc. (TGTX) 65.11 USD · stiller Aufbau (3T-Vol 2.8x)"
   },
   {
    "key": "charged|RMD|2026-12-22",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 247.49: ResMed Inc. (RMD) 241.25 USD · seit 17 Tagen eng"
-  },
-  {
-   "key": "charged|GFT.DE|2026-12-22",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 27.25: GFT Technologies SE           I (GFT.DE) 27.0 EUR · seit 5 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 247.49: ResMed Inc. (RMD) 241.14 USD · seit 18 Tagen eng"
   }
  ]
 }

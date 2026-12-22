@@ -1,45 +1,40 @@
 {
- "generated": "2026-12-22T20:07:19.633603+00:00",
+ "generated": "2026-12-22T20:42:53.930527+00:00",
  "alerts": [
+  {
+   "key": "pullback|FOX|2026-W52",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: Fox Corporation (FOX) 65.39 USD · Zone 60.36 – 64.13 · Stopp 55.4"
+  },
   {
    "key": "pullback|REGN|2026-W52",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Regeneron Pharmaceuticals, Inc. (REGN) 1036.2 USD · Zone 942.37 – 1028.77 · Stopp 868.61"
+   "text": "Rücksetzer-Zone erreicht: Regeneron Pharmaceuticals, Inc. (REGN) 1033.85 USD · Zone 942.33 – 1028.25 · Stopp 868.57"
+  },
+  {
+   "key": "pullback|FOXA|2026-W52",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: Fox Corporation (FOXA) 73.18 USD · Zone 67.58 – 71.76 · Stopp 61.88"
+  },
+  {
+   "key": "pullback|SHOP|2026-W52",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: Shopify Inc. (SHOP) 174.41 USD · Zone 154.09 – 173.65 · Stopp 134.54"
   },
   {
    "key": "pullback|MSI|2026-W52",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Motorola Solutions, Inc. (MSI) 565.09 USD · Zone 523.11 – 555.4 · Stopp 485.33"
-  },
-  {
-   "key": "pullback|PGNY|2026-W52",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Progyny, Inc. (PGNY) 38.45 USD · Zone 34.02 – 38.32 · Stopp 31.08"
-  },
-  {
-   "key": "pullback|IDXX|2026-W52",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: IDEXX Laboratories, Inc. (IDXX) 723.4 USD · Zone 667.54 – 722.32 · Stopp 617.94"
-  },
-  {
-   "key": "pullback|CPRT|2026-W52",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Copart, Inc. (CPRT) 33.53 USD · Zone 31.01 – 33.43 · Stopp 28.06"
+   "text": "Rücksetzer-Zone erreicht: Motorola Solutions, Inc. (MSI) 566.03 USD · Zone 523.13 – 565.6 · Stopp 485.35"
   },
   {
    "key": "anomaly|UAMY|2026-12-22",
    "prio": 4,
-   "text": "Alarm: United States Antimony Corporat (UAMY) 2.91 USD · Volumen 3.1x, Tag +33 %, Range > 2,5x ATR"
+   "text": "Alarm: United States Antimony Corporat (UAMY) 2.92 USD · Volumen 3.4x, Tag +34 %, Range > 2,5x ATR"
   },
   {
    "key": "runner|CARS|2026-W52",
    "prio": 4,
-   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Cars.com Inc. (CARS) 17.0 USD · 3T +34 % · 5T +36 % (7.8x ATR) · RSI 78.5"
-  },
-  {
-   "key": "rsleader|LEOW.DE|2026-W52",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Leo Intl Precision Health AG  I (LEOW.DE) 0.69 EUR · RS 3M +654 % · 5T +44 %"
+   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Cars.com Inc. (CARS) 16.98 USD · 3T +34 % · 5T +36 % (7.8x ATR) · RSI 78.5"
   },
   {
    "key": "rsleader|SNG.DE|2026-W52",
@@ -49,52 +44,57 @@
   {
    "key": "rsleader|ZIP|2026-W52",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): ZipRecruiter, Inc. (ZIP) 7.42 USD · RS 3M +120 % · 5T +14 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): ZipRecruiter, Inc. (ZIP) 7.45 USD · RS 3M +121 % · 5T +15 %"
   },
   {
    "key": "rsleader|CBIO|2026-W52",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Crescent Biopharma, Inc. (CBIO) 23.58 USD · RS 3M +71 % · 5T +4 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Crescent Biopharma, Inc. (CBIO) 23.5 USD · RS 3M +70 % · 5T +3 %"
   },
   {
    "key": "rsleader|CRTO|2026-W52",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Criteo S.A. (CRTO) 26.57 USD · RS 3M +66 % · 5T +6 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Criteo S.A. (CRTO) 26.58 USD · RS 3M +66 % · 5T +6 %"
+  },
+  {
+   "key": "rsleader|BHC|2026-W52",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Bausch Health Companies Inc. (BHC) 8.8 USD · RS 3M +61 % · 5T +2 %"
   },
   {
    "key": "hurdle|AMZN|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 271.9 USD · Hürde 274.0 – 278.56 (0.8 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 278.56 · CRV1 1.59"
+   "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 272.17 USD · Hürde 274.0 – 278.56 (0.7 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 278.56 · CRV1 1.59"
   },
   {
-   "key": "hurdle|LMT|2026-W52",
+   "key": "hurdle|CCL|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Lockheed Martin Corporation (LMT) 614.92 USD · Hürde 646.71 – 660.37 (5.2 %, 2 Berührungen) · Trigger Tagesschluss > 660.37 · Invalidierung < 646.71 · Ziel1 660.12 · CRV1 2.28"
-  },
-  {
-   "key": "hurdle|AVGO|2026-W52",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 387.92 USD · Hürde 402.68 – 413.12 (3.8 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 2.34"
+   "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 30.64 USD · Hürde 30.84 – 31.84 (0.7 %, 2 Berührungen) · Trigger Tagesschluss > 31.84 · Invalidierung < 30.84 · Ziel1 31.84 · CRV1 1.71"
   },
   {
    "key": "hurdle|NXPI|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): NXP Semiconductors N.V. (NXPI) 263.33 USD · Hürde 273.12 – 286.0 (3.7 %, 5 Berührungen) · Trigger Tagesschluss > 286.0 · Invalidierung < 273.12 · Ziel1 286.0 · CRV1 1.44"
+   "text": "Vor Hürde (Beobachtung): NXP Semiconductors N.V. (NXPI) 263.22 USD · Hürde 273.12 – 286.0 (3.8 %, 5 Berührungen) · Trigger Tagesschluss > 286.0 · Invalidierung < 273.12 · Ziel1 286.0 · CRV1 1.44"
   },
   {
-   "key": "hurdle|META|2026-W52",
+   "key": "hurdle|TXN|2026-W52",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Meta Platforms, Inc. (META) 732.54 USD · Hürde 762.16 – 787.74 (4.0 %, 2 Berührungen) · Trigger Tagesschluss > 787.74 · Invalidierung < 762.16 · Ziel1 779.22 · CRV1 2.66"
+   "text": "Vor Hürde (Beobachtung): Texas Instruments Incorporated (TXN) 289.48 USD · Hürde 291.19 – 303.72 (0.6 %, 2 Berührungen) · Trigger Tagesschluss > 303.72 · Invalidierung < 291.19 · Ziel1 303.72 · CRV1 1.08"
   },
   {
-   "key": "focus|BEKE|2026-12-22",
-   "prio": 3,
-   "text": "Neu in Fokus: KE Holdings Inc (BEKE) 18.97 USD · Score 70.8 · Zone 17.64 – 18.36 · CRV 4.0"
+   "key": "hurdle|AVGO|2026-W52",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 388.62 USD · Hürde 402.68 – 413.12 (3.6 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 2.34"
   },
   {
-   "key": "anomaly|BVB.DE|2026-12-22",
+   "key": "focus|NXPI|2026-12-22",
    "prio": 3,
-   "text": "Früh: BORUSSIA DORTMUND GMBH&CO.KGAAI (BVB.DE) 3.22 EUR · Volumen 4.9x, stiller Aufbau (3T-Vol 2.1x)"
+   "text": "Neu in Fokus: NXP Semiconductors N.V. (NXPI) 263.22 USD · Score 90.8 · Zone 244.53 – 254.62 · CRV 3.42"
+  },
+  {
+   "key": "focus|COST|2026-12-22",
+   "prio": 3,
+   "text": "Neu in Fokus: Costco Wholesale Corporation (COST) 1048.24 USD · Score 70.8 · Zone 1000.93 – 1042.21 · CRV 1.9"
   },
   {
    "key": "anomaly|BFSA.DE|2026-12-22",
@@ -104,22 +104,22 @@
   {
    "key": "anomaly|IHS|2026-12-22",
    "prio": 3,
-   "text": "Früh: IHS Holding Limited (IHS) 8.53 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.5x)"
+   "text": "Früh: IHS Holding Limited (IHS) 8.52 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.5x)"
   },
   {
    "key": "anomaly|RPD|2026-12-22",
    "prio": 3,
-   "text": "Früh: Rapid7, Inc. (RPD) 20.06 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
-  },
-  {
-   "key": "anomaly|CDNA|2026-12-22",
-   "prio": 3,
-   "text": "Früh: CareDx, Inc. (CDNA) 87.05 USD · stiller Aufbau (3T-Vol 2.2x)"
+   "text": "Früh: Rapid7, Inc. (RPD) 20.01 USD · nahe 52W-Hoch, stiller Aufbau (3T-Vol 2.1x)"
   },
   {
    "key": "anomaly|MGNI|2026-12-22",
    "prio": 3,
-   "text": "Früh: Magnite, Inc. (MGNI) 32.15 USD · stiller Aufbau (3T-Vol 2.5x)"
+   "text": "Früh: Magnite, Inc. (MGNI) 32.01 USD · stiller Aufbau (3T-Vol 2.5x)"
+  },
+  {
+   "key": "anomaly|CDNA|2026-12-22",
+   "prio": 3,
+   "text": "Früh: CareDx, Inc. (CDNA) 86.38 USD · stiller Aufbau (3T-Vol 2.2x)"
   },
   {
    "key": "anomaly|LEG.DE|2026-12-22",
@@ -127,14 +127,24 @@
    "text": "Früh: LEG Immobilien SE             N (LEG.DE) 56.85 EUR · stiller Aufbau (3T-Vol 2.4x)"
   },
   {
+   "key": "anomaly|FNTN.DE|2026-12-22",
+   "prio": 3,
+   "text": "Früh: freenet AG                    N (FNTN.DE) 27.58 EUR · stiller Aufbau (3T-Vol 2.0x)"
+  },
+  {
    "key": "charged|APPN|2026-12-22",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 58.76: Appian Corporation (APPN) 57.21 USD · seit 16 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 58.76: Appian Corporation (APPN) 57.18 USD · seit 16 Tagen eng"
+  },
+  {
+   "key": "charged|DG|2026-12-22",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 144.21: Dollar General Corporation (DG) 140.02 USD · seit 19 Tagen eng"
   },
   {
    "key": "charged|RKT|2026-12-22",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 16.09: Rocket Companies, Inc. (RKT) 15.68 USD · seit 3 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 16.09: Rocket Companies, Inc. (RKT) 15.69 USD · seit 3 Tagen eng"
   }
  ]
 }

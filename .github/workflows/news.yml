@@ -55,6 +55,14 @@ jobs:
           done
           if ! git diff --staged --quiet; then
             git commit -m "Update Kanal-News"
-            git pull --rebase --autostash
-            git push
+            for attempt in 1 2 3; do
+              if git pull --rebase --autostash -X theirs && git push; then
+                break
+              fi
+              git rebase --abort || true
+              sleep 5
+              if [ "$attempt" = "3" ]; then
+                exit 1
+              fi
+            done
           fi

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-24T20:23:22.810457+00:00",
+ "generated": "2026-12-24T20:44:46.136059+00:00",
  "alerts": [
   {
    "key": "pullback|ANET|2026-W52",
@@ -95,6 +95,11 @@
    "key": "hurdle|CCL|2026-W52",
    "prio": 4,
    "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 30.51 USD · Hürde 30.85 – 31.83 (1.1 %, 2 Berührungen) · Trigger Tagesschluss > 31.83 · Invalidierung < 30.85 · Ziel1 31.83 · CRV1 1.64"
+  },
+  {
+   "key": "focus|RELY|2026-12-24",
+   "prio": 3,
+   "text": "Neu in Fokus: Remitly Global, Inc. (RELY) 27.39 USD · Score 89.8 · Zone 23.22 – 24.18 · CRV 3.34"
   },
   {
    "key": "anomaly|DPC|2026-12-24",

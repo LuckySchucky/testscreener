@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-25T20:18:15.697203+00:00",
+ "generated": "2026-12-25T20:39:34.817263+00:00",
  "alerts": [
   {
    "key": "pullback|REGN|2026-W52",
@@ -97,14 +97,9 @@
    "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 30.51 USD · Hürde 30.85 – 31.83 (1.1 %, 2 Berührungen) · Trigger Tagesschluss > 31.83 · Invalidierung < 30.85 · Ziel1 31.83 · CRV1 1.64"
   },
   {
-   "key": "focus|WMT|2026-12-25",
+   "key": "focus|NUE|2026-12-25",
    "prio": 3,
-   "text": "Neu in Fokus: Walmart Inc. (WMT) 124.71 USD · Score 68.0 · Zone 120.6 – 125.57 · CRV 2.35"
-  },
-  {
-   "key": "focus|OWL|2026-12-25",
-   "prio": 3,
-   "text": "Neu in Fokus: Blue Owl Capital Inc. (OWL) 9.6 USD · Score 64.0 · Zone 8.96 – 9.32 · CRV 4.0"
+   "text": "Neu in Fokus: Nucor Corporation (NUE) 275.76 USD · Score 91.0 · Zone 251.33 – 261.69 · CRV 2.84"
   },
   {
    "key": "anomaly|BEP|2026-12-25",

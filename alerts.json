@@ -1,15 +1,15 @@
 {
- "generated": "2026-12-25T19:32:42.667839+00:00",
+ "generated": "2026-12-25T20:18:15.697203+00:00",
  "alerts": [
-  {
-   "key": "pullback|ANET|2026-W52",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Arista Networks, Inc. (ANET) 234.54 USD · Zone 206.9 – 231.83 · Stopp 168.52"
-  },
   {
    "key": "pullback|REGN|2026-W52",
    "prio": 5,
    "text": "Rücksetzer-Zone erreicht: Regeneron Pharmaceuticals, Inc. (REGN) 1049.51 USD · Zone 953.66 – 1035.36 · Stopp 880.85"
+  },
+  {
+   "key": "pullback|ANET|2026-W52",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: Arista Networks, Inc. (ANET) 234.54 USD · Zone 206.9 – 231.83 · Stopp 168.52"
   },
   {
    "key": "pullback|GEN|2026-W52",
@@ -97,19 +97,14 @@
    "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 30.51 USD · Hürde 30.85 – 31.83 (1.1 %, 2 Berührungen) · Trigger Tagesschluss > 31.83 · Invalidierung < 30.85 · Ziel1 31.83 · CRV1 1.64"
   },
   {
-   "key": "focus|PG|2026-12-25",
+   "key": "focus|WMT|2026-12-25",
    "prio": 3,
-   "text": "Neu in Fokus: Procter & Gamble Company (The) (PG) 176.49 USD · Score 85.8 · Zone 163.51 – 170.25 · CRV 1.62"
+   "text": "Neu in Fokus: Walmart Inc. (WMT) 124.71 USD · Score 68.0 · Zone 120.6 – 125.57 · CRV 2.35"
   },
   {
-   "key": "focus|MO|2026-12-25",
+   "key": "focus|OWL|2026-12-25",
    "prio": 3,
-   "text": "Neu in Fokus: Altria Group, Inc. (MO) 77.42 USD · Score 80.8 · Zone 73.93 – 76.98 · CRV 1.24"
-  },
-  {
-   "key": "focus|UPS|2026-12-25",
-   "prio": 3,
-   "text": "Neu in Fokus: United Parcel Service, Inc. (UPS) 115.13 USD · Score 77.0 · Zone 105.42 – 109.77 · CRV 2.28"
+   "text": "Neu in Fokus: Blue Owl Capital Inc. (OWL) 9.6 USD · Score 64.0 · Zone 8.96 – 9.32 · CRV 4.0"
   },
   {
    "key": "anomaly|BEP|2026-12-25",

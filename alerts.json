@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-25T14:56:41.762341+00:00",
+ "generated": "2026-12-25T19:32:42.667839+00:00",
  "alerts": [
   {
    "key": "pullback|ANET|2026-W52",
@@ -97,34 +97,19 @@
    "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 30.51 USD · Hürde 30.85 – 31.83 (1.1 %, 2 Berührungen) · Trigger Tagesschluss > 31.83 · Invalidierung < 30.85 · Ziel1 31.83 · CRV1 1.64"
   },
   {
-   "key": "focus|AMGN|2026-12-25",
+   "key": "focus|PG|2026-12-25",
    "prio": 3,
-   "text": "Neu in Fokus: Amgen Inc. (AMGN) 476.44 USD · Score 88.6 · Zone 446.75 – 465.17 · CRV 1.36"
+   "text": "Neu in Fokus: Procter & Gamble Company (The) (PG) 176.49 USD · Score 85.8 · Zone 163.51 – 170.25 · CRV 1.62"
   },
   {
-   "key": "focus|GNRC|2026-12-25",
+   "key": "focus|MO|2026-12-25",
    "prio": 3,
-   "text": "Neu in Fokus: Generac Holdlings Inc. (GNRC) 239.55 USD · Score 78.8 · Zone 198.78 – 206.98 · CRV 4.0"
+   "text": "Neu in Fokus: Altria Group, Inc. (MO) 77.42 USD · Score 80.8 · Zone 73.93 – 76.98 · CRV 1.24"
   },
   {
-   "key": "focus|YOU|2026-12-25",
+   "key": "focus|UPS|2026-12-25",
    "prio": 3,
-   "text": "Neu in Fokus: Clear Secure, Inc. (YOU) 54.55 USD · Score 82.6 · Zone 50.76 – 52.86 · CRV 3.03"
-  },
-  {
-   "key": "focus|TSCO|2026-12-25",
-   "prio": 3,
-   "text": "Neu in Fokus: Tractor Supply Company (TSCO) 36.53 USD · Score 76.8 · Zone 34.68 – 36.11 · CRV 4.0"
-  },
-  {
-   "key": "focus|WMT|2026-12-25",
-   "prio": 3,
-   "text": "Neu in Fokus: Walmart Inc. (WMT) 124.71 USD · Score 68.0 · Zone 120.6 – 125.57 · CRV 2.35"
-  },
-  {
-   "key": "focus|OWL|2026-12-25",
-   "prio": 3,
-   "text": "Neu in Fokus: Blue Owl Capital Inc. (OWL) 9.6 USD · Score 64.0 · Zone 8.96 – 9.32 · CRV 4.0"
+   "text": "Neu in Fokus: United Parcel Service, Inc. (UPS) 115.13 USD · Score 77.0 · Zone 105.42 – 109.77 · CRV 2.28"
   },
   {
    "key": "anomaly|BEP|2026-12-25",
@@ -150,6 +135,21 @@
    "key": "charged|RMD|2026-12-25",
    "prio": 3,
    "text": "Aufgeladen nahe Pivot 246.9: ResMed Inc. (RMD) 243.21 USD · seit 20 Tagen eng"
+  },
+  {
+   "key": "charged|TMDX|2026-12-25",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 100.29: TransMedics Group, Inc. (TMDX) 98.8 USD · seit 15 Tagen eng"
+  },
+  {
+   "key": "charged|VRSK|2026-12-25",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 215.66: Verisk Analytics, Inc. (VRSK) 215.45 USD · seit 22 Tagen eng"
+  },
+  {
+   "key": "charged|RKT|2026-12-25",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 16.09: Rocket Companies, Inc. (RKT) 15.64 USD · seit 5 Tagen eng"
   }
  ]
 }

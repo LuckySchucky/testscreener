@@ -17,13 +17,12 @@
   "AIOT",
   "XTND",
   "INDP",
-  "ASST",
   "YSS",
   "CGEM",
   "BRUN",
   "SVAQ",
+  "QNT",
   "ALM",
-  "CHPT",
   "BIOA",
   "PUSA",
   "SANA",
@@ -96,7 +95,6 @@
   "CAMT",
   "RCAT",
   "KYTX",
-  "LUMN",
   "NANO",
   "OI",
   "MDXG",
@@ -219,6 +217,7 @@
   "ICHR",
   "UIS",
   "EVLV",
+  "GENI",
   "EXK",
   "AMCX",
   "ACMR",
@@ -329,6 +328,7 @@
   "GTX",
   "NLST",
   "AVTX",
+  "VG",
   "WRD",
   "TMCI",
   "KLIC",
@@ -2826,5 +2826,5 @@
   "SBC"
  ],
  "list_updated": "2026-12-23T14:55:32.109521+00:00",
- "scan_updated": "2026-12-25T14:51:20.331968+00:00"
+ "scan_updated": "2026-12-26T01:14:39.776881+00:00"
 }

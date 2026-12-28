@@ -1,115 +1,125 @@
 {
- "generated": "2026-12-28T18:07:40.516100+00:00",
+ "generated": "2026-12-28T23:38:07.632434+00:00",
  "alerts": [
   {
-   "key": "pullback|IDXX|2026-W53",
+   "key": "pullback|AVGO|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: IDEXX Laboratories, Inc. (IDXX) 734.16 USD · Zone 679.58 – 732.14 · Stopp 632.46"
+   "text": "Rücksetzer-Zone erreicht: Broadcom Inc. (AVGO) 404.12 USD · Zone 363.94 – 399.79 · Stopp 303.2"
   },
   {
-   "key": "pullback|CVNA|2026-W53",
+   "key": "pullback|ANF|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Carvana Co. (CVNA) 80.04 USD · Zone 71.68 – 79.67 · Stopp 64.8"
+   "text": "Rücksetzer-Zone erreicht: Abercrombie & Fitch Company (ANF) 193.04 USD · Zone 168.9 – 191.37 · Stopp 150.79"
   },
   {
-   "key": "pullback|GE|2026-W53",
+   "key": "pullback|SN|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: GE Aerospace (GE) 360.16 USD · Zone 328.93 – 360.12 · Stopp 301.65"
+   "text": "Rücksetzer-Zone erreicht: SharkNinja, Inc. (SN) 248.53 USD · Zone 229.92 – 246.26 · Stopp 206.67"
   },
   {
-   "key": "pullback|PCZ.DE|2026-W53",
+   "key": "pullback|DLTR|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: ProCredit Holding AG          N (PCZ.DE) 10.86 EUR · Zone 9.68 – 10.72 · Stopp 8.83"
+   "text": "Rücksetzer-Zone erreicht: Dollar Tree, Inc. (DLTR) 153.58 USD · Zone 142.02 – 152.82 · Stopp 128.95"
   },
   {
-   "key": "pullback|FOX|2026-W53",
+   "key": "pullback|ANET|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Fox Corporation (FOX) 66.29 USD · Zone 60.94 – 66.17 · Stopp 56.26"
+   "text": "Rücksetzer-Zone erreicht: Arista Networks, Inc. (ANET) 234.69 USD · Zone 209.43 – 234.54 · Stopp 170.2"
   },
   {
-   "key": "rsleader|EGG|2026-W53",
+   "key": "anomaly|NLST|2026-12-28",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): EGG (EGG) 13.35 USD · RS 3M +170 % · 5T +11 %"
+   "text": "Alarm: Netlist, Inc. (NLST) 6.25 USD · Volumen 3.1x, Tag +17 %, Range > 2,5x ATR"
   },
   {
-   "key": "rsleader|NTSK|2026-W53",
+   "key": "anomaly|CRML|2026-12-28",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Netskope, Inc. (NTSK) 39.74 USD · RS 3M +134 % · 5T +1 %"
+   "text": "Alarm: Critical Metals Corp. (CRML) 3.51 USD · Volumen 5.4x, Tag +19 %"
+  },
+  {
+   "key": "rsleader|CAN|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Canaan Inc. (CAN) 2.04 USD · RS 3M +444 % · 5T +27 %"
   },
   {
    "key": "rsleader|CHTR|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Charter Communications, Inc. (CHTR) 185.22 USD · RS 3M +71 % · 5T +1 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Charter Communications, Inc. (CHTR) 185.51 USD · RS 3M +71 % · 5T +1 %"
   },
   {
    "key": "rsleader|CHA|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Chagee Holdings Limited (CHA) 14.38 USD · RS 3M +52 % · 5T +4 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Chagee Holdings Limited (CHA) 14.3 USD · RS 3M +51 % · 5T +3 %"
   },
   {
-   "key": "rsleader|ANF|2026-W53",
+   "key": "rsleader|CDW|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): ANF (ANF) 195.06 USD · RS 3M +50 % · 5T +9 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): CDW Corporation (CDW) 188.68 USD · RS 3M +49 % · 5T +1 %"
   },
   {
-   "key": "hurdle|MCD|2026-W53",
+   "key": "rsleader|UTI|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): McDonald's Corporation (MCD) 289.61 USD · Hürde 294.58 – 298.51 (1.7 %, 3 Berührungen) · Trigger Tagesschluss > 298.51 · Invalidierung < 294.58 · Ziel1 298.51 · CRV1 2.55"
-  },
-  {
-   "key": "hurdle|CCL|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 29.88 USD · Hürde 31.02 – 32.02 (3.8 %, 3 Berührungen) · Trigger Tagesschluss > 32.02 · Invalidierung < 31.02 · Ziel1 32.02 · CRV1 1.67"
-  },
-  {
-   "key": "hurdle|ABNB|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Airbnb, Inc. (ABNB) 182.04 USD · Hürde 190.11 – 194.9 (4.4 %, 2 Berührungen) · Trigger Tagesschluss > 194.9 · Invalidierung < 190.11 · Ziel1 194.9 · CRV1 1.64"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Universal Technical Institute I (UTI) 27.0 USD · RS 3M +48 % · 5T +1 %"
   },
   {
    "key": "hurdle|AVGO|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 397.58 USD · Hürde 402.68 – 413.12 (1.3 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 2.45"
+   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 404.12 USD · Hürde 427.06 – 440.05 (5.7 %, 4 Berührungen) · Trigger Tagesschluss > 440.05 · Invalidierung < 427.06 · Ziel1 440.05 · CRV1 3.25"
   },
   {
-   "key": "hurdle|ALL|2026-W53",
+   "key": "hurdle|CCL|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Allstate Corporation (The) (ALL) 264.58 USD · Hürde 273.16 – 280.0 (3.2 %, 5 Berührungen) · Trigger Tagesschluss > 280.0 · Invalidierung < 273.16 · Ziel1 278.73 · CRV1 1.67"
+   "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 29.92 USD · Hürde 31.02 – 32.02 (3.7 %, 3 Berührungen) · Trigger Tagesschluss > 32.02 · Invalidierung < 31.02 · Ziel1 32.02 · CRV1 1.67"
   },
   {
-   "key": "focus|CCL|2026-12-28",
-   "prio": 3,
-   "text": "Neu in Fokus: Carnival Corporation Ltd. (CCL) 29.88 USD · Score 81.2 · Zone 27.97 – 29.12 · CRV 3.73"
+   "key": "hurdle|DG|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Dollar General Corporation (DG) 144.42 USD · Hürde 147.78 – 151.67 (2.3 %, 2 Berührungen) · Trigger Tagesschluss > 151.67 · Invalidierung < 147.78 · Ziel1 148.07 · CRV1 1.59"
   },
   {
-   "key": "focus|ALL|2026-12-28",
-   "prio": 3,
-   "text": "Neu in Fokus: Allstate Corporation (The) (ALL) 264.58 USD · Score 89.2 · Zone 251.8 – 262.18 · CRV 1.77"
+   "key": "hurdle|ABNB|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Airbnb, Inc. (ABNB) 182.44 USD · Hürde 190.11 – 194.9 (4.2 %, 2 Berührungen) · Trigger Tagesschluss > 194.9 · Invalidierung < 190.11 · Ziel1 194.9 · CRV1 1.64"
   },
   {
-   "key": "focus|OKE|2026-12-28",
-   "prio": 3,
-   "text": "Neu in Fokus: ONEOK, Inc. (OKE) 95.06 USD · Score 91.0 · Zone 87.44 – 91.04 · CRV 2.32"
+   "key": "hurdle|TXRH|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Texas Roadhouse, Inc. (TXRH) 184.15 USD · Hürde 187.52 – 190.72 (1.8 %, 4 Berührungen) · Trigger Tagesschluss > 190.72 · Invalidierung < 187.52 · Ziel1 190.72 · CRV1 0.89"
   },
   {
-   "key": "focus|TRGP|2026-12-28",
+   "key": "focus|ANF|2026-12-28",
    "prio": 3,
-   "text": "Neu in Fokus: Targa Resources, Inc. (TRGP) 316.71 USD · Score 90.8 · Zone 287.3 – 299.15 · CRV 2.84"
+   "text": "Neu in Fokus: Abercrombie & Fitch Company (ANF) 193.04 USD · Score 90.0 · Zone 162.21 – 168.9 · CRV 2.16"
   },
   {
-   "key": "focus|MO|2026-12-28",
+   "key": "focus|DG|2026-12-28",
    "prio": 3,
-   "text": "Neu in Fokus: Altria Group, Inc. (MO) 77.82 USD · Score 81.2 · Zone 74.01 – 77.06 · CRV 1.22"
+   "text": "Neu in Fokus: Dollar General Corporation (DG) 144.42 USD · Score 80.2 · Zone 131.71 – 137.14 · CRV 2.51"
   },
   {
-   "key": "focus|DLTR|2026-12-28",
+   "key": "focus|AMZN|2026-12-28",
    "prio": 3,
-   "text": "Neu in Fokus: Dollar Tree, Inc. (DLTR) 152.73 USD · Score 80.6 · Zone 136.38 – 142.0 · CRV 1.73"
+   "text": "Neu in Fokus: Amazon.com, Inc. (AMZN) 274.04 USD · Score 80.0 · Zone 250.34 – 260.66 · CRV 4.0"
   },
   {
-   "key": "focus|RCL|2026-12-28",
+   "key": "focus|HSY|2026-12-28",
    "prio": 3,
-   "text": "Neu in Fokus: Royal Caribbean Cruises Ltd. (RCL) 302.83 USD · Score 71.4 · Zone 302.63 – 315.11 · CRV 2.22"
+   "text": "Neu in Fokus: The Hershey Company (HSY) 180.25 USD · Score 71.2 · Zone 167.86 – 174.79 · CRV 4.0"
+  },
+  {
+   "key": "focus|HAS|2026-12-28",
+   "prio": 3,
+   "text": "Neu in Fokus: Hasbro, Inc. (HAS) 108.33 USD · Score 69.4 · Zone 109.75 – 114.28 · CRV 1.98"
+  },
+  {
+   "key": "focus|ZTO|2026-12-28",
+   "prio": 3,
+   "text": "Neu in Fokus: ZTO Express (Cayman) Inc. (ZTO) 21.12 USD · Score 69.0 · Zone 19.74 – 20.55 · CRV 4.0"
+  },
+  {
+   "key": "anomaly|BEP|2026-12-28",
+   "prio": 3,
+   "text": "Früh: Brookfield Renewable Partners L (BEP) 34.67 USD · stiller Aufbau (3T-Vol 2.5x)"
   },
   {
    "key": "anomaly|BVB.DE|2026-12-28",
@@ -117,39 +127,29 @@
    "text": "Früh: BORUSSIA DORTMUND GMBH&CO.KGAAI (BVB.DE) 3.18 EUR · stiller Aufbau (3T-Vol 2.1x)"
   },
   {
+   "key": "charged|GEN|2026-12-28",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 33.07: Gen Digital Inc. (GEN) 32.56 USD · seit 5 Tagen eng"
+  },
+  {
    "key": "charged|REGN|2026-12-28",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 1068.0: Regeneron Pharmaceuticals, Inc. (REGN) 1047.7 USD · seit 4 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 1068.0: Regeneron Pharmaceuticals, Inc. (REGN) 1040.0 USD · seit 4 Tagen eng"
   },
   {
    "key": "charged|RMD|2026-12-28",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 245.0: ResMed Inc. (RMD) 242.68 USD · seit 20 Tagen eng"
-  },
-  {
-   "key": "charged|GEN|2026-12-28",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 33.07: Gen Digital Inc. (GEN) 32.31 USD · seit 5 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 245.0: ResMed Inc. (RMD) 241.24 USD · seit 20 Tagen eng"
   },
   {
    "key": "charged|VRSK|2026-12-28",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 216.35: Verisk Analytics, Inc. (VRSK) 215.42 USD · seit 23 Tagen eng"
-  },
-  {
-   "key": "charged|BAX|2026-12-28",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 27.09: Baxter International Inc. (BAX) 26.37 USD · seit 6 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 216.35: Verisk Analytics, Inc. (VRSK) 215.0 USD · seit 23 Tagen eng"
   },
   {
    "key": "charged|DG|2026-12-28",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 144.21: Dollar General Corporation (DG) 143.09 USD · seit 21 Tagen eng"
-  },
-  {
-   "key": "charged|TMDX|2026-12-28",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 100.29: TransMedics Group, Inc. (TMDX) 98.12 USD · seit 7 Tagen eng"
+   "text": "Aufgeladen nahe Pivot 145.07: Dollar General Corporation (DG) 144.42 USD · seit 21 Tagen eng"
   }
  ]
 }

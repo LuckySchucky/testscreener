@@ -1,11 +1,6 @@
 {
- "generated": "2026-12-29T21:40:56.169161+00:00",
+ "generated": "2026-12-29T22:24:58.386792+00:00",
  "alerts": [
-  {
-   "key": "regime|Erholung|2026-12-29",
-   "prio": 5,
-   "text": "Marktregime: Selektiv -> Erholung (Breite: 52.1 % über SMA50, 48.6 % über SMA200)"
-  },
   {
    "key": "pullback|GEN|2026-W53",
    "prio": 5,
@@ -17,19 +12,19 @@
    "text": "Rücksetzer-Zone erreicht: Regeneron Pharmaceuticals, Inc. (REGN) 1048.05 USD · Zone 963.82 – 1038.98 · Stopp 893.26"
   },
   {
-   "key": "pullback|PLTR|2026-W53",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Palantir Technologies Inc. (PLTR) 208.53 USD · Zone 182.97 – 208.16 · Stopp 164.9"
-  },
-  {
    "key": "pullback|IBM|2026-W53",
    "prio": 5,
    "text": "Rücksetzer-Zone erreicht: International Business Machines (IBM) 284.51 USD · Zone 258.5 – 280.18 · Stopp 236.46"
   },
   {
-   "key": "pullback|CVNA|2026-W53",
+   "key": "pullback|FOX|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Carvana Co. (CVNA) 79.76 USD · Zone 72.1 – 79.67 · Stopp 65.43"
+   "text": "Rücksetzer-Zone erreicht: Fox Corporation (FOX) 66.26 USD · Zone 61.11 – 66.17 · Stopp 56.56"
+  },
+  {
+   "key": "pullback|CDW|2026-W53",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: CDW Corporation (CDW) 188.5 USD · Zone 171.75 – 184.89 · Stopp 155.78"
   },
   {
    "key": "runner|XIFR|2026-W53",
@@ -67,6 +62,11 @@
    "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 397.98 USD · Hürde 402.68 – 413.12 (1.2 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 2.38"
   },
   {
+   "key": "hurdle|LMT|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Lockheed Martin Corporation (LMT) 627.32 USD · Hürde 647.32 – 659.77 (3.2 %, 2 Berührungen) · Trigger Tagesschluss > 659.77 · Invalidierung < 647.32 · Ziel1 659.77 · CRV1 2.13"
+  },
+  {
    "key": "hurdle|CCL|2026-W53",
    "prio": 4,
    "text": "Vor Hürde (Beobachtung): Carnival Corporation Ltd. (CCL) 29.85 USD · Hürde 31.28 – 31.77 (4.8 %, 3 Berührungen) · Trigger Tagesschluss > 31.77 · Invalidierung < 31.28 · Ziel1 31.77 · CRV1 1.53"
@@ -82,14 +82,9 @@
    "text": "Vor Hürde (Beobachtung): Scout24 SE                    N (G24.DE) 90.25 EUR · Hürde 90.94 – 92.66 (0.8 %, 3 Berührungen) · Trigger Tagesschluss > 92.66 · Invalidierung < 90.94 · Ziel1 92.66 · CRV1 1.55"
   },
   {
-   "key": "hurdle|LNG|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 318.12 USD · Hürde 326.32 – 333.6 (2.6 %, 2 Berührungen) · Trigger Tagesschluss > 333.6 · Invalidierung < 326.32 · Ziel1 329.99 · CRV1 1.63"
-  },
-  {
-   "key": "focus|WMT|2026-12-29",
+   "key": "focus|LMT|2026-12-29",
    "prio": 3,
-   "text": "Neu in Fokus: Walmart Inc. (WMT) 124.61 USD · Score 72.0 · Zone 120.17 – 125.12 · CRV 2.54"
+   "text": "Neu in Fokus: Lockheed Martin Corporation (LMT) 627.32 USD · Score 81.8 · Zone 582.33 – 606.35 · CRV 2.77"
   },
   {
    "key": "anomaly|LZM|2026-12-29",

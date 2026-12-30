@@ -1,12 +1,12 @@
 {
- "updated_at": "2026-12-30 15:22 UTC",
+ "updated_at": "2026-12-30 17:21 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 5262,
+ "entries": 5488,
  "signals": {
   "Kaufsignal": {
    "n": 1310,
@@ -48,7 +48,7 @@
    }
   },
   "Anomalie-Alarm": {
-   "n": 56,
+   "n": 59,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": 1,
@@ -84,7 +84,7 @@
    }
   },
   "Aufgeladen": {
-   "n": 74,
+   "n": 75,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": 1,
@@ -123,7 +123,7 @@
    }
   },
   "Short-Kandidat": {
-   "n": 580,
+   "n": 587,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": -1,
@@ -240,7 +240,7 @@
    }
   },
   "Anomalie": {
-   "n": 238,
+   "n": 242,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": 1,
@@ -279,9 +279,9 @@
    }
   },
   "8-K-Ereignis": {
-   "n": 102,
+   "n": 103,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 34,
@@ -318,7 +318,7 @@
    }
   },
   "WSB-Trend": {
-   "n": 388,
+   "n": 391,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": 1,
@@ -393,7 +393,7 @@
    }
   },
   "Qualität-Rücksetzer": {
-   "n": 190,
+   "n": 192,
    "first": "2026-12-16",
    "last": "2026-12-30",
    "dir": 1,
@@ -420,7 +420,7 @@
    }
   },
   "Setup:pullback_aktiv": {
-   "n": 60,
+   "n": 62,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -447,7 +447,7 @@
    }
   },
   "Setup:rueckeroberung": {
-   "n": 237,
+   "n": 238,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -474,7 +474,7 @@
    }
   },
   "Setup:vor_huerde": {
-   "n": 403,
+   "n": 448,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -501,7 +501,7 @@
    }
   },
   "Setup:ausbruch_unbestaetigt": {
-   "n": 428,
+   "n": 516,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -528,7 +528,7 @@
    }
   },
   "Setup:fehlausbruch": {
-   "n": 131,
+   "n": 177,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -555,7 +555,7 @@
    }
   },
   "Setup:basis_aufbau": {
-   "n": 167,
+   "n": 181,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -582,7 +582,7 @@
    }
   },
   "Setup:extended": {
-   "n": 38,
+   "n": 39,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -609,7 +609,7 @@
    }
   },
   "Setup:ausbruch_bestaetigt": {
-   "n": 29,
+   "n": 33,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -636,7 +636,7 @@
    }
   },
   "Setup:bodenbildung": {
-   "n": 2,
+   "n": 4,
    "first": "2026-12-29",
    "last": "2026-12-30",
    "dir": 1,
@@ -663,7 +663,7 @@
    }
   },
   "Setup:retest_watch": {
-   "n": 25,
+   "n": 27,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -727,7 +727,7 @@
  "breakdowns": {
   "setupState": {
    "ausbruch_bestaetigt": {
-    "n": 31,
+    "n": 35,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -745,7 +745,7 @@
     }
    },
    "ausbruch_unbestaetigt": {
-    "n": 457,
+    "n": 551,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -763,7 +763,7 @@
     }
    },
    "basis_aufbau": {
-    "n": 174,
+    "n": 188,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -799,7 +799,7 @@
     }
    },
    "bodenbildung": {
-    "n": 2,
+    "n": 4,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -817,7 +817,7 @@
     }
    },
    "extended": {
-    "n": 50,
+    "n": 54,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -835,7 +835,7 @@
     }
    },
    "fehlausbruch": {
-    "n": 135,
+    "n": 181,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -853,7 +853,7 @@
     }
    },
    "pullback_aktiv": {
-    "n": 68,
+    "n": 70,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -871,7 +871,7 @@
     }
    },
    "retest_watch": {
-    "n": 25,
+    "n": 27,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -889,7 +889,7 @@
     }
    },
    "rueckeroberung": {
-    "n": 254,
+    "n": 257,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -907,7 +907,7 @@
     }
    },
    "short_kandidat": {
-    "n": 18,
+    "n": 26,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -925,7 +925,7 @@
     }
    },
    "vor_huerde": {
-    "n": 440,
+    "n": 487,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -945,7 +945,7 @@
   },
   "regime": {
    "Erholung": {
-    "n": 1112,
+    "n": 1338,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -983,7 +983,7 @@
   },
   "theme": {
    "Biotech & Abnehmen": {
-    "n": 2,
+    "n": 3,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1001,7 +1001,7 @@
     }
    },
    "Biotech & FDA": {
-    "n": 97,
+    "n": 121,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1019,7 +1019,7 @@
     }
    },
    "China": {
-    "n": 25,
+    "n": 28,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1037,7 +1037,7 @@
     }
    },
    "Drohnen & Verteidigung": {
-    "n": 47,
+    "n": 50,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1055,7 +1055,7 @@
     }
    },
    "Halbleiter-Ausrüstung": {
-    "n": 27,
+    "n": 28,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1073,7 +1073,7 @@
     }
    },
    "KI & Rechenzentren": {
-    "n": 10,
+    "n": 12,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1091,7 +1091,7 @@
     }
    },
    "KI-Chips & Infrastruktur": {
-    "n": 21,
+    "n": 23,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1109,7 +1109,7 @@
     }
    },
    "Krypto-Miner": {
-    "n": 16,
+    "n": 18,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1127,7 +1127,7 @@
     }
    },
    "Lithium": {
-    "n": 6,
+    "n": 7,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1145,7 +1145,7 @@
     }
    },
    "Nuklear & Uran": {
-    "n": 4,
+    "n": 6,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1163,7 +1163,7 @@
     }
    },
    "Quanten": {
-    "n": 19,
+    "n": 20,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1199,78 +1199,6 @@
     }
    },
    "Raumfahrt & Satelliten": {
-    "n": 11,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Robotik": {
-    "n": 12,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Seltene Erden": {
-    "n": 11,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Software unter Druck": {
-    "n": 12,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Solar & Speicher": {
     "n": 14,
     "h5": {
      "n": 0,
@@ -1288,8 +1216,80 @@
      "note": "zu wenig Daten"
     }
    },
+   "Robotik": {
+    "n": 14,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Seltene Erden": {
+    "n": 14,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Software unter Druck": {
+    "n": 13,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Solar & Speicher": {
+    "n": 16,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
    "Stromnetz & Energieinfrastruktur": {
-    "n": 8,
+    "n": 11,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1307,7 +1307,7 @@
     }
    },
    "Uran": {
-    "n": 61,
+    "n": 66,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1325,7 +1325,7 @@
     }
    },
    "Öl & Gas": {
-    "n": 10,
+    "n": 12,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1345,7 +1345,7 @@
   },
   "catalystStrength": {
    "hard": {
-    "n": 29,
+    "n": 34,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1363,7 +1363,7 @@
     }
    },
    "none": {
-    "n": 1434,
+    "n": 1626,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1381,7 +1381,7 @@
     }
    },
    "opinion": {
-    "n": 74,
+    "n": 87,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1399,7 +1399,7 @@
     }
    },
    "soft": {
-    "n": 121,
+    "n": 137,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1419,7 +1419,7 @@
   },
   "alerted": {
    "alerted": {
-    "n": 55,
+    "n": 62,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1437,7 +1437,7 @@
     }
    },
    "not_alerted": {
-    "n": 5207,
+    "n": 5426,
     "h5": {
      "n": 871,
      "minCellN": 30,
@@ -1462,7 +1462,7 @@
  },
  "walkForward": {
   "test": {
-   "n": 1953,
+   "n": 1787,
    "h5": {
     "n": 0,
     "minCellN": 30,
@@ -1480,7 +1480,7 @@
    }
   },
   "train": {
-   "n": 3309,
+   "n": 3701,
    "h5": {
     "n": 871,
     "minCellN": 30,

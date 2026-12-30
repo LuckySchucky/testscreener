@@ -1,12 +1,12 @@
 {
- "updated_at": "2026-12-29 22:24 UTC",
+ "updated_at": "2026-12-30 07:49 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 3604,
+ "entries": 4716,
  "signals": {
   "Kaufsignal": {
    "n": 1299,
@@ -17,8 +17,11 @@
     "n": 383,
     "nGross": 0,
     "nLegacy": 383,
+    "minCellN": 30,
+    "note": null,
     "mean": -3.13,
     "median": -3.19,
+    "trimmedMean": -3.24,
     "hit": 17.5,
     "nEx": 383,
     "meanEx": 0.11,
@@ -32,25 +35,32 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "Anomalie-Alarm": {
-   "n": 48,
+   "n": 49,
    "first": "2026-12-04",
-   "last": "2026-12-28",
+   "last": "2026-12-29",
    "dir": 1,
    "h5": {
     "n": 8,
     "nGross": 0,
     "nLegacy": 8,
+    "minCellN": 30,
+    "note": "zu wenig Daten",
     "mean": -2.41,
     "median": -0.87,
+    "trimmedMean": -2.41,
     "hit": 50.0,
     "nEx": 8,
     "meanEx": 1.09,
@@ -61,12 +71,16 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "Aufgeladen": {
@@ -78,8 +92,11 @@
     "n": 15,
     "nGross": 0,
     "nLegacy": 15,
+    "minCellN": 30,
+    "note": "zu wenig Daten",
     "mean": -5.41,
     "median": -5.81,
+    "trimmedMean": -5.31,
     "hit": 20.0,
     "nEx": 15,
     "meanEx": -1.61,
@@ -93,16 +110,20 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "Short-Kandidat": {
-   "n": 570,
+   "n": 571,
    "first": "2026-12-04",
    "last": "2026-12-29",
    "dir": -1,
@@ -110,8 +131,11 @@
     "n": 136,
     "nGross": 0,
     "nLegacy": 136,
+    "minCellN": 30,
+    "note": null,
     "mean": 3.67,
     "median": 5.13,
+    "trimmedMean": 4.78,
     "hit": 76.5,
     "nEx": 136,
     "meanEx": 0.38,
@@ -125,12 +149,16 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "Kaufzone aktiv": {
@@ -142,8 +170,11 @@
     "n": 127,
     "nGross": 0,
     "nLegacy": 127,
+    "minCellN": 30,
+    "note": null,
     "mean": -4.07,
     "median": -4.09,
+    "trimmedMean": -3.97,
     "hit": 13.4,
     "nEx": 127,
     "meanEx": -0.57,
@@ -157,12 +188,16 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "Aufbau": {
@@ -174,8 +209,11 @@
     "n": 41,
     "nGross": 0,
     "nLegacy": 41,
+    "minCellN": 30,
+    "note": null,
     "mean": -3.02,
     "median": -3.13,
+    "trimmedMean": -3.1,
     "hit": 12.2,
     "nEx": 41,
     "meanEx": 0.2,
@@ -189,16 +227,20 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "Anomalie": {
-   "n": 203,
+   "n": 223,
    "first": "2026-12-04",
    "last": "2026-12-29",
    "dir": 1,
@@ -206,8 +248,11 @@
     "n": 15,
     "nGross": 0,
     "nLegacy": 15,
+    "minCellN": 30,
+    "note": "zu wenig Daten",
     "mean": -2.84,
     "median": -2.0,
+    "trimmedMean": -2.94,
     "hit": 46.7,
     "nEx": 15,
     "meanEx": 0.7,
@@ -221,12 +266,16 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "8-K-Ereignis": {
@@ -238,8 +287,11 @@
     "n": 34,
     "nGross": 0,
     "nLegacy": 34,
+    "minCellN": 30,
+    "note": null,
     "mean": -4.09,
     "median": -4.62,
+    "trimmedMean": -4.41,
     "hit": 20.6,
     "nEx": 34,
     "meanEx": -0.39,
@@ -253,16 +305,20 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "WSB-Trend": {
-   "n": 379,
+   "n": 386,
    "first": "2026-12-04",
    "last": "2026-12-29",
    "dir": 1,
@@ -270,8 +326,11 @@
     "n": 110,
     "nGross": 0,
     "nLegacy": 110,
+    "minCellN": 30,
+    "note": null,
     "mean": -4.24,
     "median": -3.99,
+    "trimmedMean": -4.13,
     "hit": 20.0,
     "nEx": 110,
     "meanEx": -0.6,
@@ -285,12 +344,16 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "8-K-Warnung": {
@@ -302,8 +365,11 @@
     "n": 2,
     "nGross": 0,
     "nLegacy": 2,
+    "minCellN": 30,
+    "note": "zu wenig Daten",
     "mean": -3.34,
     "median": -3.34,
+    "trimmedMean": -3.34,
     "hit": 0.0,
     "nEx": 2,
     "meanEx": 0.74,
@@ -314,33 +380,313 @@
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   },
   "Qualität-Rücksetzer": {
-   "n": 151,
+   "n": 152,
    "first": "2026-12-16",
    "last": "2026-12-29",
    "dir": 1,
    "h5": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h10": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    },
    "h20": {
     "n": 0,
     "nGross": 0,
-    "nLegacy": 0
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:pullback_aktiv": {
+   "n": 38,
+   "first": "2026-12-28",
+   "last": "2026-12-29",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:rueckeroberung": {
+   "n": 212,
+   "first": "2026-12-28",
+   "last": "2026-12-29",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:vor_huerde": {
+   "n": 292,
+   "first": "2026-12-28",
+   "last": "2026-12-30",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:ausbruch_unbestaetigt": {
+   "n": 273,
+   "first": "2026-12-28",
+   "last": "2026-12-30",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:fehlausbruch": {
+   "n": 96,
+   "first": "2026-12-28",
+   "last": "2026-12-29",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:basis_aufbau": {
+   "n": 107,
+   "first": "2026-12-28",
+   "last": "2026-12-29",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:extended": {
+   "n": 29,
+   "first": "2026-12-28",
+   "last": "2026-12-29",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:ausbruch_bestaetigt": {
+   "n": 17,
+   "first": "2026-12-28",
+   "last": "2026-12-29",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:bodenbildung": {
+   "n": 1,
+   "first": "2026-12-29",
+   "last": "2026-12-29",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "Setup:retest_watch": {
+   "n": 17,
+   "first": "2026-12-28",
+   "last": "2026-12-29",
+   "dir": 1,
+   "h5": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "nGross": 0,
+    "nLegacy": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
    }
   }
  },
@@ -378,5 +724,771 @@
    "note": "zu wenig Daten"
   }
  },
+ "breakdowns": {
+  "setupState": {
+   "ausbruch_bestaetigt": {
+    "n": 18,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "ausbruch_unbestaetigt": {
+    "n": 282,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "basis_aufbau": {
+    "n": 108,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "beobachtung": {
+    "n": 1,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "bodenbildung": {
+    "n": 1,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "extended": {
+    "n": 31,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "fehlausbruch": {
+    "n": 96,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "pullback_aktiv": {
+    "n": 39,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "retest_watch": {
+    "n": 17,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "rueckeroberung": {
+    "n": 216,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "short_kandidat": {
+    "n": 2,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "vor_huerde": {
+    "n": 301,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   }
+  },
+  "regime": {
+   "Erholung": {
+    "n": 1112,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   }
+  },
+  "theme": {
+   "Biotech & Abnehmen": {
+    "n": 1,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Biotech & FDA": {
+    "n": 61,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "China": {
+    "n": 16,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Drohnen & Verteidigung": {
+    "n": 31,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Halbleiter-Ausrüstung": {
+    "n": 20,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "KI & Rechenzentren": {
+    "n": 3,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "KI-Chips & Infrastruktur": {
+    "n": 11,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Krypto-Miner": {
+    "n": 7,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Lithium": {
+    "n": 4,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Nuklear & Uran": {
+    "n": 2,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Quanten": {
+    "n": 11,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Raumfahrt & Rüstung": {
+    "n": 1,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Raumfahrt & Satelliten": {
+    "n": 7,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Robotik": {
+    "n": 8,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Seltene Erden": {
+    "n": 8,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Software unter Druck": {
+    "n": 7,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Solar & Speicher": {
+    "n": 11,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Stromnetz & Energieinfrastruktur": {
+    "n": 6,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Uran": {
+    "n": 48,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Öl & Gas": {
+    "n": 9,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   }
+  },
+  "catalystStrength": {
+   "hard": {
+    "n": 18,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "none": {
+    "n": 977,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "opinion": {
+    "n": 43,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "soft": {
+    "n": 74,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   }
+  },
+  "alerted": {
+   "alerted": {
+    "n": 28,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "not_alerted": {
+    "n": 4688,
+    "h5": {
+     "n": 871,
+     "minCellN": 30,
+     "note": null,
+     "meanEx": -0.06,
+     "medianEx": 0.07,
+     "trimmedMeanEx": 0.04,
+     "hitEx": 50.4
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   }
+  }
+ },
+ "walkForward": {
+  "test": {
+   "n": 1645,
+   "h5": {
+    "n": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h10": {
+    "n": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  },
+  "train": {
+   "n": 3071,
+   "h5": {
+    "n": 871,
+    "minCellN": 30,
+    "note": null,
+    "meanEx": -0.06,
+    "medianEx": 0.07,
+    "trimmedMeanEx": 0.04,
+    "hitEx": 50.4
+   },
+   "h10": {
+    "n": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   },
+   "h20": {
+    "n": 0,
+    "minCellN": 30,
+    "note": "zu wenig Daten"
+   }
+  }
+ },
+ "limitations": [
+  "Survivorship Bias durch heutige Indexlisten bleibt möglich.",
+  "Alert-Caps erzeugen Auswahlbias; alerted/not_alerted getrennt ausweisen.",
+  "Bid/Ask, Spread, Slippage, Halt und Borrow sind nicht vollständig gemessen.",
+  "Zellen unter 30 Fällen sind nur Beobachtung."
+ ],
  "methodik": "Einstieg Open Folgetag, Ausstieg Schluss h Tage nach Signal, Kosten 0.20% Roundtrip (+0.10% Short), Cooldown 14 Tage je Ticker+Signal. v3: Richtung*Brutto-Kosten (Short-Fix); meanLegacy zeigt die alte Rechnung zum Vergleich."
 }

@@ -11,13 +11,17 @@ import pandas as pd
 import channel_news
 import send_telegram
 from decision_engine import (
+    GEX_FLIP_MAX_DIST_PCT,
     assign_themes,
     assess_stock_catalyst,
+    build_data_freshness_by_market,
     classify_catalyst_text,
     compute_gex_proxy,
     compute_regime_marks,
     enrich_stock_decision,
+    home_market_for_stock,
     load_theme_definitions,
+    market_status,
     parse_group_message,
 )
 from scoring_and_backtest import build_backtest, calibrate_scores, compute_score_breakdown, evaluate_signal_log
@@ -612,6 +616,74 @@ class P0RegressionTests(unittest.TestCase):
             self.assertIn(needle, app)
         self.assertIn("Score-Herkunft", modal)
         self.assertIn("aboveAnalystHigh", modal)
+
+
+class P1Tests(unittest.TestCase):
+    def enrich(self, item, frame=None, now=NOW):
+        return enrich_stock_decision(copy.deepcopy(item), frame, regime="Selektiv",
+                                     data_as_of="2026-12-30T00:00:00+00:00", now=now)
+
+    def test_market_calendar_and_freshness_by_market(self):
+        self.assertEqual(home_market_for_stock({"ticker": "RHM.DE"}), "DE")
+        self.assertEqual(home_market_for_stock({"ticker": "ASML.AS"}), "EU")
+        self.assertEqual(home_market_for_stock({"ticker": "NVDA", "currency": "USD"}), "US")
+        saturday = datetime(2026, 12, 26, tzinfo=timezone.utc)  # DE holiday + weekend
+        self.assertFalse(market_status("DE", now=saturday)["open"])
+        self.assertFalse(market_status("US", now=datetime(2026, 12, 25, tzinfo=timezone.utc))["open"])
+        self.assertTrue(market_status("US", now=NOW)["open"])
+        out = self.enrich(stock("CLOSED.DE", 100, 2), now=datetime(2026, 12, 25, tzinfo=timezone.utc))
+        self.assertFalse(out["decisionBox"]["marketOpen"])
+        self.assertEqual(out["decisionBox"]["homeMarket"], "DE")
+        self.assertFalse(out["decisionBox"]["actionable"])
+        fresh = build_data_freshness_by_market(
+            [{"ticker": "A.DE", "lastBarDate": "2026-12-29"},
+             {"ticker": "B", "currency": "USD", "lastBarDate": "2026-12-01"}], now=NOW)
+        self.assertTrue(fresh["DE"]["isFresh"])
+        self.assertFalse(fresh["US"]["isFresh"])
+        self.assertEqual(fresh["US"]["stale"], 1)
+
+    def test_gex_flip_cumulative_and_validation(self):
+        self.assertEqual(GEX_FLIP_MAX_DIST_PCT, 10)
+        expiry = (datetime.now(timezone.utc) + timedelta(days=7)).date().isoformat()
+        calls = [{"strike": 90, "openInterest": 9000, "impliedVolatility": 0.2},
+                 {"strike": 110, "openInterest": 9000, "impliedVolatility": 0.2}]
+        puts = [{"strike": 95, "openInterest": 9000, "impliedVolatility": 0.2},
+                {"strike": 105, "openInterest": 1000, "impliedVolatility": 0.2}]
+        proxy = compute_gex_proxy("SPY", 100, expiry, calls, puts)
+        self.assertIn("gammaFlipCumulative", proxy)
+        self.assertIn("gammaCumulativeByStrike", proxy)
+        self.assertEqual(proxy["gammaFlipValid"], abs(proxy["gammaFlipDistPct"] or 999) <= 10)
+        far = compute_gex_proxy("SPY", 100, expiry,
+                                [{"strike": 130, "openInterest": 9000, "impliedVolatility": 0.2}],
+                                [{"strike": 125, "openInterest": 9000, "impliedVolatility": 0.2}])
+        if far.get("gammaFlipCumulative"):
+            self.assertFalse(far["gammaFlipValid"])
+            self.assertIsNone(far["gammaFlipApprox"])
+
+    def test_backtest_first_seen_and_late_pct(self):
+        closes = [100.0] * 30 + [100.0, 103.0] + [103.0] * 30
+        frame = hist(closes, volumes=[1_000_000] * len(closes))
+        frame["Open"] = frame["Close"]
+        entries = [{"date": frame.index[30].strftime("%Y-%m-%d"), "firstSeenAt": "2026-01-05",
+                    "ticker": "LATE", "signal": "Aufbau", "bench": None, "dir": 1, "alerted": True},
+                   {"date": frame.index[30].strftime("%Y-%m-%d"), "firstSeenAt": "2026-01-05",
+                    "ticker": "LATE", "signal": "Aufbau", "bench": None, "dir": 1, "alerted": False}]
+        evaluate_signal_log(entries, {"LATE": frame})
+        self.assertAlmostEqual(entries[0]["latePct"], 3.0, places=1)
+        self.assertTrue(entries[0]["isLate"])
+        report = build_backtest(entries)
+        self.assertEqual(report["signals"]["Aufbau"]["firstSeenAt"], "2026-01-05")
+        self.assertIn("lateSharePct", report["signals"]["Aufbau"])
+        self.assertEqual(set(report["breakdowns"]["alerted"]), {"alerted", "not_alerted"})
+
+    def test_journal_missed_candidates_frontend_contract(self):
+        extras = (ROOT / "extras.js").read_text(encoding="utf-8")
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("renderMissedCandidates", extras)
+        self.assertIn("source: 'missed'", extras)
+        self.assertIn("source: 'manual'", extras)
+        self.assertIn("isMissedSetupCandidate", app)
+        self.assertIn("alphapulse_journal_v1", extras)  # same key: existing entries untouched
 
 
 if __name__ == "__main__":

@@ -56,6 +56,24 @@ TARGET_MAX_DIST_PCT = 60.0
 HURDLE_JUST_BROKEN_MAX_ATR = 1.0
 PIVOT_CLUSTER_TOL_ATR = 0.35
 PIVOT_CLUSTER_TOL_PCT = 1.0
+# P1 (2027): home-market calendar/freshness and GEX flip validation.
+GEX_FLIP_MAX_DIST_PCT = 10
+MARKET_FRESH_MAX_CALENDAR_DAYS = DATA_STALE_CALENDAR_DAYS
+MARKET_HOLIDAYS = {
+    "DE": {"2026-01-01", "2026-04-03", "2026-04-06", "2026-05-01", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-31",
+           "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-01", "2027-12-24", "2027-12-25", "2027-12-26", "2027-12-31"},
+    "EU": {"2026-01-01", "2026-04-03", "2026-04-06", "2026-05-01", "2026-12-25", "2026-12-26",
+           "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-01", "2027-12-25", "2027-12-26"},
+    "US": {"2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03",
+           "2026-09-07", "2026-11-26", "2026-12-25",
+           "2027-01-01", "2027-01-18", "2027-02-15", "2027-04-02", "2027-05-31", "2027-06-18",
+           "2027-09-06", "2027-11-25", "2027-12-24"},
+}
+MARKET_SUFFIXES = {
+    "DE": "DE", "F": "DE", "PA": "EU", "AS": "EU", "MI": "EU", "MC": "EU", "BR": "EU",
+    "ST": "EU", "CO": "EU", "HE": "EU", "OL": "EU", "WA": "EU", "L": "EU", "IR": "EU",
+    "LS": "EU", "VI": "EU", "SW": "EU", "PR": "EU",
+}
 
 SETUP_LABELS = {
     "beobachtung": "Beobachtung",
@@ -792,6 +810,66 @@ def _crv(entry, stop, target, direction=1):
     return reward / risk if risk > 0 and reward > 0 else None
 
 
+def home_market_for_stock(stock):
+    """Home market (DE/EU/US) from explicit market, ticker suffix or currency."""
+    explicit = str(stock.get("homeMarket") or stock.get("market") or "").upper()
+    if explicit in ("DE", "EU", "US"):
+        return explicit
+    ticker = str(stock.get("ticker") or "").upper()
+    if "." in ticker:
+        suffix = ticker.rsplit(".", 1)[-1]
+        if suffix in MARKET_SUFFIXES:
+            return MARKET_SUFFIXES[suffix]
+        if suffix in ("HK", "T", "KS", "KQ", "AX", "TO", "V"):
+            return "US"  # non-European listing: US calendar is the fallback gate
+    currency = str(stock.get("currency") or "").upper()
+    if currency == "EUR":
+        return "EU"
+    return "US"
+
+
+def market_status(market, now=None):
+    """Trading-day calendar check (weekend/holiday); intraday hours are not gated."""
+    moment = now or datetime.now(timezone.utc)
+    day = moment.date() if hasattr(moment, "date") else datetime.now(timezone.utc).date()
+    market = str(market or "US").upper()
+    is_holiday = day.isoformat() in MARKET_HOLIDAYS.get(market, set())
+    is_weekend = day.weekday() >= 5
+    return {
+        "market": market, "date": day.isoformat(),
+        "open": bool(not is_weekend and not is_holiday),
+        "reason": "Wochenende" if is_weekend else ("Feiertag" if is_holiday else "Handelstag"),
+    }
+
+
+def build_data_freshness_by_market(results, now=None):
+    """Per-market freshness from each stock's lastBarDate (additive summary)."""
+    moment = now or datetime.now(timezone.utc)
+    today = moment.date() if hasattr(moment, "date") else datetime.now(timezone.utc).date()
+    output = {}
+    for stock in results or []:
+        market = home_market_for_stock(stock)
+        row = output.setdefault(market, {"market": market, "count": 0, "fresh": 0,
+                                         "stale": 0, "latestLastBarDate": None})
+        row["count"] += 1
+        last_bar = str(stock.get("lastBarDate") or "")[:10]
+        if last_bar:
+            row["latestLastBarDate"] = max(row["latestLastBarDate"] or "", last_bar)
+            try:
+                age = (today - datetime.strptime(last_bar, "%Y-%m-%d").date()).days
+            except Exception:
+                age = None
+            if age is not None and age <= MARKET_FRESH_MAX_CALENDAR_DAYS:
+                row["fresh"] += 1
+            else:
+                row["stale"] += 1
+        else:
+            row["stale"] += 1
+    for row in output.values():
+        row["isFresh"] = bool(row["count"] and row["stale"] == 0)
+    return output
+
+
 def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=None):
     """Add setup state, structure fields and decisionBox to one stock dict."""
     price = _num(stock.get("price")) or 0
@@ -806,6 +884,8 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     longterm = _weekly_monthly_marks(stock, hist)
     base = _base_breakout(stock, hist, hurdle)
     catalyst = assess_stock_catalyst(stock, now=now)
+    home_market = home_market_for_stock(stock)
+    mkt_status = market_status(home_market, now=now)
 
     # Enrich legacy SR zones without removing or renaming any legacy field.
     enriched_zones = []
@@ -1064,6 +1144,8 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
             "Struktur-Ziel 1 liegt über dem Analysten-Hoch: nur als Struktur-Szenario gekennzeichnet, kein Analystenziel"
         )
 
+    if not mkt_status["open"]:
+        blockers.append(f"Heimatmarkt geschlossen ({home_market}: {mkt_status['reason']})")
     actionable_states = {"ausbruch_bestaetigt", "pullback_aktiv", "rueckeroberung", "short_kandidat", "failed_reclaim_short"}
     actionable = bool(state in actionable_states and not blockers)
     if actionable:
@@ -1077,6 +1159,8 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     else:
         decision = "Beobachten"
 
+    stock["homeMarket"] = home_market
+    stock["marketOpen"] = mkt_status["open"]
     stock["setupState"] = state
     stock["setupStateLabel"] = SETUP_LABELS[state]
     stock["setupType"] = state
@@ -1118,6 +1202,9 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         "themes": stock.get("themes") or [],
         "themePrimary": stock.get("themePrimary"),
         "regime": regime,
+        "homeMarket": home_market,
+        "marketOpen": mkt_status["open"],
+        "marketStatus": mkt_status,
         "dataAsOf": data_as_of or stock.get("lastBarDate"),
         "historyBars": stock.get("historyBars"),
         "shortHistory": bool(stock.get("shortHistory")),
@@ -1240,18 +1327,30 @@ def compute_gex_proxy(symbol, spot, expiry, calls, puts, as_of=None):
     for row in rows:
         if row["gammaExposure"] is not None:
             by_strike[row["strike"]] += row["gammaExposure"] * (1 if row["kind"] == "call" else -1)
+    # Cumulative net gamma across strikes: the flip is where the running
+    # total crosses zero, not where a single strike's exposure changes sign.
     flip = None
-    previous = None
+    cumulative = {}
+    running = 0.0
+    previous_cumulative = None
     for strike in sorted(by_strike):
-        value = by_strike[strike]
-        if previous is not None and previous[1] <= 0 <= value:
+        running += by_strike[strike]
+        cumulative[strike] = running
+        if flip is None and previous_cumulative is not None and previous_cumulative <= 0 <= running:
             flip = strike
-            break
-        previous = (strike, value)
+        previous_cumulative = running
+    flip_dist_pct = _round(_pct_change(flip, spot), 2) if flip else None
+    flip_valid = bool(flip and flip_dist_pct is not None
+                      and abs(flip_dist_pct) <= GEX_FLIP_MAX_DIST_PCT)
     return {
         "symbol": symbol, "available": True, "spot": _round(spot), "expiry": str(expiry),
         "callWall": _round(wall("call")), "putWall": _round(wall("put")),
-        "gammaFlipApprox": _round(flip), "contractsUsed": len(rows),
+        "gammaFlipApprox": _round(flip) if flip_valid else None,
+        "gammaFlipCumulative": _round(flip),
+        "gammaFlipDistPct": flip_dist_pct,
+        "gammaFlipValid": flip_valid,
+        "gammaCumulativeByStrike": {_round(k): _round(v, 2) for k, v in cumulative.items()},
+        "contractsUsed": len(rows),
         "method": "Tägliche Näherung aus kostenloser Options-Kette (OI + Black-Scholes-Gamma, falls IV vorhanden)",
         "observationOnly": True, "asOf": as_of or datetime.now(timezone.utc).isoformat(),
         "warning": "Kein Intraday-GEX/PIN/HVL; nicht als harte Marke verwenden.",

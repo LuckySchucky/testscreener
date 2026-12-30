@@ -8,6 +8,7 @@ import time
 from decision_engine import (
     DECISION_SCHEMA_VERSION,
     assign_themes,
+    build_data_freshness_by_market,
     compute_regime_marks,
     enrich_stock_decision,
     fetch_gex_proxies,
@@ -213,9 +214,10 @@ def main():
     theme_radar = assign_themes(results, theme_definitions)
     regime_marks = compute_regime_marks(history_map)
     data_as_of = datetime.now(timezone.utc).isoformat()
+    run_now = datetime.now(timezone.utc)
     for r in results:
         r["marketRegime"] = mkt["regime"]
-        enrich_stock_decision(r, history_map.get(r["ticker"]), regime=mkt["regime"], data_as_of=r.get("lastBarDate") or data_as_of)
+        enrich_stock_decision(r, history_map.get(r["ticker"]), regime=mkt["regime"], data_as_of=r.get("lastBarDate") or data_as_of, now=run_now)
     try:
         fetch_intraday_layer(results)
     except Exception as e:
@@ -227,7 +229,8 @@ def main():
     # Refresh after intraday/confirm layers so retest confirmation is current.
     theme_radar = assign_themes(results, theme_definitions)
     for r in results:
-        enrich_stock_decision(r, history_map.get(r["ticker"]), regime=mkt["regime"], data_as_of=r.get("lastBarDate") or data_as_of)
+        enrich_stock_decision(r, history_map.get(r["ticker"]), regime=mkt["regime"], data_as_of=r.get("lastBarDate") or data_as_of, now=run_now)
+    data_freshness_by_market = build_data_freshness_by_market(results, now=run_now)
     breadth = compute_breadth(results)
     fast_regime = evaluate_fast_regime(history_map, breadth, mkt["regime"])
     print(f"Marktbreite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200")
@@ -301,6 +304,7 @@ def main():
         "regime_lights": regime_marks,
         "themeRadar": theme_radar,
         "coverageDiagnostics": coverage,
+        "dataFreshnessByMarket": data_freshness_by_market,
         "gexProxy": gex_proxy,
         "decisionSchemaVersion": DECISION_SCHEMA_VERSION,
         "warnings": list(WARNINGS),

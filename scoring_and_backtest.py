@@ -64,6 +64,8 @@ BACKTEST_MIN_CELL_N = 30
 BACKTEST_TRIM_FRACTION = 0.10
 BACKTEST_WALK_FORWARD_TEST_FRACTION = 0.30
 SHORT_HISTORY_TECH_DISPLAY_CAP = 49
+# P1 (2027): move already run before the next-day entry counts as "too late".
+BACKTEST_LATE_MOVE_PCT = 1.0
 
 
 def _signal_types(r: dict) -> list[str]:
@@ -159,6 +161,11 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
         if pd.isna(entry) or float(entry) <= 0:
             continue
         entry = float(entry)
+        # latePct: directed move from signal close to next-day entry open.
+        signal_close = float(c.iloc[pos])
+        if signal_close > 0:
+            e["latePct"] = round((entry / signal_close - 1.0) * 100.0 * e.get("dir", 1), 2)
+            e["isLate"] = bool(e["latePct"] > BACKTEST_LATE_MOVE_PCT)
         cost = BACKTEST_COST_PCT + (BACKTEST_SHORT_COST_PCT if e.get("dir", 1) < 0 else 0.0)
         bc = series(e.get("bench"))
         b_entry = None
@@ -276,6 +283,12 @@ def _breakdown(entries, key_fn):
                     "trimmedMeanEx": _trimmed_mean(values),
                     "hitEx": round(100.0 * sum(1 for v in values if v > 0) / len(values), 1),
                 })
+            late_values = [float(e["latePct"]) for e in group
+                           if isinstance(e.get("latePct"), (int, float))]
+            if late_values:
+                cell["latePctMean"] = round(sum(late_values) / len(late_values), 2)
+                cell["lateSharePct"] = round(
+                    100.0 * sum(1 for v in late_values if v > BACKTEST_LATE_MOVE_PCT) / len(late_values), 1)
             outcomes = [e.get(f"planOutcome{horizon}") for e in group if e.get(f"planOutcome{horizon}")]
             if outcomes:
                 cell["targetBeforeStopPct"] = round(100.0 * outcomes.count("ziel1_vor_stopp") / len(outcomes), 1)
@@ -293,6 +306,11 @@ def build_backtest(entries: list[dict]) -> dict:
     signals = {}
     for sig, es in groups.items():
         row = {"n": len(es), "first": min(e["date"] for e in es), "last": max(e["date"] for e in es), "dir": es[0].get("dir", 1)}
+        row["firstSeenAt"] = min((e.get("firstSeenAt") or e["date"]) for e in es)
+        late_all = [float(e["latePct"]) for e in es if isinstance(e.get("latePct"), (int, float))]
+        row["latePctMean"] = round(sum(late_all) / len(late_all), 2) if late_all else None
+        row["lateSharePct"] = (round(100.0 * sum(1 for v in late_all if v > BACKTEST_LATE_MOVE_PCT) / len(late_all), 1)
+                               if late_all else None)
         for h in BACKTEST_HORIZONS:
             rets = [v for v in (_directed_net(e, h) for e in es) if v is not None]
             exs = [v for v in (_directed_excess(e, h) for e in es) if v is not None]
@@ -397,11 +415,18 @@ def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL
     if not isinstance(entries, list):
         entries = []
 
+    for e in entries:
+        if e.get("date"):
+            e.setdefault("firstSeenAt", e["date"])
     latest: dict = {}
+    first_seen: dict = {}
     for e in entries:
         k = (e.get("ticker"), e.get("signal"))
         if k not in latest or e["date"] > latest[k]:
             latest[k] = e["date"]
+        seen = e.get("firstSeenAt") or e.get("date")
+        if seen and (k not in first_seen or seen < first_seen[k]):
+            first_seen[k] = seen
 
     new_cnt = 0
     for r in results:
@@ -423,7 +448,8 @@ def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL
             box = r.get("decisionBox") or {}
             targets = box.get("targets") or []
             entries.append({
-                "date": ds, "ticker": sym, "signal": sig, "bench": bsym,
+                "date": ds, "firstSeenAt": first_seen.get((sym, sig), ds),
+                "ticker": sym, "signal": sig, "bench": bsym,
                 "dir": -1 if sig in ("Short-Kandidat", "Setup:failed_reclaim_short") else 1,
                 "setupState": r.get("setupState"),
                 "regime": box.get("regime") or r.get("marketRegime"),

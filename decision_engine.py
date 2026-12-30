@@ -1357,6 +1357,26 @@ def compute_gex_proxy(symbol, spot, expiry, calls, puts, as_of=None):
     }
 
 
+def validate_gex_proxy(proxy):
+    """Additively validate a (possibly reused) GEX proxy dict in place.
+
+    Reused same-day snapshots keep their old keys; the cumulative flip is
+    taken from gammaFlipCumulative/gammaFlipApprox and checked against spot.
+    """
+    if not isinstance(proxy, dict):
+        return proxy
+    spot = _num(proxy.get("spot"))
+    flip = _num(proxy.get("gammaFlipCumulative")) or _num(proxy.get("gammaFlipApprox"))
+    if flip:
+        proxy.setdefault("gammaFlipCumulative", _round(flip))
+    dist = _round(_pct_change(flip, spot), 2) if (flip and spot) else None
+    valid = bool(dist is not None and abs(dist) <= GEX_FLIP_MAX_DIST_PCT)
+    proxy["gammaFlipDistPct"] = dist
+    proxy["gammaFlipValid"] = valid
+    proxy["gammaFlipApprox"] = _round(flip) if valid else None
+    return proxy
+
+
 def fetch_gex_proxies(symbols=("SPY", "QQQ")):
     if os.environ.get("ALPHAPULSE_GEX", "1") == "0":
         return {symbol: {"symbol": symbol, "available": False, "reason": "ALPHAPULSE_GEX=0", "observationOnly": True} for symbol in symbols}

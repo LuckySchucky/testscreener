@@ -23,6 +23,7 @@ from decision_engine import (
     load_theme_definitions,
     market_status,
     parse_group_message,
+    validate_gex_proxy,
 )
 from scoring_and_backtest import build_backtest, calibrate_scores, compute_score_breakdown, evaluate_signal_log
 from universe_and_market import (
@@ -659,6 +660,12 @@ class P1Tests(unittest.TestCase):
         if far.get("gammaFlipCumulative"):
             self.assertFalse(far["gammaFlipValid"])
             self.assertIsNone(far["gammaFlipApprox"])
+        # Reused old-style snapshot (only legacy keys) gets validated additively.
+        reused = validate_gex_proxy({"symbol": "SPY", "spot": 736.27, "gammaFlipApprox": 600.0})
+        self.assertEqual(reused["gammaFlipCumulative"], 600.0)
+        self.assertEqual(reused["gammaFlipDistPct"], -18.51)
+        self.assertFalse(reused["gammaFlipValid"])
+        self.assertIsNone(reused["gammaFlipApprox"])
 
     def test_backtest_first_seen_and_late_pct(self):
         closes = [100.0] * 30 + [100.0, 103.0] + [103.0] * 30

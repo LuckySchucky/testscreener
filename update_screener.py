@@ -12,7 +12,10 @@ from decision_engine import (
     compute_regime_marks,
     enrich_stock_decision,
     fetch_gex_proxies,
+    home_market_for_stock,
     load_theme_definitions,
+    market_status,
+    validate_gex_proxy,
 )
 from scoring_and_backtest import (
     apply_piotroski,
@@ -287,6 +290,23 @@ def main():
         key=lambda x: (x["is_core"], x.get("conviction_score", 0), x["total_score"]),
         reverse=True,
     )
+
+    # Export wiring (P1): guarantee the additive fields at the write point,
+    # independent of earlier enrichment passes or reused GEX snapshots.
+    data_freshness_by_market = build_data_freshness_by_market(results, now=run_now)
+    for r in results:
+        box = r.get("decisionBox")
+        if isinstance(box, dict) and "marketOpen" not in box:
+            home_market = r.get("homeMarket") or home_market_for_stock(r)
+            status = market_status(home_market, now=run_now)
+            box["homeMarket"] = home_market
+            box["marketOpen"] = status["open"]
+            box["marketStatus"] = status
+            r.setdefault("homeMarket", home_market)
+            r.setdefault("marketOpen", status["open"])
+    if isinstance(gex_proxy, dict):
+        gex_proxy = {k: validate_gex_proxy(v) if isinstance(v, dict) else v
+                     for k, v in gex_proxy.items()}
 
     payload = {
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),

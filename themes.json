@@ -23,7 +23,17 @@
     "IREN",
     "CLS",
     "COHR",
-    "SNDK"
+    "SNDK",
+    "ANT",
+    "SIVE.ST",
+    "SKHY"
+   ],
+   "keywords": [
+    "artificial intelligence",
+    "ai chip",
+    "gpu",
+    "data center",
+    "llm"
    ]
   },
   {
@@ -37,6 +47,11 @@
     "ARQQ",
     "LAES",
     "BTQ"
+   ],
+   "keywords": [
+    "quantum",
+    "qubit",
+    "quanten"
    ]
   },
   {
@@ -144,6 +159,12 @@
     "EOSE",
     "BE",
     "ENR.DE"
+   ],
+   "keywords": [
+    "solar",
+    "photovoltaic",
+    "battery storage",
+    "energiespeicher"
    ]
   },
   {
@@ -172,6 +193,250 @@
     "EQNR",
     "SLB",
     "HAL"
+   ],
+   "keywords": [
+    "oil price",
+    "crude",
+    "natural gas",
+    "opec",
+    "lng"
+   ]
+  },
+  {
+   "name": "Seltene Erden",
+   "description": "Rare-earth miners and processors",
+   "tickers": [
+    "MP",
+    "CRML",
+    "USAR",
+    "AREC",
+    "UUUU",
+    "METC",
+    "LYSCF",
+    "REMX"
+   ],
+   "keywords": [
+    "rare earth",
+    "seltene erden",
+    "neodymium",
+    "dysprosium",
+    "magnet"
+   ]
+  },
+  {
+   "name": "Uran",
+   "description": "Uranium miners and nuclear fuel",
+   "tickers": [
+    "CCJ",
+    "UEC",
+    "UUUU",
+    "LEU",
+    "DNN",
+    "NXE",
+    "URG"
+   ],
+   "keywords": [
+    "uranium",
+    "uran",
+    "yellowcake"
+   ]
+  },
+  {
+   "name": "Lithium",
+   "description": "Lithium miners and battery materials",
+   "tickers": [
+    "ALB",
+    "SQM",
+    "LAC",
+    "PLL",
+    "SGML",
+    "LIT"
+   ],
+   "keywords": [
+    "lithium",
+    "spodumene",
+    "brine"
+   ]
+  },
+  {
+   "name": "KI-Chips & Infrastruktur",
+   "description": "AI chips, servers, networking, power and cooling",
+   "tickers": [
+    "NVDA",
+    "AVGO",
+    "AMD",
+    "MU",
+    "SMCI",
+    "VRT",
+    "ANET",
+    "MRVL",
+    "CRDO",
+    "ALAB",
+    "ANT",
+    "SIVE.ST",
+    "SKHY"
+   ],
+   "keywords": [
+    "artificial intelligence",
+    "ai chip",
+    "gpu",
+    "data center",
+    "datacenter",
+    "hyperscaler",
+    "llm"
+   ]
+  },
+  {
+   "name": "Drohnen & Verteidigung",
+   "description": "Drones, defence and security",
+   "tickers": [
+    "AVAV",
+    "KTOS",
+    "RHM.DE",
+    "HAG.DE",
+    "LMT",
+    "NOC",
+    "RTX",
+    "GD",
+    "ONDS",
+    "R3NK.DE"
+   ],
+   "keywords": [
+    "drone",
+    "drohne",
+    "defence",
+    "defense",
+    "military",
+    "missile",
+    "pentagon",
+    "nato"
+   ]
+  },
+  {
+   "name": "Biotech & FDA",
+   "description": "Biotech, pharma and FDA catalysts",
+   "tickers": [
+    "LLY",
+    "NVO",
+    "VKTX",
+    "HIMS",
+    "BBIO",
+    "VRTX",
+    "ALKS",
+    "XBI"
+   ],
+   "keywords": [
+    "fda",
+    "phase 1",
+    "phase 2",
+    "phase 3",
+    "clinical trial",
+    "biotech",
+    "oncology"
+   ]
+  },
+  {
+   "name": "Krypto-Miner",
+   "description": "Crypto exchanges, brokers and miners",
+   "tickers": [
+    "COIN",
+    "HOOD",
+    "MSTR",
+    "MARA",
+    "RIOT",
+    "CLSK",
+    "BTDR",
+    "CIFR",
+    "WULF",
+    "HUT",
+    "IREN"
+   ],
+   "keywords": [
+    "bitcoin miner",
+    "crypto miner",
+    "hashrate",
+    "bitcoin"
+   ]
+  },
+  {
+   "name": "Raumfahrt & Satelliten",
+   "description": "Space, satellites and launch",
+   "tickers": [
+    "RKLB",
+    "RDW",
+    "ASTS",
+    "LUNR",
+    "SPCX",
+    "PL",
+    "BKSY"
+   ],
+   "keywords": [
+    "satellite",
+    "satellit",
+    "rocket",
+    "launch",
+    "spacex",
+    "raumfahrt"
+   ]
+  },
+  {
+   "name": "Robotik",
+   "description": "Robotics and automation",
+   "tickers": [
+    "ISRG",
+    "TER",
+    "ROK",
+    "CGNX",
+    "PATH",
+    "SYM"
+   ],
+   "keywords": [
+    "robotics",
+    "robotik",
+    "humanoid",
+    "automation"
+   ]
+  },
+  {
+   "name": "Halbleiter-Ausrüstung",
+   "description": "Semiconductor equipment",
+   "tickers": [
+    "ASML",
+    "AMAT",
+    "LRCX",
+    "KLAC",
+    "AEHR",
+    "AIXA.DE",
+    "SUSS.DE"
+   ],
+   "keywords": [
+    "semiconductor equipment",
+    "wafer",
+    "lithography",
+    "foundry"
+   ]
+  },
+  {
+   "name": "Stromnetz & Energieinfrastruktur",
+   "description": "Grid, power and energy infrastructure",
+   "tickers": [
+    "VRT",
+    "ETN",
+    "PWR",
+    "GEV",
+    "BE",
+    "CEG",
+    "VST",
+    "TLN",
+    "ENR.DE",
+    "PRY.MI"
+   ],
+   "keywords": [
+    "power grid",
+    "stromnetz",
+    "electricity demand",
+    "grid equipment",
+    "transformer"
    ]
   }
  ]

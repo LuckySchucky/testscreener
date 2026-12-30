@@ -5,6 +5,14 @@ import random
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 
+from decision_engine import (
+    DECISION_SCHEMA_VERSION,
+    assign_themes,
+    compute_regime_marks,
+    enrich_stock_decision,
+    fetch_gex_proxies,
+    load_theme_definitions,
+)
 from scoring_and_backtest import (
     apply_piotroski,
     calibrate_scores,
@@ -36,7 +44,6 @@ from universe_and_market import (
     enrich_top_candidates,
     evaluate_fast_regime,
     evaluate_market_regime,
-    evaluate_regime_lights,
     fetch_confirm_layer,
     fetch_intraday_layer,
     fetch_info_single,
@@ -44,6 +51,8 @@ from universe_and_market import (
     fill_isins,
     hist_ret_3m,
     is_previous_data_fresh,
+    load_extra_tickers,
+    load_theme_tickers,
     load_previous_data,
     mark_dynamic_focus_list,
     score_stock,
@@ -199,6 +208,13 @@ def main():
     calibrate_scores(results)
     for r in results:
         enrich_stock_scores_and_thesis(r, smallcap_set)
+    theme_definitions = load_theme_definitions()
+    theme_radar = assign_themes(results, theme_definitions)
+    regime_marks = compute_regime_marks(history_map)
+    data_as_of = datetime.now(timezone.utc).isoformat()
+    for r in results:
+        r["marketRegime"] = mkt["regime"]
+        enrich_stock_decision(r, history_map.get(r["ticker"]), regime=mkt["regime"], data_as_of=r.get("lastBarDate") or data_as_of)
     try:
         fetch_intraday_layer(results)
     except Exception as e:
@@ -207,10 +223,54 @@ def main():
         fetch_confirm_layer(results)
     except Exception as e:
         print(f"Confirm-Layer übersprungen: {e!r}")
+    # Refresh after intraday/confirm layers so retest confirmation is current.
+    theme_radar = assign_themes(results, theme_definitions)
+    for r in results:
+        enrich_stock_decision(r, history_map.get(r["ticker"]), regime=mkt["regime"], data_as_of=r.get("lastBarDate") or data_as_of)
     breadth = compute_breadth(results)
     fast_regime = evaluate_fast_regime(history_map, breadth, mkt["regime"])
     print(f"Marktbreite: {breadth['above50']} % über SMA50, {breadth['above200']} % über SMA200")
     sector_radar = build_sector_radar(results, top_n=8)
+    try:
+        alerts = build_alerts(results, prev_data, mkt["regime"], breadth)
+    except Exception as e:
+        print(f"Alerts nicht erzeugt: {e!r}")
+        alerts = []
+    alert_categories = {}
+    for alert in alerts:
+        parts = str(alert.get("key") or "").split("|")
+        if len(parts) >= 2:
+            alert_categories.setdefault(parts[1], []).append(parts[0])
+    for r in results:
+        r["alerted"] = r["ticker"] in alert_categories
+        r["alertCategories"] = alert_categories.get(r["ticker"], [])
+        if not r["alerted"] and not r.get("alertBlockReason"):
+            r["alertBlockReason"] = "Alert-Cap oder keine Kategorie erreicht"
+    result_tickers = {r["ticker"] for r in results}
+    coverage = {
+        "requested": len(tickers),
+        "withHistory": sum(1 for t in tickers if t in history_map),
+        "scored": len(results),
+        "missingHistory": sorted(t for t in tickers if t not in history_map),
+        "historyButNotScored": sorted(t for t in tickers if t in history_map and t not in result_tickers),
+        "missingFundamentals": sorted(r["ticker"] for r in results if not r.get("fundamentalAvailable")),
+        "extraTickers": {t: ("vorhanden" if t in result_tickers else "fehlend: keine Historie oder nicht bewertet") for t in load_extra_tickers()},
+        "themeTickersMissing": sorted(t for t in load_theme_tickers() if t not in result_tickers),
+    }
+    # Daily GEX proxy: reuse today's snapshot instead of hitting the free
+    # options endpoint on every hourly screener run.
+    prev_gex = prev_data.get("gexProxy") if isinstance(prev_data, dict) else None
+    today_utc = datetime.now(timezone.utc).date().isoformat()
+    if isinstance(prev_gex, dict) and prev_gex and all(
+        isinstance(v, dict) and str(v.get("asOf") or "")[:10] == today_utc and v.get("available")
+        for v in prev_gex.values()
+    ):
+        gex_proxy = prev_gex
+    else:
+        try:
+            gex_proxy = fetch_gex_proxies()
+        except Exception as e:
+            gex_proxy = {"available": False, "reason": f"GEX-Proxy übersprungen: {type(e).__name__}", "observationOnly": True}
     results.sort(
         key=lambda x: (x["is_core"], x.get("conviction_score", 0), x["total_score"]),
         reverse=True,
@@ -229,7 +289,11 @@ def main():
         "benchmarks": {"^GSPC": sp500_3m_ret, **bench_rets},
         "breadth": breadth,
         "fast_regime": fast_regime,
-        "regime_lights": evaluate_regime_lights(history_map),
+        "regime_lights": regime_marks,
+        "themeRadar": theme_radar,
+        "coverageDiagnostics": coverage,
+        "gexProxy": gex_proxy,
+        "decisionSchemaVersion": DECISION_SCHEMA_VERSION,
         "warnings": list(WARNINGS),
         "stocks": results,
     }
@@ -244,12 +308,11 @@ def main():
     except Exception as e:
         print(f"Rückblick-Log nicht aktualisiert: {e!r}")
     try:
-        alerts = build_alerts(results, prev_data, mkt["regime"], breadth)
         with open(ALERTS_FILE, "w", encoding="utf-8") as f:
             json.dump({"generated": datetime.now(timezone.utc).isoformat(), "alerts": alerts}, f, ensure_ascii=False, indent=1)
         print(f"Alerts erzeugt: {len(alerts)}")
     except Exception as e:
-        print(f"Alerts nicht erzeugt: {e!r}")
+        print(f"Alerts nicht gespeichert: {e!r}")
 
     short_cnt = sum(1 for r in results if r.get("isShortCandidate"))
     print(

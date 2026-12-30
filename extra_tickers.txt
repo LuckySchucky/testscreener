@@ -40,4 +40,18 @@ INVZ
 MVIS
 SMHN.DE
 R3NK.DE  # RENK Group, Yahoo-Symbol R3NK.DE (RENK.DE liefert 404)
-ANT  # AirNet Technology, Ausbruch +80 % Dez 2026, war nicht im Universum
+ANT  # Anthropic, PBC (NASDAQ), eigener Call, kurze Historie ehrlich kennzeichnen
+
+SIVE.ST  # Sivers Semiconductors
+
+SKHY  # SK hynix
+
+AREC  # American Resources
+
+PRY.MI  # Prysmian
+
+TKR  # Timken
+
+SHA0.DE  # Schaeffler
+
+KGS  # Kodiak Gas Services

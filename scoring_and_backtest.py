@@ -12,6 +12,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+from decision_engine import assess_stock_catalyst
 from universe_and_market import (
     SEC_HEADERS,
     SEC_PUBLISHER,
@@ -58,7 +59,11 @@ SIGNAL_KEEP_DAYS = 400
 # werden abgezogen. Shorts zahlen zusätzlich Leihgebühr-Schätzung.
 BACKTEST_COST_PCT = 0.20
 BACKTEST_SHORT_COST_PCT = 0.10
-BACKTEST_SCHEMA_VERSION = 3
+BACKTEST_SCHEMA_VERSION = 4
+BACKTEST_MIN_CELL_N = 30
+BACKTEST_TRIM_FRACTION = 0.10
+BACKTEST_WALK_FORWARD_TEST_FRACTION = 0.30
+SHORT_HISTORY_TECH_DISPLAY_CAP = 49
 
 
 def _signal_types(r: dict) -> list[str]:
@@ -80,6 +85,12 @@ def _signal_types(r: dict) -> list[str]:
             out.append("Kaufzone aktiv")
     if r.get("isShortCandidate"):
         out.append("Short-Kandidat")
+    setup_state = r.get("setupState")
+    if setup_state in ("vor_huerde", "basis_aufbau", "ausbruch_bestaetigt",
+                       "ausbruch_unbestaetigt", "pullback_aktiv", "retest_watch",
+                       "rueckeroberung", "extended", "fehlausbruch", "bodenbildung",
+                       "box_ausbruch_watch", "failed_reclaim_short"):
+        out.append(f"Setup:{setup_state}")
     if r.get("sec8kWarn"):
         out.append("8-K-Warnung")
     elif r.get("sec8kRecent"):
@@ -162,6 +173,35 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
                 continue
             gross = (float(c.iloc[pos + h]) / entry - 1.0) * 100.0
             ret = gross - cost  # Kosten immer abziehen (Long wie Short)
+            highs = series(e.get("ticker"), "High")
+            lows = series(e.get("ticker"), "Low")
+            if highs is not None and lows is not None and pos + h < len(highs):
+                window_high = highs.iloc[pos + 1:pos + h + 1]
+                window_low = lows.iloc[pos + 1:pos + h + 1]
+                direction = e.get("dir", 1)
+                favourable = ((float(window_high.max()) / entry - 1.0) * 100.0 if direction > 0
+                              else (1.0 - float(window_low.min()) / entry) * 100.0)
+                adverse = ((1.0 - float(window_low.min()) / entry) * 100.0 if direction > 0
+                           else (float(window_high.max()) / entry - 1.0) * 100.0)
+                e[f"mfe{h}"] = round(favourable, 2)
+                e[f"mae{h}"] = round(adverse, 2)
+                plan = e.get("plan") or {}
+                stop, target = plan.get("stop"), plan.get("target1")
+                if isinstance(stop, (int, float)) and isinstance(target, (int, float)):
+                    outcome = "offen"
+                    for day_high, day_low in zip(window_high.tolist(), window_low.tolist()):
+                        hit_target = day_high >= target if direction > 0 else day_low <= target
+                        hit_stop = day_low <= stop if direction > 0 else day_high >= stop
+                        if hit_target and hit_stop:
+                            outcome = "unklar_gleicher_tag"
+                            break
+                        if hit_target:
+                            outcome = "ziel1_vor_stopp"
+                            break
+                        if hit_stop:
+                            outcome = "stopp_vor_ziel1"
+                            break
+                    e[f"planOutcome{h}"] = outcome
             e[f"r{h}"] = round(ret, 2)
             e[f"r{h}Gross"] = round(gross, 2)
             e[f"r{h}Cost"] = round(cost, 2)
@@ -207,6 +247,44 @@ def _directed_excess(e: dict, h: int) -> float | None:
     return None
 
 
+def _trimmed_mean(values):
+    if not values:
+        return None
+    ordered = sorted(values)
+    cut = int(len(ordered) * BACKTEST_TRIM_FRACTION)
+    core = ordered[cut:len(ordered) - cut] if len(ordered) - 2 * cut > 0 else ordered
+    return round(sum(core) / len(core), 2)
+
+
+def _breakdown(entries, key_fn):
+    groups = defaultdict(list)
+    for entry in entries:
+        key = key_fn(entry)
+        if key:
+            groups[str(key)].append(entry)
+    output = {}
+    for key, group in sorted(groups.items()):
+        row = {"n": len(group)}
+        for horizon in BACKTEST_HORIZONS:
+            values = [v for v in (_directed_excess(e, horizon) for e in group) if v is not None]
+            cell = {"n": len(values), "minCellN": BACKTEST_MIN_CELL_N,
+                    "note": None if len(values) >= BACKTEST_MIN_CELL_N else "zu wenig Daten"}
+            if values:
+                cell.update({
+                    "meanEx": round(sum(values) / len(values), 2),
+                    "medianEx": round(statistics.median(values), 2),
+                    "trimmedMeanEx": _trimmed_mean(values),
+                    "hitEx": round(100.0 * sum(1 for v in values if v > 0) / len(values), 1),
+                })
+            outcomes = [e.get(f"planOutcome{horizon}") for e in group if e.get(f"planOutcome{horizon}")]
+            if outcomes:
+                cell["targetBeforeStopPct"] = round(100.0 * outcomes.count("ziel1_vor_stopp") / len(outcomes), 1)
+                cell["planOutcomes"] = {name: outcomes.count(name) for name in sorted(set(outcomes))}
+            row[f"h{horizon}"] = cell
+        output[key] = row
+    return output
+
+
 def build_backtest(entries: list[dict]) -> dict:
     import statistics
     groups: dict[str, list[dict]] = defaultdict(list)
@@ -221,9 +299,12 @@ def build_backtest(entries: list[dict]) -> dict:
             legacy = [e[f"r{h}"] * e.get("dir", 1) for e in es if f"r{h}" in e]
             n_gross = sum(1 for e in es if f"r{h}Gross" in e)
             cell = {"n": len(rets), "nGross": n_gross, "nLegacy": len(legacy)}
+            cell["minCellN"] = BACKTEST_MIN_CELL_N
+            cell["note"] = None if len(rets) >= BACKTEST_MIN_CELL_N else "zu wenig Daten"
             if rets:
                 cell["mean"] = round(sum(rets) / len(rets), 2)
                 cell["median"] = round(statistics.median(rets), 2)
+                cell["trimmedMean"] = _trimmed_mean(rets)
                 cell["hit"] = round(100.0 * sum(1 for x in rets if x > 0) / len(rets), 1)
             if exs:
                 cell["nEx"] = len(exs)
@@ -247,6 +328,23 @@ def build_backtest(entries: list[dict]) -> dict:
         "entries": len(entries),
         "signals": signals,
         "factors": factor_analysis(entries),
+        "breakdowns": {
+            "setupState": _breakdown(entries, lambda e: e.get("setupState")),
+            "regime": _breakdown(entries, lambda e: e.get("regime")),
+            "theme": _breakdown(entries, lambda e: e.get("themePrimary")),
+            "catalystStrength": _breakdown(entries, lambda e: e.get("catalystStrength")),
+            "alerted": _breakdown(entries, lambda e: "alerted" if e.get("alerted") else "not_alerted"),
+        },
+        "walkForward": _breakdown(
+            entries,
+            lambda e: "test" if e.get("date", "") >= sorted(x.get("date", "") for x in entries)[int(len(entries) * (1 - BACKTEST_WALK_FORWARD_TEST_FRACTION))] else "train"
+        ) if len(entries) >= 10 else {},
+        "limitations": [
+            "Survivorship Bias durch heutige Indexlisten bleibt möglich.",
+            "Alert-Caps erzeugen Auswahlbias; alerted/not_alerted getrennt ausweisen.",
+            "Bid/Ask, Spread, Slippage, Halt und Borrow sind nicht vollständig gemessen.",
+            "Zellen unter 30 Fällen sind nur Beobachtung.",
+        ],
         "methodik": "Einstieg Open Folgetag, Ausstieg Schluss h Tage nach Signal, "
                     f"Kosten {BACKTEST_COST_PCT:.2f}% Roundtrip (+{BACKTEST_SHORT_COST_PCT:.2f}% Short), "
                     "Cooldown 14 Tage je Ticker+Signal. v3: Richtung*Brutto-Kosten (Short-Fix); "
@@ -322,9 +420,29 @@ def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL
                 continue
             ds = d.strftime("%Y-%m-%d")
             bd = r.get("score_breakdown") or {}
+            box = r.get("decisionBox") or {}
+            targets = box.get("targets") or []
             entries.append({
                 "date": ds, "ticker": sym, "signal": sig, "bench": bsym,
-                "dir": -1 if sig == "Short-Kandidat" else 1,
+                "dir": -1 if sig in ("Short-Kandidat", "Setup:failed_reclaim_short") else 1,
+                "setupState": r.get("setupState"),
+                "regime": box.get("regime") or r.get("marketRegime"),
+                "themePrimary": r.get("themePrimary"),
+                "themes": r.get("themes") or [],
+                "catalystStrength": r.get("catalystStrength"),
+                "catalystCategory": r.get("catalystCategory"),
+                "alerted": bool(r.get("alerted")),
+                "alertCategories": r.get("alertCategories") or [],
+                "dataAsOf": box.get("dataAsOf") or r.get("lastBarDate"),
+                "plan": {
+                    "entryReference": box.get("entryReference"),
+                    "stop": box.get("stop"),
+                    "invalidation": box.get("invalidation"),
+                    "target1": targets[0]["price"] if targets else None,
+                    "target2": targets[1]["price"] if len(targets) > 1 else None,
+                    "crvTarget1": box.get("crvTarget1"),
+                    "decision": box.get("decision"),
+                },
                 "scores": {
                     "tech": r.get("tech_score"), "funda": r.get("funda_score"),
                     "conviction": r.get("conviction_score"),
@@ -865,8 +983,15 @@ def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
         catalyst += 22
     elif bu == "Aufbau":
         catalyst += 12
-    if item.get("newsCatalyst"):
+    assessment = item.get("catalystAssessment") or assess_stock_catalyst(item)
+    item["catalystAssessment"] = assessment
+    if assessment.get("strength") == "hard" and assessment.get("direction") == "positive" and not assessment.get("expired"):
         catalyst += 18
+    elif assessment.get("strength") == "hard" and assessment.get("direction") == "negative" and not assessment.get("expired"):
+        catalyst -= 18
+    elif assessment.get("strength") == "soft" and not assessment.get("expired"):
+        catalyst += 5
+    # Meinung/Aggregator/Social erzeugt bewusst keinen Boost.
     if item.get("sec8kRecent"):
         catalyst += (-10 if item.get("sec8kWarn") else 12)
     if item.get("latestUpgrade"):
@@ -972,10 +1097,17 @@ def calibrate_scores(results: list[dict]) -> None:
         "funda_score": lambda r: (r.get("revGrowth") or 0) + (r.get("profitMargin") or 0),
     }
     for key, tie in tiebreaks.items():
-        ranked = sorted(
-            (r for r in results if isinstance(r.get(key), (int, float))),
-            key=lambda r: (r[key], tie(r)),
-        )
+        eligible = []
+        for r in results:
+            if not isinstance(r.get(key), (int, float)):
+                continue
+            if key == "funda_score" and r.get("fundamentalAvailable") is False:
+                r[key + "_raw"] = r[key]
+                r[key] = 50
+                r["fundaScoreNeutralMissing"] = True
+                continue
+            eligible.append(r)
+        ranked = sorted(eligible, key=lambda r: (r[key], tie(r)))
         if len(ranked) < 50:
             continue
         n = len(ranked)
@@ -984,6 +1116,9 @@ def calibrate_scores(results: list[dict]) -> None:
             r[key + "_raw"] = r[key]
             r[key] = int(round(0.35 * r[key] + 0.65 * pct))
     for r in results:
+        if r.get("shortHistory") and isinstance(r.get("tech_score"), (int, float)):
+            r["tech_score"] = min(r["tech_score"], SHORT_HISTORY_TECH_DISPLAY_CAP)
+            r["techScoreCappedShortHistory"] = True
         if isinstance(r.get("tech_score"), (int, float)) and isinstance(r.get("funda_score"), (int, float)):
             r["total_score"] = round(r["tech_score"] * 0.6 + r["funda_score"] * 0.4, 1)
         for rr_key in ("rrRatio", "shortRrRatio", "swingRR"):

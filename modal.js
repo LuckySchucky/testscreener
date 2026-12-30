@@ -289,6 +289,96 @@ function renderChecklist(s, zones, dir = 'long') {
       `;
     }
 
+    function decisionFmt(v, suffix = '') {
+      if (v == null || v === '') return '—';
+      const n = Number(v);
+      return Number.isFinite(n) ? `${n.toLocaleString('de-DE', { maximumFractionDigits: 2 })}${suffix}` : escapeHtml(v);
+    }
+
+    function zoneText(z, currency) {
+      if (!z || typeof z !== 'object') return '—';
+      const bits = [`${decisionFmt(z.low)}–${decisionFmt(z.high)} ${currency || ''}`.trim()];
+      if (z.source) bits.push(escapeHtml(z.source));
+      if (z.touches != null) bits.push(`${z.touches} Berührung(en)`);
+      if (z.distPct != null) bits.push(`${decisionFmt(z.distPct, ' %')} Abstand`);
+      if (z.widthAtr != null) bits.push(`${decisionFmt(z.widthAtr, ' ATR')} breit`);
+      return bits.join(' · ');
+    }
+
+    function renderDecisionBox(s) {
+      const boxEl = document.getElementById('mDecisionBox');
+      if (!boxEl) return;
+      const box = s.decisionBox && typeof s.decisionBox === 'object' ? s.decisionBox : null;
+      if (!box) {
+        boxEl.innerHTML = '<div class="decision-head"><span>Entscheidungsbox</span><strong>Für diesen Datenstand noch nicht vorhanden</strong></div><div class="decision-note">Scores und Legacy-Zonen sind nur Beobachtung. Nach dem nächsten Screener-Lauf erscheinen Setup-Zustand, Trigger, Invalidierung, Stopp, Ziel-Leiter und CRV hier.</div>';
+        return;
+      }
+      const cur = s.currency || '';
+      const entry = box.entryZoneLow != null && box.entryZoneHigh != null && Number(box.entryZoneLow) !== Number(box.entryZoneHigh)
+        ? `${decisionFmt(box.entryZoneLow)}–${decisionFmt(box.entryZoneHigh)} ${cur}`
+        : `${decisionFmt(box.entryZoneLow)} ${cur}`;
+      const targets = Array.isArray(box.targets) ? box.targets : [];
+      const targetText = targets.length
+        ? targets.map((t, i) => `Ziel ${i + 1}: ${escapeHtml(t.label || 'Struktur')} ${decisionFmt(t.price)} ${cur}${t.kind && t.kind !== 'structure' ? ' (nur Kontext)' : ''}`).join('<br>')
+        : 'Kein Struktur-Ziel – Analystenziele sind nur Kontext';
+      const catalyst = box.catalyst && typeof box.catalyst === 'object' ? box.catalyst : {};
+      const catalystText = catalyst.strength && catalyst.strength !== 'none'
+        ? `${catalyst.strength} · ${catalyst.category || ''} · ${catalyst.direction || ''}${catalyst.source ? ' · ' + catalyst.source : ''}${catalyst.date ? ' · ' + catalyst.date : ''}${catalyst.expired ? ' · abgelaufen' : ''}`
+        : 'Kein harter Katalysator erkannt';
+      const ema = s.emaLevels && typeof s.emaLevels === 'object' ? s.emaLevels : {};
+      const emaText = ['ema20', 'ema50', 'ema100', 'ema200'].map(k => {
+        const item = ema[k] && typeof ema[k] === 'object' ? ema[k] : { value: ema[k] };
+        return `${k.toUpperCase()} ${decisionFmt(item.value)}${item.proxy ? ' (' + item.proxy + '-Proxy)' : ''}`;
+      }).join(' · ');
+      const clusters = (s.emaClusters || []).map(c => `${c.label || c.type || 'Cluster'} ${decisionFmt(c.low)}–${decisionFmt(c.high)}`).join(' · ');
+      const weekly = s.weeklyBottom && typeof s.weeklyBottom === 'object' ? s.weeklyBottom : {};
+      const longTermMarks = Array.isArray(s.longTermMarks) ? s.longTermMarks : [];
+      const longTermText = longTermMarks.map(m => `${m.source || m.type || 'Marke'} ${decisionFmt(m.price)}${m.distPct != null ? ' (' + decisionFmt(m.distPct, ' %') + ')' : ''}`).join(' · ');
+      const base = s.baseBreakout && typeof s.baseBreakout === 'object' ? s.baseBreakout : {};
+      const dataDate = box.dataAsOf || s.lastBarDate || '';
+      let dataAge = '';
+      const parsedDate = dataDate ? new Date(dataDate) : null;
+      if (parsedDate && !Number.isNaN(parsedDate.getTime())) {
+        const days = Math.max(0, Math.floor((Date.now() - parsedDate.getTime()) / 86400000));
+        dataAge = ` · Alter ${days} Tag(e)`;
+      }
+      const rows = [
+        ['Entscheidung', box.decision || 'Beobachten'],
+        ['Setup-Zustand', box.setupLabel || s.setupStateLabel || box.setupState || '—'],
+        ['Bestätigung', box.confirmation || '—'],
+        ['Einstieg / Trigger-Zone', entry],
+        ['Trigger-Bedingung', box.trigger || box.conversionCondition || '—'],
+        ['Umwandlung Watch → Setup', box.conversionCondition || '—'],
+        ['Invalidierung', `${decisionFmt(box.invalidation)} ${cur}`],
+        ['Stopp', `${decisionFmt(box.stop)} ${cur} · ${decisionFmt(box.stopDistAtr, ' ATR')} · ${decisionFmt(box.stopDistPct, ' %')}`],
+        ['Ziel-Leiter', targetText],
+        ['CRV Ziel 1 / 2', `1:${decisionFmt(box.crvTarget1)} / 1:${decisionFmt(box.crvTarget2)}${box.crvTarget1Raw != null && box.crvTarget1Raw !== box.crvTarget1 ? ` (roh Ziel 1: 1:${decisionFmt(box.crvTarget1Raw)}, Anzeige gedeckelt)` : ''}`],
+        ['Risiko / Horizont', `max. ${decisionFmt(box.riskPctDepot, ' %')} Depot · ≈ ${box.sharesPer100Risk ?? '—'} Stück je 100 ${cur} Risiko · ${box.horizon || 'Swing'}`],
+        ['Nahe Hürde', zoneText(s.nearBreakoutZone, cur)],
+        ['Nahe Unterstützung', zoneText(s.nearSupportZone, cur)],
+        ['EMA / Cluster', `${emaText}${clusters ? ' · ' + clusters : ''}`],
+        ['Wochenboden', weekly.higherLows != null ? `${weekly.confirmed ? 'bestätigt' : (weekly.higherLows ? 'höhere Tiefs, Trigger offen' : 'keine höheren Tiefs')}${weekly.intermediateHigh ? ' · Zwischenhoch ' + decisionFmt(weekly.intermediateHigh) : ''}${weekly.trigger ? ' · ' + weekly.trigger : ''}` : '—'],
+        ['Langfrist-Marken', `${s.longTermRegime || '—'}${longTermText ? ' · ' + longTermText : ''}${s.longTermNote ? ' · ' + s.longTermNote : ''}`],
+        ['Basis / Ausbruch', base.state ? `${base.state}${base.baseLow ? ' · Basis ' + decisionFmt(base.baseLow) + '–' + decisionFmt(base.baseHigh) : ''}${base.rangePct != null ? ' · Spanne ' + decisionFmt(base.rangePct, ' %') : ''}${base.volumeBuildRatio != null ? ' · Volumenaufbau ' + decisionFmt(base.volumeBuildRatio, 'x') : ''}` : '—'],
+        ['Katalysator', catalystText],
+        ['Themen', (box.themes || s.themes || []).join(', ') || '—'],
+        ['Temporäres Thema', s.temporaryTheme ? `${s.temporaryTheme.theme || 'Gruppenlauf'} · Breite ${decisionFmt(s.temporaryTheme.breadthPct, ' %')} · Leader ${s.temporaryTheme.leader || '—'} · eigene Bewegung ${decisionFmt(s.groupMovePct, ' %')}` : '—'],
+        ['Regime', box.regime || '—'],
+        ['Datenstand / Qualität', `${dataDate || '—'}${dataAge} · Qualität ${s.dataQuality ?? '—'} % · Historie ${box.historyBars ?? s.historyBars ?? '—'} Kerzen${box.shortHistory || s.shortHistory ? ' · kurze Historie' : ''}`],
+        ['Fehlende Fundamentaldaten', (s.missingFundamentals || []).join(', ') || 'keine gemeldet'],
+        ['Alert-Status', s.alerted ? `alertiert (${(s.alertCategories || []).join(', ')})` : (s.alertBlockReason || 'nicht alertiert')],
+      ];
+      const blockers = box.blockers || s.setupBlockers || [];
+      const warnings = box.warnings || s.setupWarnings || [];
+      boxEl.innerHTML = `
+        <div class="decision-head"><span>Entscheidungsbox</span><strong class="${box.actionable ? 'bt-pos' : (box.setupState === 'extended' ? 'bt-neg' : '')}">${escapeHtml(box.decision || 'Beobachten')}</strong></div>
+        <div class="decision-grid">${rows.map(([k, v]) => `<div class="decision-item"><span>${escapeHtml(k)}</span><strong>${k === 'Ziel-Leiter' ? v : escapeHtml(v)}</strong></div>`).join('')}</div>
+        ${blockers.length ? `<div class="decision-blockers"><strong>Blocker:</strong> ${blockers.map(escapeHtml).join(' · ')}</div>` : ''}
+        ${warnings.length ? `<div class="decision-warnings"><strong>Warnungen:</strong> ${warnings.map(escapeHtml).join(' · ')}</div>` : ''}
+        ${catalyst.reason ? `<div class="decision-note">Katalysator-Einordnung: ${escapeHtml(catalyst.reason)}</div>` : ''}
+        <div class="decision-note">${escapeHtml(box.note || 'Paper-/Beobachtungslogik, kein bewiesener Edge und kein Anlagerat.')}</div>`;
+    }
+
     function renderModalContent() {
       const s = currentModalStock;
       if (!s) return;
@@ -301,8 +391,14 @@ function renderChecklist(s, zones, dir = 'long') {
 
       const verdict = getScoreVerdict(s, tech, funda, zones, modalDirection);
       const verdictEl = document.getElementById('mVerdict');
-      verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
-      verdictEl.textContent = verdict.text;
+      if (s.decisionBox) {
+        verdictEl.className = 'verdict-banner' + (s.decisionBox.actionable ? '' : (s.setupState === 'extended' || s.setupState === 'fehlausbruch' ? ' danger' : ' warn'));
+        verdictEl.textContent = `${s.decisionBox.decision || 'Beobachten'} · ${s.decisionBox.setupLabel || s.setupStateLabel || ''} · Bestätigung: ${s.decisionBox.confirmation || '—'}`;
+      } else {
+        verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
+        verdictEl.textContent = verdict.text;
+      }
+      renderDecisionBox(s);
       renderInvestmentThesis(s);
       renderScoreBreakdown(s);
 
@@ -387,8 +483,10 @@ function renderChecklist(s, zones, dir = 'long') {
       document.getElementById('mMetrics').innerHTML = `
         <div class="metric-item"><span>Aktueller Kurs</span><strong>${s.price ?? '—'} ${s.currency}</strong></div>
         <div class="metric-item"><span>Tech (Timing) / Funda (Qualität)</span><strong>${tech} / ${funda}</strong></div>
-        <div class="metric-item"><span>Kursziel 1 / 2 (Long)</span><strong>${s.t1 != null ? s.t1 + ' (+' + s.t1Pct + '%) / ' + s.t2 + ' (+' + s.t2Pct + '%)' : '—'}</strong></div>
-        <div class="metric-item"><span>Basis der Ziele</span><strong>${s.t1Basis || '—'} / ${s.t2Basis || '—'}</strong></div>
+        <div class="metric-item"><span>Struktur-Ziel 1 / 2</span><strong>${s.t1 != null ? s.t1 + ' (+' + s.t1Pct + '%)' + (s.t2 != null ? ' / ' + s.t2 + ' (+' + s.t2Pct + '%)' : '') : 'kein Struktur-Ziel 1'}</strong></div>
+        <div class="metric-item"><span>Basis der Ziele</span><strong>${escapeHtml(s.t1Basis || '—')}${s.t2Basis ? ' / ' + escapeHtml(s.t2Basis) : ''}</strong></div>
+        <div class="metric-item"><span>Setup / Entscheidung</span><strong>${escapeHtml(s.setupStateLabel || '—')} · ${escapeHtml(s.decisionBox?.decision || '—')}</strong></div>
+        <div class="metric-item"><span>Datenqualität / Historie</span><strong>${s.dataQuality ?? '—'} % · ${s.historyBars ?? '—'} Kerzen${s.shortHistory ? ' · kurz' : ''}</strong></div>
         <div class="metric-item"><span>Seltenheit (Gesamtscore)</span><strong>Top ${s.rarityTop ?? '—'} %</strong></div>
         <div class="metric-item"><span>Analystenziel Ø (Spanne)</span><strong>${s.targetMean != null ? s.targetMean + ' (' + (s.targetLow ?? '—') + '–' + (s.targetHigh ?? '—') + ')' : '—'}</strong></div>
         <div class="metric-item"><span>ATR (14) / Volatilität %</span><strong>${zones.atrVal ?? '—'} / ${zones.atrPct ?? '—'}%</strong></div>

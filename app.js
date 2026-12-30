@@ -5,6 +5,12 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
 
     let allStocks = [];
     let sectorRadarList = [];
+    let themeRadarList = [];
+    let temporaryThemeList = [];
+    let regimeMarks = {};
+    let coverageDiagnostics = null;
+    let gexProxy = null;
+    let decisionSchemaVersion = null;
     let currentFilteredStocks = [];
     let marketRegimeLabel = '—';
     let eurUsdRate = 1.08;
@@ -37,6 +43,8 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
     let onlyTopConviction = false;
     let onlyEventCatalyst = false;
     let onlyNoRisk = false;
+    let onlyActionableDecision = false;
+    const selectedSetupStates = new Set();
     let activePreset = null;
     let sortKey = 'tech_score';
     let sortAsc = false;
@@ -56,6 +64,11 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
     const RATINGS = ['kaufen', 'halten', 'verkaufen'];
     const STRATEGIES = ['Wachstum', 'Turnaround', 'Cashflow', 'Dividende'];
     const AKTIONEN = [
+      { key: 'Long-Setup', cls: 'act-go', hint: 'Entscheidungsbox: Bestätigung, Stopp, Ziel und CRV vorhanden' },
+      { key: 'Short-Setup', cls: 'act-avoid', hint: 'Entscheidungsbox: Short nur mit Bestätigung, Stopp, Ziel und CRV' },
+      { key: 'Trigger abwarten', cls: 'act-wait', hint: 'Vor Hürde/Basis/Box: noch keine Bestätigung' },
+      { key: 'Pullback abwarten', cls: 'act-wait', hint: 'Retest/Pullback-Bedingung noch nicht erfüllt' },
+      { key: 'Nicht jagen', cls: 'act-avoid', hint: 'Extended oder Fehlausbruch: kein frischer Einstieg' },
       { key: 'Kaufzone aktiv', cls: 'act-go', hint: 'Kaufsignal und Kurs höchstens 3 % über Kaufzone 1' },
       { key: 'Rücksetzer abwarten', cls: 'act-wait', hint: 'Kaufsignal, aber Kurs mehr als 3 % über Kaufzone 1' },
       { key: 'Bodenbildung', cls: 'act-base', hint: 'Boden-Check: Kurs stabilisiert sich, Bestätigung abwarten' },
@@ -66,7 +79,18 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       { key: 'Meiden', cls: 'act-avoid', hint: 'Verkaufssignal ohne Trendbestätigung' }
     ];
 
+    function escapeHtml(v) {
+      return String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    }
+
     function computeAktion(s) {
+      const box = s.decisionBox && typeof s.decisionBox === 'object' ? s.decisionBox : null;
+      const state = String(s.setupState || box?.setupState || '');
+      if (box?.actionable) return box.direction === 'short' ? 'Short-Setup' : 'Long-Setup';
+      if (state === 'extended' || state === 'fehlausbruch') return 'Nicht jagen';
+      if (['vor_huerde', 'basis_aufbau', 'box_ausbruch_watch', 'ausbruch_unbestaetigt'].includes(state)) return 'Trigger abwarten';
+      if (state === 'retest_watch') return 'Pullback abwarten';
+      if (state === 'bodenbildung') return 'Bodenbildung';
       const status = String(s.status || '');
       const rating = String(s.rating || '');
       const dist = Number(s.distBuyZone1Pct);
@@ -104,6 +128,20 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       const p = Number(s.price);
       const empty = { t1: null, t2: null, t1Pct: null, t2Pct: null, t1Basis: '', t2Basis: '' };
       if (!(p > 0)) return empty;
+      const ladder = Array.isArray(s.targetLadder) ? s.targetLadder : (Array.isArray(s.decisionBox?.targets) ? s.decisionBox.targets : []);
+      if (ladder.length) {
+        const structure = ladder.filter(t => t && t.kind === 'structure' && Number(t.price) > p);
+        const context = ladder.filter(t => t && t.kind !== 'structure' && Number(t.price) > p);
+        if (!structure.length) return empty;
+        const first = structure[0];
+        const second = structure[1] || context[0] || null;
+        const pct = v => Math.round(((Number(v) / p) - 1) * 1000) / 10;
+        return {
+          t1: Number(first.price), t2: second ? Number(second.price) : null,
+          t1Pct: pct(first.price), t2Pct: second ? pct(second.price) : null,
+          t1Basis: first.label || 'Struktur', t2Basis: second ? (second.label || 'Struktur') : ''
+        };
+      }
       const atr = Number(s.atr14) > 0 ? Number(s.atr14) : p * 0.03;
       const hi52 = Number(s.high52w);
       const sz = Number(s.sellZoneMid);
@@ -170,7 +208,8 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         safeEntryToggle: safeCountCache,
         noRiskToggle: allStocks.filter(s => hasNoEventOrBurnRisk(s)).length,
         outperformToggle: allStocks.filter(s => s.rs3m != null && s.rs3m > 0).length,
-        nearZoneToggle: allStocks.filter(s => s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 3.0).length
+        nearZoneToggle: allStocks.filter(s => s.distBuyZone1Pct != null && s.distBuyZone1Pct <= 3.0).length,
+        decisionToggle: allStocks.filter(s => s.decisionBox?.actionable).length
       };
       Object.entries(counts).forEach(([id, n]) => {
         const btn = document.getElementById(id);
@@ -590,6 +629,55 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         catalyst_event_labels: Array.isArray(s.catalyst_event_labels) ? s.catalyst_event_labels : [],
         conviction_score: s.conviction_score != null ? Number(s.conviction_score) : null,
         investment_thesis: Array.isArray(s.investment_thesis) ? s.investment_thesis : [],
+        decisionBox: (s.decisionBox && typeof s.decisionBox === 'object') ? s.decisionBox : null,
+        setupState: s.setupState ? String(s.setupState) : null,
+        setupStateLabel: s.setupStateLabel ? String(s.setupStateLabel) : null,
+        setupBlockers: Array.isArray(s.setupBlockers) ? s.setupBlockers : [],
+        setupWarnings: Array.isArray(s.setupWarnings) ? s.setupWarnings : [],
+        confirmationMissing: s.confirmationMissing || null,
+        conversionCondition: s.conversionCondition || null,
+        targetLadder: Array.isArray(s.targetLadder) ? s.targetLadder : [],
+        crvTarget1: s.crvTarget1 != null ? Number(s.crvTarget1) : null,
+        crvTarget1Raw: s.crvTarget1Raw != null ? Number(s.crvTarget1Raw) : null,
+        crvTarget2: s.crvTarget2 != null ? Number(s.crvTarget2) : null,
+        crvTarget2Raw: s.crvTarget2Raw != null ? Number(s.crvTarget2Raw) : null,
+        nearBreakoutZone: s.nearBreakoutZone || null,
+        nearSupportZone: s.nearSupportZone || null,
+        emaLevels: s.emaLevels || null,
+        emaClusters: Array.isArray(s.emaClusters) ? s.emaClusters : [],
+        weeklyBottom: s.weeklyBottom || null,
+        longTermMarks: s.longTermMarks || null,
+        longTermRegime: s.longTermRegime || null,
+        longTermNote: s.longTermNote || null,
+        baseBreakout: s.baseBreakout || null,
+        catalystAssessment: s.catalystAssessment || null,
+        catalystStrength: s.catalystStrength || null,
+        catalystDirection: s.catalystDirection || null,
+        catalystCategory: s.catalystCategory || null,
+        themes: Array.isArray(s.themes) ? s.themes : [],
+        themePrimary: s.themePrimary || null,
+        temporaryTheme: s.temporaryTheme || null,
+        groupMovePct: s.groupMovePct != null ? Number(s.groupMovePct) : null,
+        themeBreadthPct: s.themeBreadthPct != null ? Number(s.themeBreadthPct) : null,
+        dataQuality: s.dataQuality != null ? Number(s.dataQuality) : null,
+        dataIssues: Array.isArray(s.dataIssues) ? s.dataIssues : [],
+        historyBars: s.historyBars != null ? Number(s.historyBars) : null,
+        shortHistory: Boolean(s.shortHistory),
+        lastBarDate: s.lastBarDate || null,
+        historyStartDate: s.historyStartDate || null,
+        fundamentalAvailable: s.fundamentalAvailable,
+        missingFundamentals: Array.isArray(s.missingFundamentals) ? s.missingFundamentals : [],
+        coverageStatus: s.coverageStatus || null,
+        alerted: Boolean(s.alerted),
+        alertCategories: Array.isArray(s.alertCategories) ? s.alertCategories : [],
+        alertEligible: Boolean(s.alertEligible),
+        alertBlockReason: s.alertBlockReason || null,
+        extendedGeneral: Boolean(s.extendedGeneral),
+        srZonesEnriched: Array.isArray(s.srZonesEnriched) ? s.srZonesEnriched : [],
+        gapZones: Array.isArray(s.gapZones) ? s.gapZones : [],
+        weeklyZones: Array.isArray(s.weeklyZones) ? s.weeklyZones : [],
+        ret5d: s.ret5d != null ? Number(s.ret5d) : null,
+        ret20d: s.ret20d != null ? Number(s.ret20d) : null,
         piotroski: s.piotroski || null,
         athDistPct: s.athDistPct != null ? Number(s.athDistPct) : null,
         maxDD10y: s.maxDD10y != null ? Number(s.maxDD10y) : null,
@@ -605,6 +693,15 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       if (base.atr14 == null) base.atr14 = z.atrVal;
       if (base.atrPct == null) base.atrPct = z.atrPct;
       if (base.maxSuggestedLeverage == null) base.maxSuggestedLeverage = z.maxLev;
+      if (base.decisionBox) {
+        base.legacyDistBuyZone1Pct = base.distBuyZone1Pct;
+        const entryHigh = Number(base.decisionBox.entryZoneHigh);
+        if (base.price > 0 && entryHigh > 0) {
+          base.distBuyZone1Pct = Math.round(((base.price / entryHigh) - 1) * 1000) / 10;
+        }
+        if (base.crvTarget1 != null) base.rrRatio = base.crvTarget1;
+        if (base.decisionBox.stop != null) base.stopLoss = Number(base.decisionBox.stop);
+      }
       return base;
     }
 
@@ -644,6 +741,58 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       });
     }
 
+    function renderMarketContext() {
+      const bar = document.getElementById('marketContextBar');
+      if (!bar) return;
+      const chips = [];
+      const regimeOrder = ['US', 'NASDAQ', 'DE'];
+      regimeOrder.forEach(key => {
+        const r = regimeMarks && regimeMarks[key];
+        if (!r) return;
+        const label = r.label || key;
+        const detail = r.price != null
+          ? `${r.price} · Hürde ${r.hurdle ?? '—'} · Support ${r.support ?? '—'} · Pivot ${r.pivot ?? '—'}`
+          : (r.note || 'keine Daten');
+        chips.push(`<span class="radar-chip" title="${escapeHtml(r.note || 'Anzeige/Backtest-Bedingung, kein hartes Gate')}">${escapeHtml(label)}: ${escapeHtml(r.state || 'unbekannt')} <span class="radar-meta">${escapeHtml(detail)}</span></span>`);
+      });
+      const activeThemes = (themeRadarList || []).filter(t => t.state === 'aktiv').slice(0, 4);
+      activeThemes.forEach(t => {
+        const leaders = (t.leaders || []).slice(0, 3).map(x => x.ticker).join(', ');
+        chips.push(`<button class="radar-chip ${selectedThemes.has(t.name) ? 'active' : ''}" data-market-theme="${escapeHtml(t.name)}" title="${escapeHtml(t.decision || '')}">Thema aktiv: ${escapeHtml(t.name)} <span class="radar-meta">Breite ${t.breadthPct ?? '—'}% · Ø5T ${t.avgRet5Pct ?? '—'}%${leaders ? ' · ' + escapeHtml(leaders) : ''}</span></button>`);
+      });
+      (temporaryThemeList || []).slice(0, 2).forEach(t => {
+        chips.push(`<span class="radar-chip" title="${escapeHtml(t.decision || '')}">Gruppenlauf: ${escapeHtml(t.theme || 'temporär')} <span class="radar-meta">${t.memberCount || 0} Werte · Breite ${t.breadthPct ?? '—'}% · Leader ${escapeHtml(t.leader || '—')}</span></span>`);
+      });
+      if (gexProxy && typeof gexProxy === 'object') {
+        Object.values(gexProxy).forEach(g => {
+          if (!g || typeof g !== 'object') return;
+          const detail = g.available
+            ? `Call-Wall ${g.callWall ?? '—'} · Put-Wall ${g.putWall ?? '—'} · Flip≈${g.gammaFlipApprox ?? '—'}`
+            : (g.reason || 'nicht verfügbar');
+          chips.push(`<span class="radar-chip" title="${escapeHtml(g.warning || g.method || 'Nur Beobachtung')}">GEX-Proxy ${escapeHtml(g.symbol || '')}: <span class="radar-meta">${escapeHtml(detail)}</span></span>`);
+        });
+      }
+      if (coverageDiagnostics) {
+        const extra = coverageDiagnostics.extraTickers || {};
+        const missingExtra = Object.entries(extra).filter(([, v]) => String(v).startsWith('fehlend')).map(([k]) => k);
+        const missingHist = coverageDiagnostics.missingHistory || [];
+        chips.push(`<span class="radar-chip" title="${escapeHtml(missingHist.slice(0, 30).join(', '))}">Coverage: ${coverageDiagnostics.scored ?? allStocks.length}/${coverageDiagnostics.requested ?? '—'} <span class="radar-meta">${missingExtra.length ? 'fehlend: ' + escapeHtml(missingExtra.join(', ')) : 'Extra-Ticker vorhanden'}</span></span>`);
+      }
+      if (!chips.length) { bar.classList.remove('visible'); bar.innerHTML = ''; return; }
+      bar.classList.add('visible');
+      bar.innerHTML = `<span class="radar-title">Markt &amp; Themen</span>` + chips.join('');
+      bar.querySelectorAll('[data-market-theme]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          clearActivePreset();
+          const name = btn.dataset.marketTheme;
+          if (selectedThemes.has(name)) selectedThemes.delete(name); else selectedThemes.add(name);
+          syncThemeChips();
+          renderMarketContext();
+          render();
+        });
+      });
+    }
+
     function populateSectors() {
       const sel = document.getElementById('sectorSelect');
       const sectors = [...new Set(allStocks.map(s => s.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -678,12 +827,19 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         safeCountCache = null;
         computeRarity();
         sectorRadarList = Array.isArray(json.sector_radar) ? json.sector_radar : [];
+        themeRadarList = Array.isArray(json.themeRadar) ? json.themeRadar : [];
+        temporaryThemeList = Array.isArray(json.themeRadarTemporary) ? json.themeRadarTemporary : [];
+        regimeMarks = (json.regime_lights && typeof json.regime_lights === 'object') ? json.regime_lights : {};
+        coverageDiagnostics = json.coverageDiagnostics || null;
+        gexProxy = json.gexProxy || null;
+        decisionSchemaVersion = json.decisionSchemaVersion ?? null;
         marketRegimeLabel = json.market_regime || '—';
         if (Number(json.eur_usd) > 0.5) eurUsdRate = Number(json.eur_usd);
         if (Number(json.eur_hkd) > 1) eurHkdRate = Number(json.eur_hkd);
         loadThemes();
         updateRegimeCard();
         renderSectorRadar();
+        renderMarketContext();
         const benchText = json.benchmark_mom3m != null ? ` · S&P 3M: ${json.benchmark_mom3m > 0 ? '+' : ''}${json.benchmark_mom3m}%` : '';
         const regText = json.market_regime ? ` · Markt: ${json.market_regime}` : '';
         statusEl.textContent = 'Stand: ' + formatUpdatedAt(json.updated_at) + ` · ${allStocks.length} Werte` + regText + benchText;
@@ -802,6 +958,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       document.querySelectorAll('.rg-pill').forEach(btn => btn.classList.toggle('active', selectedRegions.has(btn.dataset.val)));
       document.querySelectorAll('.st-pill').forEach(btn => btn.classList.toggle('active', selectedStatuses.has(btn.dataset.val)));
       document.querySelectorAll('.tg-pill').forEach(btn => btn.classList.toggle('active', selectedTags.has(btn.dataset.val)));
+      document.querySelectorAll('.setup-state-pill').forEach(btn => btn.classList.toggle('active', selectedSetupStates.has(btn.dataset.val)));
     }
 
     function syncToggleClasses() {
@@ -825,6 +982,8 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       if (mqNrEl) mqNrEl.classList.toggle('active', onlyNoRisk);
       document.getElementById('outperformToggle').classList.toggle('active', onlyOutperformers);
       document.getElementById('nearZoneToggle').classList.toggle('active', onlyNearZone1);
+      const decisionBtn = document.getElementById('decisionToggle');
+      if (decisionBtn) decisionBtn.classList.toggle('active', onlyActionableDecision);
     }
 
     function bindPillClicks(selector, targetSet) {
@@ -876,12 +1035,22 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         return `<button class="pill tg-pill" data-val="${t}">${t} <span class="count">${count}</span></button>`;
       }).join('');
 
+      const setupStateBox = document.getElementById('setupStateFilters');
+      if (setupStateBox) {
+        const states = [...new Map(allStocks.filter(s => s.setupState).map(s => [s.setupState, s.setupStateLabel || s.setupState])).entries()];
+        setupStateBox.innerHTML = states.map(([state, label]) => {
+          const count = allStocks.filter(s => s.setupState === state).length;
+          return `<button class="pill setup-state-pill" data-val="${escapeHtml(state)}">${escapeHtml(label)} <span class="count">${count}</span></button>`;
+        }).join('');
+      }
+
       bindPillClicks('.r-pill', selectedRatings);
       bindPillClicks('.stg-pill', selectedStrategies);
       bindPillClicks('.act-pill', selectedActions);
       bindPillClicks('.rg-pill', selectedRegions);
       bindPillClicks('.st-pill', selectedStatuses);
       bindPillClicks('.tg-pill', selectedTags);
+      bindPillClicks('.setup-state-pill', selectedSetupStates);
     }
 
 
@@ -920,6 +1089,8 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       if (onlyNoRisk) chips.push({ label: 'Ohne Earnings ≤7T & Cash-Burn', clear: () => { onlyNoRisk = false; } });
       if (onlyOutperformers) chips.push({ label: 'RS 3M > 0', clear: () => { onlyOutperformers = false; } });
       if (onlyNearZone1) chips.push({ label: 'Nahe KZ1 (≤ +3%)', clear: () => { onlyNearZone1 = false; } });
+      if (onlyActionableDecision) chips.push({ label: 'Entscheidung aktiv', clear: () => { onlyActionableDecision = false; } });
+      selectedSetupStates.forEach(v => chips.push({ label: `Setup-Zustand: ${v}`, clear: () => { selectedSetupStates.delete(v); } }));
       if (selectedIndustry) chips.push({ label: `Branche: ${selectedIndustry}`, clear: () => { selectedIndustry = ''; renderSectorRadar(); } });
       if (selectedSector) chips.push({ label: `Sektor: ${selectedSector}`, clear: () => { selectedSector = ''; document.getElementById('sectorSelect').value = ''; } });
       selectedRatings.forEach(v => chips.push({ label: `Signal: ${v}`, clear: () => { selectedRatings.delete(v); } }));
@@ -1012,7 +1183,9 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         if (onlyWatchlist && !watchlistSet.has(s.ticker)) return false;
         if (onlyShortCandidates && !s.isShortCandidate) return false;
         if (onlyStocktwits && !s.stocktwitsTrending) return false;
-        if (onlyCatalyst && !(s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen')) return false;
+        if (onlyCatalyst && !(s.catalystStrength === 'hard' || s.newsCatalyst || s.stocktwitsTrending || s.anomalyLevel || s.buildupLevel === 'Aufgeladen')) return false;
+        if (onlyActionableDecision && !s.decisionBox?.actionable) return false;
+        if (selectedSetupStates.size && !selectedSetupStates.has(s.setupState)) return false;
         if (onlyEventCatalyst && !hasCatalystEvent(s)) return false;
         if (onlyBuildup && s.buildupLevel !== 'Aufgeladen') return false;
         if (onlyWsb && !s.wsbTrend) return false;
@@ -1042,7 +1215,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
-          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''} ${s.buildupLevel || ''} ${s.anomalyLevel || ''} ${s.aktion || ''} ${s.region || ''}`.toLowerCase();
+          const hay = `${s.name} ${s.ticker} ${s.isin} ${s.country} ${s.sector} ${s.industry} ${s.strategy} ${s.tag} ${s.setup_label} ${s.setupState || ''} ${s.setupStateLabel || ''} ${s.decisionBox?.decision || ''} ${s.decisionBox?.confirmation || ''} ${(s.themes || []).join(' ')} ${s.themePrimary || ''} ${s.catalystStrength || ''} ${s.catalystCategory || ''} ${(s.setupBlockers || []).join(' ')} ${s.shortSetup || ''} ${s.catalystTopic || ''} ${s.latestUpgrade || ''} ${newsTitles} ${noteText} ${s.is_core ? 'fokus-liste' : ''} ${s.stocktwitsTrending ? 'stocktwits' : ''} ${s.isShortCandidate ? 'short' : ''} ${s.buildupLevel || ''} ${s.anomalyLevel || ''} ${s.aktion || ''} ${s.region || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1054,6 +1227,11 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         : (x[sortKey] ?? -999999)));
 
       filtered.sort((a, b) => {
+        if (q) {
+          const exactA = a.ticker.toLowerCase() === q || a.ticker.split('.')[0].toLowerCase() === q;
+          const exactB = b.ticker.toLowerCase() === q || b.ticker.split('.')[0].toLowerCase() === q;
+          if (exactA !== exactB) return exactA ? -1 : 1;
+        }
         const v1 = getSortVal(a);
         const v2 = getSortVal(b);
         if (typeof v1 === 'number' && typeof v2 === 'number') {
@@ -1116,6 +1294,10 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         const buChip = s.buildupLevel ? `<span class="st-badge" title="${s.buildupReasons.join(', ')}${s.buildupPivot ? ' · Pivot ' + s.buildupPivot : ''}">${s.buildupLevel}</span>` : '';
         const newChip = s.newInFocus ? '<span class="new-badge">Neu</span>' : '';
         const newsBadge = hasNewsOrUpgrade(s) ? '<span class="news-chip">News</span>' : '';
+        const decisionChip = s.decisionBox ? `<span class="decision-badge ${s.decisionBox.actionable ? 'decision-go' : (s.setupState === 'extended' ? 'decision-stop' : 'decision-watch')}" title="${escapeHtml((s.setupBlockers || []).join(' · ') || s.decisionBox.confirmation || '')}">${escapeHtml(s.decisionBox.decision || 'Beobachten')}</span>` : '';
+        const setupChip = s.setupStateLabel ? `<span class="setup-badge">${escapeHtml(s.setupStateLabel)}</span>` : '';
+        const themeChip = s.themePrimary ? `<span class="theme-badge" title="${escapeHtml((s.themes || []).join(', '))}">${escapeHtml(s.themePrimary)}</span>` : '';
+        const catalystChip = s.catalystStrength && s.catalystStrength !== 'none' ? `<span class="catalyst-badge" title="${escapeHtml(s.catalystAssessment?.reason || '')}">Kat. ${escapeHtml(s.catalystStrength)}/${escapeHtml(s.catalystCategory || '')}</span>` : '';
         const noteMark = hasNote ? ' · 📝' : '';
         const deltaMark = s.scoreDelta && Math.abs(s.scoreDelta) >= 2 ? ` · ${s.scoreDelta > 0 ? '+' : ''}${s.scoreDelta}` : '';
         const rsiCls = s.rsi != null && s.rsi > 68 ? 'hot-rsi' : '';
@@ -1123,13 +1305,13 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
           <tr data-idx="${idx}">
             <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button><button class="depot-btn ${depotSet.has(s.ticker) ? 'in-depot' : ''}" data-ticker="${s.ticker}" title="Mein Depot">💼</button></td>
             <td>
-              <div class="stock-name">${s.name}${coreChip}${shortChip}${stChip}${catChip}${anoChip}${buChip}${newChip}${newsBadge}</div>
-              <div class="stock-sub">${s.ticker}${s.tag ? ' · ' + s.tag : ''}${deltaMark}${noteMark}</div>
+              <div class="stock-name">${escapeHtml(s.name)}${decisionChip}${setupChip}${themeChip}${catalystChip}${coreChip}${shortChip}${stChip}${catChip}${anoChip}${buChip}${newChip}${newsBadge}</div>
+              <div class="stock-sub">${escapeHtml(s.ticker)}${s.tag ? ' · ' + escapeHtml(s.tag) : ''}${s.shortHistory ? ' · kurze Historie' : ''}${deltaMark}${noteMark}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
             <td><span class="${distCls}">${distText}</span></td>
             <td><span class="${rrCls}">${rrText}</span></td>
-            <td title="${s.t1 != null ? 'Ziel 1: ' + s.t1 + ' ' + s.currency + ' (' + s.t1Basis + ') · Ziel 2: ' + s.t2 + ' ' + s.currency + ' (' + s.t2Basis + ')' + (s.t1Pct > 40 ? ' · Ziel stark von Analystenzielen getrieben' : '') : ''}">${s.t1Pct != null ? `<span class="pos-val">+${s.t1Pct}%${s.t1Pct > 40 ? ' ⚠' : ''}</span> <span class="stock-sub">/ +${s.t2Pct}%</span>` : '—'}</td>
+            <td title="${s.t1 != null ? 'Ziel 1: ' + s.t1 + ' ' + s.currency + ' (' + s.t1Basis + ')' + (s.t2 != null ? ' · Ziel 2: ' + s.t2 + ' ' + s.currency + ' (' + s.t2Basis + ')' : '') : (s.decisionBox ? 'Kein Struktur-Ziel 1 – Analystenziele sind nur Kontext' : '')}">${s.t1Pct != null ? `<span class="pos-val">+${s.t1Pct}%</span>${s.t2Pct != null ? ` <span class="stock-sub">/ +${s.t2Pct}%</span>` : ''}` : '—'}</td>
             <td>${earnText}</td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
             <td><span class="act-chip ${aktionMeta(s.aktion).cls}" title="${aktionMeta(s.aktion).hint} · Phase: ${s.status}">${s.aktion}</span></td>
@@ -1264,7 +1446,10 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
         'Signal', 'Handlung', 'Chart_Phase', 'Setup', 'Tech_Score', 'Qualitaet_Score', 'Conviction_Score',
-        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN', 'Notiz'
+        'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN',
+        'Setup_Zustand', 'Entscheidung', 'Bestaetigung', 'Trigger', 'Invalidierung', 'Entscheidungs_Stopp',
+        'Ziel1_Struktur', 'CRV_Ziel1', 'Ziel2', 'CRV_Ziel2', 'Blocker', 'Themen', 'Katalysator',
+        'Datenqualitaet', 'Datenstand', 'Kurze_Historie', 'Alert_Kategorien', 'Notiz'
       ];
       const rows = currentFilteredStocks.map(s => [
         watchlistSet.has(s.ticker) ? 'JA' : 'NEIN',
@@ -1306,6 +1491,23 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         s.rsi ?? '',
         s.gapRiskPct ?? '',
         s.isin || '',
+        s.setupStateLabel || s.setupState || '',
+        s.decisionBox?.decision || '',
+        s.decisionBox?.confirmation || '',
+        s.decisionBox?.trigger || '',
+        s.decisionBox?.invalidation ?? '',
+        s.decisionBox?.stop ?? '',
+        s.t1 ?? '',
+        s.crvTarget1 ?? '',
+        s.t2 ?? '',
+        s.crvTarget2 ?? '',
+        (s.setupBlockers || []).join(' | '),
+        (s.themes || []).join(' | '),
+        s.catalystStrength ? `${s.catalystStrength}/${s.catalystCategory || ''}` : '',
+        s.dataQuality ?? '',
+        s.decisionBox?.dataAsOf || s.lastBarDate || '',
+        s.shortHistory ? 'JA' : 'NEIN',
+        (s.alertCategories || []).join(' | '),
         notesMap[s.ticker] || ''
       ].map(csvCell).join(';'));
 
@@ -1318,6 +1520,8 @@ function resetStateOnly() {
       selectedStrategies.clear();
       selectedStatuses.clear();
       selectedTags.clear();
+      selectedSetupStates.clear();
+      onlyActionableDecision = false;
       selectedSector = '';
       selectedIndustry = '';
       onlyWatchlist = false;
@@ -1553,9 +1757,10 @@ function resetStateOnly() {
     });
 
     function themeMatch(ticker) {
+      const stock = allStocks.find(s => s.ticker === ticker);
       for (const name of selectedThemes) {
         const set = themeMap.get(name);
-        if (set && set.has(ticker)) return true;
+        if ((set && set.has(ticker)) || (stock && (stock.themes || []).includes(name))) return true;
       }
       return false;
     }
@@ -1573,16 +1778,20 @@ function resetStateOnly() {
       const have = new Set(allStocks.map(s => s.ticker));
       box.innerHTML = '';
       themes.forEach(t => {
-        const n = (t.tickers || []).filter(x => have.has(x)).length;
+        const configured = (t.tickers || []).filter(x => have.has(x)).length;
+        const assigned = allStocks.filter(s => (s.themes || []).includes(t.name)).length;
+        const n = Math.max(configured, assigned);
+        const radar = (themeRadarList || []).find(x => x.name === t.name);
         const btn = document.createElement('button');
         btn.className = 'toggle-chip theme-chip';
         btn.dataset.theme = t.name;
-        btn.title = t.description || '';
-        btn.innerHTML = `${t.name}<span class="cnt">${n}</span>`;
+        btn.title = [t.description || '', radar ? `Breite ${radar.breadthPct ?? '—'}% · Ø5T ${radar.avgRet5Pct ?? '—'}% · ${radar.decision || ''}` : ''].filter(Boolean).join(' · ');
+        btn.innerHTML = `${escapeHtml(t.name)}${radar?.state === 'aktiv' ? ' ●' : ''}<span class="cnt">${n}</span>`;
         btn.addEventListener('click', () => {
           clearActivePreset();
           if (selectedThemes.has(t.name)) selectedThemes.delete(t.name); else selectedThemes.add(t.name);
           syncThemeChips();
+          renderMarketContext();
           render();
         });
         box.appendChild(btn);
@@ -1637,6 +1846,14 @@ function resetStateOnly() {
       clearActivePreset();
       onlyOutperformers = !onlyOutperformers;
       outBtn.classList.toggle('active', onlyOutperformers);
+      render();
+    });
+
+    const decisionBtn = document.getElementById('decisionToggle');
+    if (decisionBtn) decisionBtn.addEventListener('click', () => {
+      clearActivePreset();
+      onlyActionableDecision = !onlyActionableDecision;
+      syncToggleClasses();
       render();
     });
 

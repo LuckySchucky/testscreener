@@ -22,6 +22,22 @@ DRY_RUN = os.environ.get("TELEGRAM_DRY_RUN", "") == "1"
 
 MIN_AVG_VOL = 500_000
 MIN_TURNOVER = 2_000_000.0
+DECISION_MIN_AVG_VOL = 25_000
+DECISION_MIN_TURNOVER = 2_000_000.0
+DECISION_WATCH_MIN_CONVICTION = 65
+DECISION_EXTENDED_MIN_CONVICTION = 70
+DECISION_UNCONFIRMED_MIN_VOL_RATIO = 1.2
+DECISION_WATCH_MAX_ENTRY_DIST_PCT = 5.0
+DECISION_ALERT_STATES = {
+    "vor_huerde", "basis_aufbau", "box_ausbruch_watch",
+    "ausbruch_unbestaetigt", "ausbruch_bestaetigt", "retest_watch",
+    "pullback_aktiv", "rueckeroberung", "extended", "fehlausbruch",
+    "short_kandidat", "failed_reclaim_short",
+}
+ALERT_KIND_CAPS = {
+    "decision": 2, "surge": 1, "swing": 1, "charged": 1, "short": 1,
+    "generic": 2,
+}
 FOOTER = "Kein Anlagerat. Eigene Prüfung im Chart nötig."
 STAND = ""
 REGIME = ""
@@ -508,6 +524,117 @@ def short_alert(s, week):
     return {"key": f"short|{s['ticker']}|{week}", "prio": prio, "text": join(parts), "stock": s, "kind": "short"}
 
 
+def decision_liquid(s):
+    av, p = num(s.get("avgVolume")), num(s.get("price"))
+    return bool(av and p and av >= DECISION_MIN_AVG_VOL and av * p >= DECISION_MIN_TURNOVER)
+
+
+def decision_alert(s, week):
+    """Authoritative decision-box alert; watch/extended is never a buy signal."""
+    box = s.get("decisionBox") if isinstance(s.get("decisionBox"), dict) else {}
+    state = str(box.get("setupState") or s.get("setupState") or "")
+    if not box or (not box.get("actionable") and state not in DECISION_ALERT_STATES):
+        return None
+    if not decision_liquid(s):
+        return None
+    if not box.get("actionable"):
+        conviction = num(s.get("conviction_score")) or 0
+        if state in ("extended", "fehlausbruch"):
+            if not s.get("is_core") and conviction < DECISION_EXTENDED_MIN_CONVICTION:
+                return None
+        elif state == "ausbruch_unbestaetigt":
+            if conviction < DECISION_WATCH_MIN_CONVICTION or (num(s.get("volRatio")) or 0) < DECISION_UNCONFIRMED_MIN_VOL_RATIO:
+                return None
+        else:
+            entry_high = num(box.get("entryZoneHigh"))
+            price = num(s.get("price"))
+            entry_dist = abs(price / entry_high - 1.0) * 100.0 if price and entry_high else 999
+            hard_catalyst = (box.get("catalyst") or {}).get("strength") == "hard"
+            if conviction < DECISION_WATCH_MIN_CONVICTION and not hard_catalyst:
+                return None
+            if entry_dist > DECISION_WATCH_MAX_ENTRY_DIST_PCT and not s.get("is_core"):
+                return None
+    cur = s.get("currency") or ""
+    p = num(s.get("price"))
+    actionable = bool(box.get("actionable"))
+    icon = "🟢" if actionable else ("🔴" if state in ("extended", "fehlausbruch") else "🟡")
+    entry_low, entry_high = num(box.get("entryZoneLow")), num(box.get("entryZoneHigh"))
+    if entry_low is not None and entry_high is not None and abs(entry_high - entry_low) > 1e-9:
+        entry_text = f"{px(entry_low)} – {px(entry_high)} {cur}".strip()
+    elif entry_low is not None:
+        entry_text = f"{px(entry_low)} {cur}".strip()
+    else:
+        entry_text = "—"
+    targets = [t for t in (box.get("targets") or []) if isinstance(t, dict) and num(t.get("price")) is not None]
+    rows = [
+        ("Entscheidung", str(box.get("decision") or "Beobachten")),
+        ("Setup", str(box.get("setupLabel") or s.get("setupStateLabel") or state)),
+        ("Bestätigung", str(box.get("confirmation") or "—")),
+        ("Einstieg/Trigger", entry_text),
+        ("Trigger-Bedingung", str(box.get("trigger") or box.get("conversionCondition") or "—")),
+        ("Invalidierung", f"{px(box.get('invalidation'))} {cur}".strip()),
+        ("Stopp", f"{px(box.get('stop'))} {cur} · {de(box.get('stopDistAtr'), 2)} ATR · {de(box.get('stopDistPct'), 1)} %"),
+    ]
+    if targets:
+        rows.append(("Ziel 1", f"{targets[0].get('label') or 'Struktur'} {px(targets[0].get('price'))} {cur} · CRV 1:{de(box.get('crvTarget1'), 2)}"))
+    if len(targets) > 1:
+        rows.append(("Ziel 2", f"{targets[1].get('label') or 'Struktur'} {px(targets[1].get('price'))} {cur} · CRV 1:{de(box.get('crvTarget2'), 2)}"))
+    if box.get("sharesPer100Risk") is not None:
+        rows.append(("Risiko", f"max. {de(box.get('riskPctDepot'), 1)} % Depot · ≈ {box.get('sharesPer100Risk')} Stück je 100 {cur} Risiko"))
+    parts = [head(icon, "ENTSCHEIDUNG", s, p, cur), "<b>Entscheidungsbox</b>\n" + pre(rows)]
+    blockers = [str(x) for x in (box.get("blockers") or []) if x]
+    warnings = [str(x) for x in (box.get("warnings") or []) if x]
+    if blockers:
+        parts.append("⛔ <b>Blocker:</b> " + e(" · ".join(blockers[:5])))
+    if warnings:
+        parts.append("⚠️ " + e(" · ".join(warnings[:4])))
+    catalyst = box.get("catalyst") if isinstance(box.get("catalyst"), dict) else {}
+    context = []
+    if catalyst.get("strength") and catalyst.get("strength") != "none":
+        context.append(f"Katalysator {catalyst.get('strength')}/{catalyst.get('category')} ({catalyst.get('direction')})")
+    themes = box.get("themes") or s.get("themes") or []
+    if themes:
+        context.append("Thema: " + ", ".join(str(x) for x in themes[:3]))
+    if box.get("regime"):
+        context.append("Regime: " + str(box.get("regime")))
+    if s.get("dataQuality") is not None:
+        context.append(f"Datenqualität {s.get('dataQuality')} %")
+    if box.get("shortHistory"):
+        context.append(f"kurze Historie ({box.get('historyBars') or '?'} Kerzen)")
+    if context:
+        parts.append("🧭 " + e(" · ".join(context)))
+    parts.append(foot(str(box.get("note") or "Paper-/Beobachtungslogik, kein bewiesener Edge.")))
+    conv = num(s.get("conviction_score")) or 0
+    if actionable:
+        prio = 80 + conv / 10.0
+    elif state in ("ausbruch_bestaetigt", "pullback_aktiv", "rueckeroberung"):
+        prio = 65 + conv / 10.0
+    elif state in ("vor_huerde", "basis_aufbau", "box_ausbruch_watch", "retest_watch"):
+        prio = 50 + conv / 10.0
+    elif state == "extended":
+        prio = 42 + conv / 10.0
+    else:
+        prio = 38 + conv / 10.0
+    return {"key": f"decision|{s['ticker']}|{state}|{week}", "prio": prio,
+            "text": join(parts), "stock": s, "kind": "decision"}
+
+
+def cap_signals(signals, limit):
+    """Apply per-kind caps after sent-filtering so one category cannot flood a run."""
+    selected, counts = [], {}
+    for alert in sorted(signals, key=lambda a: -a.get("prio", 0)):
+        kind = str(alert.get("kind") or "generic")
+        cap_kind = "generic" if kind.startswith("generic") else kind
+        cap = ALERT_KIND_CAPS.get(cap_kind, 1)
+        if counts.get(cap_kind, 0) >= cap:
+            continue
+        counts[cap_kind] = counts.get(cap_kind, 0) + 1
+        selected.append(alert)
+        if len(selected) >= limit:
+            break
+    return selected
+
+
 def build_signals():
     global STAND, REGIME, BACKTEST
     data = load_json(DATA_FILE, {})
@@ -519,17 +646,27 @@ def build_signals():
     today = now.strftime("%Y-%m-%d")
     week = now.strftime("%G-W%V")
     out = []
+    decision_tickers = set()
     for s in stocks or []:
         if not isinstance(s, dict) or not s.get("ticker"):
             continue
         for a, b in (("tech_score", "techscore"), ("funda_score", "fundascore"), ("total_score", "totalscore"), ("setup_label", "setuplabel")):
             if a in s and b not in s:
                 s[b] = s[a]
+        try:
+            decision = decision_alert(s, week)
+        except Exception as exc:
+            print(f"Entscheidung {s.get('ticker')} übersprungen: {type(exc).__name__}")
+            decision = None
+        if decision:
+            out.append(decision)
+            decision_tickers.add(str(s["ticker"]).upper())
+            continue
         for fn, stamp in ((surge_alert, today), (swing_alert, week), (charged_alert, week), (short_alert, week)):
             try:
                 a = fn(s, stamp)
-            except Exception as e:
-                print(f"Signal {s.get('ticker')} übersprungen: {type(e).__name__}")
+            except Exception as exc:
+                print(f"Signal {s.get('ticker')} übersprungen: {type(exc).__name__}")
                 a = None
             if a:
                 out.append(a)
@@ -537,10 +674,20 @@ def build_signals():
     for a in (alerts.get("alerts") if isinstance(alerts, dict) else []) or []:
         if not isinstance(a, dict) or not a.get("key") or not a.get("text"):
             continue
-        if str(a["key"]).startswith("anomaly|"):
+        key_parts = str(a["key"]).split("|")
+        category = key_parts[0] if key_parts else ""
+        ticker = key_parts[1].upper() if len(key_parts) > 1 else ""
+        if category in ("anomaly", "decision"):
+            continue
+        if ticker in decision_tickers and category in {
+            "focus", "zone", "short", "breakout", "charged", "runner",
+            "newhigh", "rsleader", "pullback", "hurdle",
+        }:
             continue
         if int(a.get("prio", 0)) >= 4:
-            out.append({"key": a["key"], "prio": 40 + int(a["prio"]), "text": ("🔔 " if int(a["prio"]) >= 5 else "📌 ") + e(a["text"])})
+            out.append({"key": a["key"], "prio": 40 + int(a["prio"]),
+                        "kind": f"generic:{category}",
+                        "text": ("🔔 " if int(a["prio"]) >= 5 else "📌 ") + e(a["text"])})
     return out
 
 
@@ -632,17 +779,17 @@ def main():
         sent = {}
     now = datetime.now(timezone.utc)
     sent = {k: v for k, v in sent.items() if age_days(v, now) <= KEEP_DAYS}
-    todo = [a for a in build_signals() if a["key"] not in sent]
-    todo.sort(key=lambda a: -a["prio"])
-    print(f"Telegram: {len(todo)} neue Signale, sende höchstens {MAX_PER_RUN}")
+    todo_all = [a for a in build_signals() if a["key"] not in sent]
+    todo = cap_signals(todo_all, MAX_PER_RUN)
+    print(f"Telegram: {len(todo_all)} neue Signale, sende höchstens {MAX_PER_RUN} (Kategorie-Caps aktiv)")
     ok = 0
-    for a in todo[:MAX_PER_RUN]:
+    for a in todo:
         png = make_chart(a)
         if png:
             send_photo(png, plain(a["text"]).split("\n")[0] + " · " + plain(a["text"]).split("\n")[1])
             time.sleep(0.6)
         if send(a["text"] if len(a["text"]) <= 3900 else a["text"][:3900].rsplit("\n\n", 1)[0]):
-            if ANALYSIS and a.get("stock") and a.get("kind"):
+            if ANALYSIS and a.get("stock") and a.get("kind") and a.get("kind") != "decision":
                 try:
                     import analyse_vorlage
                     time.sleep(0.6)
@@ -702,7 +849,14 @@ def news_alerts():
         if url.startswith("http"):
             ttl = f'<a href="{html.escape(url, quote=True)}">{ttl}</a>'
         lage = []
-        if st.get("rating") or st.get("setup_label"):
+        box = st.get("decisionBox") if isinstance(st.get("decisionBox"), dict) else {}
+        if box.get("decision"):
+            lage.append(f"Entscheidung: {e(box.get('decision'))}")
+            if box.get("confirmation"):
+                lage.append(f"Bestätigung: {e(box.get('confirmation'))}")
+            if box.get("trigger"):
+                lage.append(f"Trigger: {e(box.get('trigger'))}")
+        elif st.get("rating") or st.get("setup_label"):
             lage.append(f"{e(st.get('setup_label') or st.get('rating'))}")
         d = earn_delta(st)
         if d is not None and 0 <= d <= 7:

@@ -28,6 +28,7 @@ from news_and_events import (
 NAME_OVERRIDES = {
     "005930.KS": "Samsung Electronics",
     "ENR.DE": "Siemens Energy AG",
+    "ANT": "Anthropic, PBC",
 }
 MAX_TICKERS = 1200
 MOMENTUM_RET20D = 15.0
@@ -66,6 +67,18 @@ HISTORY_MIN_BARS_1H = 8
 HISTORY_MIN_BARS_15M = 10
 SHORT_HISTORY_TECH_CAP = 49
 ALERTS_TOTAL_MAX = 30
+ALERT_CATEGORY_CAPS = {
+    "regime": 1, "focus": 5, "zone": 5, "earn": 5, "short": 5,
+    "anomaly": 8, "breakout": 5, "charged": 5, "runner": 5,
+    "newhigh": 5, "rsleader": 5, "sectorflow": 2, "pullback": 5,
+    "hurdle": 5, "decision": 5, "theme": 3,
+}
+ANOMALY_SPIKE_VOLUME_RATIO = 1.8
+ANOMALY_TOP_N = 12
+ANOMALY_RET2_STRONG_PCT = 8.0
+ANOMALY_RET2_MIN_PCT = 4.0
+BUILDUP_RET10_CHARGED_MAX_PCT = 25.0
+STRONG_TREND_MIN_ATR_ABOVE_SMA = 0.5
 HURDLE_MAX_DIST_PCT = 6.0
 HURDLE_MIN_TOUCHES = 2
 HURDLE_MAX_PER_DAY = 5
@@ -74,7 +87,7 @@ CONFLUENCE_NEAR_ATR_MULT = 0.75
 GAP_MIN_PCT = 3.0
 GAP_LOOKBACK_DAYS = 120
 WEEKLY_ZONE_LOOKBACK_WEEKS = 52
-REGIME_LIGHT_TICKERS = {"US": "^GSPC", "DE": "^GDAXI"}
+REGIME_LIGHT_TICKERS = {"US": "^GSPC", "NASDAQ": "^NDX", "DE": "^GDAXI"}
 TECH_FAST_WEIGHT = 0.20          # schnelle Komponenten ersetzen 20% des Tech-Scores
 BATCH_SIZE = 125
 INFO_WORKERS = 4
@@ -132,7 +145,7 @@ NON_EQUITY_SYMBOLS = {
     "MACRO"
 }
 
-KNOWN_SUFFIXES = (".DE", ".PA", ".AS", ".KS", ".L", ".SW", ".TO", ".HK", ".MI", ".MC")
+KNOWN_SUFFIXES = (".DE", ".PA", ".AS", ".KS", ".L", ".SW", ".TO", ".HK", ".MI", ".MC", ".ST")
 
 WARNINGS: list[str] = []
 
@@ -857,8 +870,38 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
             "text": f"Vor Hürde (Beobachtung): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Hürde {r.get('hurdleLow')} – {r.get('hurdleHigh')} ({r.get('hurdleDistPct')} %, {r.get('hurdleTouches')} Berührungen) · Trigger Tagesschluss > {r.get('hurdleTrigger')} · Invalidierung < {r.get('hurdleInvalidation')} · Ziel1 {target} · CRV1 {r.get('crvTarget1')}",
         })
 
+    decision_alerts = []
+    for r in results:
+        box = r.get("decisionBox") or {}
+        state = r.get("setupState")
+        if box.get("actionable") or state in ("vor_huerde", "basis_aufbau", "extended", "ausbruch_bestaetigt", "pullback_aktiv"):
+            targets = box.get("targets") or []
+            target1 = targets[0]["price"] if targets else None
+            decision_alerts.append({
+                "key": f"decision|{r['ticker']}|{state}|{week}",
+                "prio": 5 if box.get("actionable") else 4,
+                "text": (
+                    f"{box.get('decision')}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · "
+                    f"Bestätigung: {box.get('confirmation')} · Trigger: {box.get('trigger')} · "
+                    f"Invalidierung {box.get('invalidation')} · Stopp {box.get('stop')} "
+                    f"({box.get('stopDistAtr')} ATR) · Ziel1 {target1} · CRV1 {box.get('crvTarget1')}"
+                ),
+            })
+    decision_alerts.sort(key=lambda a: -a["prio"])
+    alerts.extend(decision_alerts[:ALERT_CATEGORY_CAPS["decision"]])
+
     alerts.sort(key=lambda a: -a["prio"])
-    return alerts[:ALERTS_TOTAL_MAX]
+    capped, counts = [], {}
+    for alert in alerts:
+        category = str(alert.get("key") or "").split("|", 1)[0]
+        cap = ALERT_CATEGORY_CAPS.get(category, 5)
+        if counts.get(category, 0) >= cap:
+            continue
+        counts[category] = counts.get(category, 0) + 1
+        capped.append(alert)
+        if len(capped) >= ALERTS_TOTAL_MAX:
+            break
+    return capped
 
 
 def load_extra_tickers(path: str = "extra_tickers.txt") -> list[str]:
@@ -947,6 +990,7 @@ def detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14
 
         prev_close = float(close.iloc[-2])
         day_ret = ((price / prev_close) - 1.0) * 100.0 if prev_close > 0 else 0.0
+        ret2d = ((price / float(close.iloc[-3])) - 1.0) * 100.0 if n > 3 else 0.0
         ret3d = ((price / float(close.iloc[-4])) - 1.0) * 100.0 if n > 4 else 0.0
         vol3 = float(volume.tail(3).mean())
         vol3_ratio = vol3 / avg_vol_20
@@ -962,9 +1006,16 @@ def detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14
         elif vol_ratio >= 3:
             score += 2
             reasons.append(f"Volumen {vol_ratio:.1f}x")
-        elif vol_ratio >= 2:
+        elif vol_ratio >= ANOMALY_SPIKE_VOLUME_RATIO:
             score += 1
             reasons.append(f"Volumen {vol_ratio:.1f}x")
+
+        if ret2d >= ANOMALY_RET2_STRONG_PCT:
+            score += 2
+            reasons.append(f"2T {ret2d:+.0f} %")
+        elif ret2d >= ANOMALY_RET2_MIN_PCT:
+            score += 1
+            reasons.append(f"2T {ret2d:+.0f} %")
 
         if day_ret >= 15:
             score += 3
@@ -1009,7 +1060,7 @@ def detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14
     return out
 
 
-def build_anomaly_list(results, top_n=15):
+def build_anomaly_list(results, top_n=ANOMALY_TOP_N):
     items = [r for r in results if r.get("anomalyLevel")]
     order = {"Alarm": 0, "Anomalie": 1, "Früh": 2}
     items.sort(key=lambda r: (order.get(r["anomalyLevel"], 9), -r.get("anomalyScore", 0)))
@@ -1056,8 +1107,6 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
         vol10_ratio = float(volume.tail(10).mean()) / avg_vol_50
         ret10 = ((price / float(close.iloc[-11])) - 1.0) * 100.0
 
-        if ret10 > 25.0:
-            return out
 
         obv = (np.sign(close.diff().fillna(0.0)) * volume).cumsum()
         obv_chg = float(obv.iloc[-1] - obv.iloc[-21])
@@ -1112,7 +1161,9 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
 
         uptrend_ok = price > sma50 and dist60 >= -15.0
         explosive_ok = avg_range_pct >= 2.5
-        if uptrend_ok and explosive_ok and pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.9 and score >= 6:
+        if ret10 > BUILDUP_RET10_CHARGED_MAX_PCT:
+            reasons.append("10T bereits stark gelaufen: kein Aufgeladen")
+        if uptrend_ok and explosive_ok and pct_rank <= 0.20 and days >= 3 and range_ratio <= 0.9 and score >= 6 and ret10 <= BUILDUP_RET10_CHARGED_MAX_PCT:
             out["level"] = "Aufgeladen"
         elif uptrend_ok and compressed and range_ratio <= 0.85 and score >= 6:
             out["level"] = "Aufbau"
@@ -1198,7 +1249,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str, min_rows: int = 60) -> p
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
-    all_tickers = list(dict.fromkeys(["^GSPC", "^GDAXI", "QQQ", "SMH", "XLK", "IWM", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
+    all_tickers = list(dict.fromkeys(["^GSPC", "^NDX", "^GDAXI", "QQQ", "SMH", "XLK", "IWM", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
     history_map: dict[str, pd.DataFrame] = {}
 
     for i in range(0, len(all_tickers), BATCH_SIZE):
@@ -2102,7 +2153,9 @@ def score_stock(
 
     total_score = round(tech_score * 0.6 + funda_score * 0.4, 1)
 
-    if price > sma50 and price > sma200 and rs_3m > 5 and rsi <= 72:
+    if (price >= sma50 + STRONG_TREND_MIN_ATR_ABOVE_SMA * atr14
+            and price >= sma200 + STRONG_TREND_MIN_ATR_ABOVE_SMA * atr14
+            and rs_3m > 5 and rsi <= 72):
         status = "Starker Aufwärtstrend"
     elif price > sma50 and price <= sma200:
         status = "Erster Ausbruch"
@@ -2618,6 +2671,14 @@ def score_stock(
         "retestSession": None,
         "swingStructStop": swing_struct_stop,
         "swingStructTarget": swing_struct_target,
+        "lastBarDate": str(close.index[-1])[:10] if len(close) else None,
+        "historyStartDate": str(close.index[0])[:10] if len(close) else None,
+        "fundamentalAvailable": bool(info),
+        "missingFundamentals": [label for label, value in (
+            ("Umsatzwachstum", rev_growth), ("Marge", profit_margin), ("ROE", roe),
+            ("Forward-KGV", fwd_pe), ("Analystenziel", target_mean),
+        ) if not isinstance(value, (int, float))],
+        "coverageStatus": "kurze Historie" if short_history else "vorhanden",
         **bullexpert,
         "intradayOpenGapPct": None,
         "intradaySession": None,

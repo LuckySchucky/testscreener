@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from decision_engine import assign_themes, assess_stock_catalyst, classify_catalyst_text, load_theme_definitions, parse_group_message
+
 DATA_FILE = "data.json"
 INBOX_FILE = "news_inbox.json"
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -159,6 +161,8 @@ def process(updates, inbox, tick, names, why=None):
         if not a or a["id"] in seen:
             continue
         a["tickers"] = find_tickers(a["text"], tick, names)
+        a["catalyst"] = classify_catalyst_text(a.get("title") or a["text"], a.get("src") or "", a.get("ts"))
+        a["group"] = parse_group_message(a["text"], known_tickers=set(tick.values()), theme_definitions=load_theme_definitions())
         inbox.append(a)
         seen.add(a["id"])
         new += 1
@@ -189,6 +193,24 @@ def attach(stocks, inbox):
         s["tgBreaking"] = any(i.get("breaking") for i in mine[:3])
         s["tgNewsTs"] = mine[0]["ts"] if mine else None
         s["tgNegative"] = any(is_negative(i) for i in mine[:3])
+        s["tgCatalyst"] = mine[0].get("catalyst") if mine else None
+        groups = [i.get("group") for i in mine if isinstance(i.get("group"), dict) and i["group"].get("temporary")]
+        s["temporaryTheme"] = groups[0] if groups else None
+        if groups:
+            s["groupMovePct"] = (groups[0].get("movesPct") or {}).get(str(s.get("ticker") or "").upper())
+            s["themeBreadthPct"] = groups[0].get("breadthPct")
+        assessment = assess_stock_catalyst(s)
+        s["catalystAssessment"] = assessment
+        s["catalystStrength"] = assessment["strength"]
+        s["catalystDirection"] = assessment["direction"]
+        s["catalystCategory"] = assessment["category"]
+        box = s.get("decisionBox")
+        if isinstance(box, dict):
+            box["catalyst"] = {k: assessment.get(k) for k in ("category", "strength", "direction", "source", "date", "reason", "expired")}
+            if groups:
+                box["temporaryTheme"] = groups[0]
+                if groups[0].get("theme") and groups[0]["theme"] not in (box.get("themes") or []):
+                    box["themes"] = list(box.get("themes") or []) + [groups[0]["theme"]]
         if add:
             hits += 1
     return hits
@@ -231,7 +253,28 @@ def main():
         print("Kanal-News: TELEGRAM_BOT_TOKEN fehlt, nutze nur gespeicherte Meldungen")
     for i in inbox:
         i["tickers"] = find_tickers(i["text"], tick, names)
+        i["catalyst"] = classify_catalyst_text(i.get("title") or i.get("text") or "", i.get("src") or "", i.get("ts"))
+        i["group"] = parse_group_message(i.get("text") or "", known_tickers=set(tick.values()), theme_definitions=load_theme_definitions())
     hits = attach(stocks, inbox)
+    try:
+        stocks_doc["themeRadar"] = assign_themes(stocks, load_theme_definitions())
+        for stock in stocks:
+            box = stock.get("decisionBox")
+            if isinstance(box, dict):
+                themes = list(stock.get("themes") or [])
+                temporary = stock.get("temporaryTheme") or {}
+                if temporary.get("theme") and temporary["theme"] not in themes:
+                    themes.append(temporary["theme"])
+                box["themes"] = themes
+                box["themePrimary"] = stock.get("themePrimary")
+    except Exception as e:
+        print(f"Themen-Radar übersprungen: {type(e).__name__}")
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=SHOW_DAYS)).isoformat()
+    stocks_doc["themeRadarTemporary"] = [
+        {**i["group"], "source": i.get("src"), "ts": i.get("ts"), "title": i.get("title")}
+        for i in sorted(inbox, key=lambda x: x.get("ts") or "", reverse=True)
+        if i.get("ts", "") >= cutoff and isinstance(i.get("group"), dict) and i["group"].get("temporary")
+    ][:20]
     save(INBOX_FILE, {"offset": offset, "items": inbox})
     save(DATA_FILE, stocks_doc)
     print(f"Kanal-News: {new} neue Nachrichten, {len(inbox)} gespeichert, {hits} Aktien mit Treffer")

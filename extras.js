@@ -16,7 +16,7 @@
   /* ---------- Filter-Zustand in der URL ---------- */
   var TOGGLES = ['watchlistToggle','depotToggle','shortToggle','stocktwitsToggle',
     'catalystToggle','eventChipToggle','buildupToggle','wsbToggle','secToggle',
-    'safeEntryToggle','noRiskToggle','outperformToggle','nearZoneToggle'];
+    'safeEntryToggle','noRiskToggle','outperformToggle','nearZoneToggle','decisionToggle'];
   var params = new URLSearchParams(location.search);
   var restoring = true;
 
@@ -86,10 +86,10 @@
       if (!bt || !bt.signals) return;
       var rows = Object.keys(bt.signals).map(function (name) {
         var s = bt.signals[name], h = s.h5 || {};
-        return { name: name, n: h.n || 0, meanEx: h.meanEx, hitEx: h.hitEx, dir: s.dir, tStat: h.tStat };
+        return { name: name, n: h.n || 0, meanEx: h.meanEx, medianEx: h.medianEx, trimmedMeanEx: h.trimmedMeanEx, hitEx: h.hitEx, dir: s.dir, tStat: h.tStat, note: h.note };
       }).filter(function (r) { return r.n >= 15 && typeof r.meanEx === 'number'; })
         .sort(function (a, b) { return b.meanEx - a.meanEx; });
-      if (!rows.length) return;
+      if (!rows.length && !bt.breakdowns) return;
       var fmt = function (v) {
         return (v > 0 ? '+' : '') + v.toFixed(2).replace('.', ',') + ' %';
       };
@@ -102,7 +102,10 @@
           '<div class="bt-val ' + cls + '">' + fmt(r.meanEx) + '</div>' +
           '<div class="bt-meta">Trefferquote ' + String(r.hitEx).replace('.', ',') +
           ' % · n=' + r.n + (typeof r.tStat === 'number' ?
-            ' · t=' + String(r.tStat).replace('.', ',') : '') + '</div></div>';
+            ' · t=' + String(r.tStat).replace('.', ',') : '') +
+          (typeof r.medianEx === 'number' ? ' · Median ' + fmt(r.medianEx) : '') +
+          (typeof r.trimmedMeanEx === 'number' ? ' · getrimmt ' + fmt(r.trimmedMeanEx) : '') +
+          (r.n < 30 ? ' · zu wenig Daten' : '') + '</div></div>';
       });
       html += '</div>';
       if (bt.factors) {
@@ -115,6 +118,31 @@
               return k + ' ' + fmt(bt.factors[k].spread);
             }).join(' · ') + '</div>';
         }
+      }
+      function breakdownNote(title, group) {
+        if (!group) return '';
+        var items = Object.keys(group).map(function (name) {
+          var h = (group[name] || {}).h5 || {};
+          return { name: name, n: h.n || 0, meanEx: h.meanEx, hitEx: h.hitEx, targetBeforeStopPct: h.targetBeforeStopPct };
+        }).filter(function (r) { return r.n > 0 && typeof r.meanEx === 'number'; })
+          .sort(function (a, b) { return b.meanEx - a.meanEx; }).slice(0, 8);
+        if (!items.length) return '';
+        return '<div class="bt-note"><b>' + title + '</b> (5T Excess): ' + items.map(function (r) {
+          return r.name + ' ' + fmt(r.meanEx) + ' · Treffer ' + String(r.hitEx).replace('.', ',') + ' % · n=' + r.n +
+            (typeof r.targetBeforeStopPct === 'number' ? ' · Ziel vor Stopp ' + String(r.targetBeforeStopPct).replace('.', ',') + ' %' : '') +
+            (r.n < 30 ? ' (zu wenig Daten)' : '');
+        }).join(' · ') + '</div>';
+      }
+      if (bt.breakdowns) {
+        html += breakdownNote('Setup-Zustand', bt.breakdowns.setupState);
+        html += breakdownNote('Alertiert vs. nicht alertiert', bt.breakdowns.alerted);
+        html += breakdownNote('Regime', bt.breakdowns.regime);
+        html += breakdownNote('Thema', bt.breakdowns.theme);
+        html += breakdownNote('Katalysator-Stärke', bt.breakdowns.catalystStrength);
+      }
+      html += breakdownNote('Walk-Forward (Train/Test)', bt.walkForward);
+      if (Array.isArray(bt.limitations) && bt.limitations.length) {
+        html += '<div class="bt-note"><b>Grenzen:</b> ' + bt.limitations.join(' ') + '</div>';
       }
       html += '<div class="bt-note">' + (bt.methodik ? bt.methodik + '. ' : '') +
         'Kurze Historie, schwacher Gesamtmarkt im Zeitraum – ' +
@@ -147,6 +175,21 @@
     '<label>Ziel<input id="tpTarget" type="number" step="any" min="0"></label>' +
     '<label>Depot (€)<input id="tpDepot" type="number" step="any" min="0" value="' + (settings.depot || '') + '"></label>' +
     '<label>Risiko %<input id="tpRisk" type="number" step="0.1" min="0.1" max="2" value="' + (settings.risk || 1) + '"></label>' +
+    '<label>Setup-Zustand<input id="tpSetup" type="text" placeholder="z. B. Vor Hürde"></label>' +
+    '<label>Entscheidung<input id="tpDecision" type="text" placeholder="Long-Setup / Beobachten"></label>' +
+    '<label>Bestätigung<input id="tpConfirmation" type="text"></label>' +
+    '<label>Trigger<input id="tpTrigger" type="text"></label>' +
+    '<label>Invalidierung<input id="tpInvalidation" type="number" step="any" min="0"></label>' +
+    '<label>Ziel 2<input id="tpTarget2" type="number" step="any" min="0"></label>' +
+    '<label>CRV Ziel 1<input id="tpCrv" type="number" step="any" min="0"></label>' +
+    '<label>Katalysator<input id="tpCatalyst" type="text" placeholder="hard/contract_order"></label>' +
+    '<label>Thema<input id="tpTheme" type="text"></label>' +
+    '<label>Regime<input id="tpRegime" type="text"></label>' +
+    '<label>Datenqualität %<input id="tpDataQuality" type="number" step="any" min="0" max="100"></label>' +
+    '<label>Geplanter Fill<input id="tpPlannedFill" type="number" step="any" min="0"></label>' +
+    '<label>Tatsächlicher Fill<input id="tpActualFill" type="number" step="any" min="0"></label>' +
+    '<label>Spread %<input id="tpSpread" type="number" step="any" min="0"></label>' +
+    '<label>Slippage %<input id="tpSlippage" type="number" step="any"></label>' +
     '</div>' +
     '<div class="tp-checks">' +
     ['Regime passt zur Richtung (kein Long im Risk-Off / halbe Größe)',
@@ -160,13 +203,43 @@
      }).join('') +
     '</div>' +
     '<div class="tp-result" id="tpResult">Werte eintragen – Positionsgröße und Checkliste erscheinen hier.</div>' +
-    '<div class="tp-actions"><button class="btn-action" id="tpSave" type="button">Trade ins Journal übernehmen</button>' +
+    '<div class="tp-actions"><button class="btn-action" id="tpLoadDecision" type="button">Entscheidungsbox laden</button>' +
+    '<button class="btn-action" id="tpSave" type="button">Trade ins Journal übernehmen</button>' +
     '<button class="btn-action" id="tpExport" type="button">Journal CSV Export</button></div>' +
     '<div id="tpJournal"></div>';
 
   var $ = function (id) { return document.getElementById(id); };
   var num = function (id) { var v = parseFloat($(id).value); return isFinite(v) ? v : null; };
   var fmt = function (v, d) { return v.toLocaleString('de-DE', { minimumFractionDigits: d || 2, maximumFractionDigits: d || 2 }); };
+  var esc = function (v) { return String(v == null ? '' : v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'); };
+  var textVal = function (id) { return $(id).value.trim(); };
+  var stockByTicker = {};
+  fetch('data.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
+    ((d && d.stocks) || []).forEach(function (s) { if (s && s.ticker) stockByTicker[String(s.ticker).toUpperCase()] = s; });
+  }).catch(function () {});
+  function loadDecision() {
+    var ticker = $('tpTicker').value.trim().toUpperCase();
+    var s = stockByTicker[ticker];
+    if (!s || !s.decisionBox) { $('tpResult').innerHTML = '<b class="bt-neg">Keine Entscheidungsbox für ' + esc(ticker || 'Ticker') + ' gefunden.</b>'; return; }
+    var b = s.decisionBox, targets = b.targets || [];
+    $('tpDir').value = b.direction === 'short' ? '-1' : '1';
+    $('tpEntry').value = b.entryReference || b.entryZoneHigh || '';
+    $('tpStop').value = b.stop || '';
+    $('tpTarget').value = targets[0] ? targets[0].price : '';
+    $('tpTarget2').value = targets[1] ? targets[1].price : '';
+    $('tpSetup').value = b.setupLabel || s.setupStateLabel || '';
+    $('tpDecision').value = b.decision || '';
+    $('tpConfirmation').value = b.confirmation || '';
+    $('tpTrigger').value = b.trigger || '';
+    $('tpInvalidation').value = b.invalidation || '';
+    $('tpCrv').value = b.crvTarget1 || '';
+    $('tpCatalyst').value = s.catalystStrength ? s.catalystStrength + '/' + (s.catalystCategory || '') : '';
+    $('tpTheme').value = (b.themes || s.themes || []).join(', ');
+    $('tpRegime').value = b.regime || '';
+    $('tpDataQuality').value = s.dataQuality == null ? '' : s.dataQuality;
+    $('tpPlannedFill').value = b.entryReference || '';
+    calc();
+  }
 
   function calc() {
     var entry = num('tpEntry'), stop = num('tpStop'), target = num('tpTarget');
@@ -223,12 +296,21 @@
     box.innerHTML = stats + '<div class="tp-journal">' + j.slice().reverse().map(function (t, ri) {
       var idx = j.length - 1 - ri;
       var status = typeof t.r === 'number'
-        ? '<b class="' + (t.r >= 0 ? 'bt-pos' : 'bt-neg') + '">' + (t.r >= 0 ? '+' : '') + fmt(t.r, 2) + 'R</b> (Exit ' + t.exit + ')'
+        ? '<b class="' + (t.r >= 0 ? 'bt-pos' : 'bt-neg') + '">' + (t.r >= 0 ? '+' : '') + fmt(t.r, 2) + 'R</b> (Exit ' + esc(t.exit) + ')'
         : '<input type="number" step="any" class="tp-exit" data-idx="' + idx + '" placeholder="Exit-Kurs"> ' +
+          '<input type="number" step="any" class="tp-mae" data-idx="' + idx + '" placeholder="MAE %"> ' +
+          '<input type="number" step="any" class="tp-mfe" data-idx="' + idx + '" placeholder="MFE %"> ' +
+          '<input type="text" class="tp-error" data-idx="' + idx + '" placeholder="Fehlerklasse"> ' +
           '<button class="btn-action tp-close" data-idx="' + idx + '" type="button">Schließen</button>';
-      return '<div class="tp-row"><span>' + t.date + ' · <b>' + t.ticker + '</b> ' +
-        (t.dir > 0 ? 'Long' : 'Short') + ' · Einstieg ' + t.entry + ' · Stop ' + t.stop +
-        ' · Ziel ' + (t.target || '–') + ' · ' + t.shares + ' Stk. · Risiko ' + fmt(t.riskEur, 0) + ' €</span>' +
+      var detail = [t.setupState, t.decision, t.confirmation, t.theme, t.catalyst, t.regime,
+        t.errorClass ? 'Fehler: ' + t.errorClass : '',
+        typeof t.maePct === 'number' ? 'MAE ' + t.maePct + ' %' : '',
+        typeof t.mfePct === 'number' ? 'MFE ' + t.mfePct + ' %' : ''].filter(Boolean).join(' · ');
+      return '<div class="tp-row"><span>' + esc(t.date) + ' · <b>' + esc(t.ticker) + '</b> ' +
+        (t.dir > 0 ? 'Long' : 'Short') + ' · Einstieg ' + esc(t.entry) + ' · Stop ' + esc(t.stop) +
+        ' · Ziel ' + esc(t.target || '–') + (t.target2 ? ' / ' + esc(t.target2) : '') +
+        ' · ' + esc(t.shares) + ' Stk. · Risiko ' + fmt(t.riskEur || 0, 0) + ' €' +
+        (detail ? '<br><span class="bt-sub">' + esc(detail) + '</span>' : '') + '</span>' +
         '<span>' + status + '</span></div>';
     }).join('') + '</div>';
     box.querySelectorAll('.tp-close').forEach(function (btn) {
@@ -240,6 +322,13 @@
         var j2 = loadJournal(), t = j2[idx];
         var perShareRisk = Math.abs(t.entry - t.stop);
         t.exit = exit;
+        t.exitDate = new Date().toISOString().slice(0, 10);
+        var mae = parseFloat((box.querySelector('.tp-mae[data-idx="' + idx + '"]') || {}).value);
+        var mfe = parseFloat((box.querySelector('.tp-mfe[data-idx="' + idx + '"]') || {}).value);
+        var err = box.querySelector('.tp-error[data-idx="' + idx + '"]');
+        if (isFinite(mae)) t.maePct = mae;
+        if (isFinite(mfe)) t.mfePct = mfe;
+        if (err && err.value.trim()) t.errorClass = err.value.trim();
         t.r = Math.round(((exit - t.entry) * t.dir / perShareRisk) * 100) / 100;
         saveJournal(j2); renderJournal();
       });
@@ -248,6 +337,7 @@
 
   panel.addEventListener('input', calc);
   panel.addEventListener('change', calc);
+  $('tpLoadDecision').addEventListener('click', loadDecision);
   $('tpSave').addEventListener('click', function () {
     var c = calc();
     var ticker = $('tpTicker').value.trim().toUpperCase();
@@ -255,18 +345,31 @@
     if (c.checked < 6 && !confirm('Checkliste nicht vollständig (' + c.checked + '/6). Trotzdem ins Journal?')) return;
     var j = loadJournal();
     j.push({
-      date: new Date().toISOString().slice(0, 10), ticker: ticker,
+      date: new Date().toISOString().slice(0, 10), signalTime: new Date().toISOString(), ticker: ticker,
       dir: parseInt($('tpDir').value, 10), entry: num('tpEntry'), stop: num('tpStop'),
-      target: num('tpTarget'), shares: c.shares, riskEur: Math.round(c.riskEur),
-      checks: c.checked
+      target: num('tpTarget'), target2: num('tpTarget2'), shares: c.shares, riskEur: Math.round(c.riskEur),
+      checks: c.checked, setupState: textVal('tpSetup'), decision: textVal('tpDecision'),
+      confirmation: textVal('tpConfirmation'), trigger: textVal('tpTrigger'),
+      invalidation: num('tpInvalidation'), crvTarget1: num('tpCrv'),
+      catalyst: textVal('tpCatalyst'), theme: textVal('tpTheme'), regime: textVal('tpRegime'),
+      dataQuality: num('tpDataQuality'), plannedFill: num('tpPlannedFill'),
+      actualFill: num('tpActualFill'), spreadPct: num('tpSpread'), slippagePct: num('tpSlippage')
     });
     saveJournal(j); renderJournal();
   });
   $('tpExport').addEventListener('click', function () {
     var j = loadJournal();
-    var csv = 'Datum;Ticker;Richtung;Einstieg;Stop;Ziel;Stueck;RisikoEUR;Exit;R\n' + j.map(function (t) {
-      return [t.date, t.ticker, t.dir > 0 ? 'Long' : 'Short', t.entry, t.stop, t.target || '',
-        t.shares, t.riskEur, t.exit || '', typeof t.r === 'number' ? t.r : ''].join(';');
+    var cell = function (v) { return '"' + String(v == null ? '' : v).replaceAll('"', '""') + '"'; };
+    var headers = ['Datum','Signalzeit','Ticker','Richtung','Setup','Entscheidung','Bestaetigung','Trigger','Einstieg','GeplanterFill','TatsaechlicherFill','SpreadPct','SlippagePct','Stop','Invalidierung','Ziel1','Ziel2','CRVZiel1','Stueck','RisikoEUR','Katalysator','Thema','Regime','Datenqualitaet','ExitDatum','Exit','R','MAEPct','MFEPct','Fehlerklasse','Checks'];
+    var csv = headers.join(';') + '\n' + j.map(function (t) {
+      return [t.date, t.signalTime || '', t.ticker, t.dir > 0 ? 'Long' : 'Short', t.setupState || '',
+        t.decision || '', t.confirmation || '', t.trigger || '', t.entry, t.plannedFill || '',
+        t.actualFill || '', t.spreadPct == null ? '' : t.spreadPct, t.slippagePct == null ? '' : t.slippagePct,
+        t.stop, t.invalidation || '', t.target || '', t.target2 || '', t.crvTarget1 || '',
+        t.shares, t.riskEur, t.catalyst || '', t.theme || '', t.regime || '', t.dataQuality == null ? '' : t.dataQuality,
+        t.exitDate || '', t.exit || '', typeof t.r === 'number' ? t.r : '',
+        typeof t.maePct === 'number' ? t.maePct : '', typeof t.mfePct === 'number' ? t.mfePct : '',
+        t.errorClass || '', t.checks == null ? '' : t.checks].map(cell).join(';');
     }).join('\n');
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -281,6 +384,7 @@
 (function () {
   'use strict';
   var quality = {};
+  var qualityInfo = {};
   var qualityWatch = {};
   var onlyGood = false;
   var onlyWatch = false;
@@ -301,8 +405,11 @@
       if (typeof q === 'number' && !tr.querySelector('.dq-badge')) {
         var badge = document.createElement('span');
         badge.className = 'dq-badge ' + (q >= 80 ? 'dq-good' : q >= 60 ? 'dq-mid' : 'dq-bad');
-        badge.textContent = 'Daten ' + q + ' %';
-        badge.title = 'Datenqualität (Vollständigkeit der Felder)';
+        var info = qualityInfo[btn.dataset.ticker] || {};
+        badge.textContent = 'Daten ' + q + ' %' + (info.shortHistory ? ' · kurz' : '');
+        badge.title = 'Datenqualität: ' + ((info.issues || []).join(' · ') || 'keine gemeldeten Lücken') +
+          (info.lastBarDate ? ' · letzte Kerze ' + info.lastBarDate : '') +
+          (info.historyBars ? ' · ' + info.historyBars + ' Kerzen' : '');
         var cell = tr.children[1] || tr.children[0];
         if (cell) cell.appendChild(badge);
       }
@@ -322,6 +429,11 @@
     list.forEach(function (s) {
       if (!s || !s.ticker) return;
       if (typeof s.dataQuality === 'number') quality[s.ticker] = s.dataQuality;
+      qualityInfo[s.ticker] = {
+        issues: Array.isArray(s.dataIssues) ? s.dataIssues : [],
+        shortHistory: Boolean(s.shortHistory), lastBarDate: s.lastBarDate || null,
+        historyBars: s.historyBars || null, missingFundamentals: s.missingFundamentals || []
+      };
       if ((s.funda_score || 0) >= 90 && (s.distHighPct || 0) <= -20 &&
           (s.tech_score || 100) <= 60 && (s.revGrowth || 0) >= 10 &&
           !s.cashBurn && (s.dataQuality || 0) >= 80) qualityWatch[s.ticker] = true;

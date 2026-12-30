@@ -70,6 +70,7 @@
     <section class="backtest-box" id="backtestBox" style="display:none;"></section>
 
     <section class="radar-bar" id="sectorRadarBar"></section>
+    <section class="radar-bar" id="marketContextBar"></section>
 
     <button class="mobile-filter-btn" id="mobileFilterBtn">⚙ Filter &amp; Presets <span id="mobileFilterCount"></span></button>
     <div class="mobile-quickbar" id="mobileQuickbar">
@@ -123,6 +124,10 @@
         <div class="filter-group">
           <div class="filter-title">Setup-Typ</div>
           <div class="pill-wrap" id="tagFilters"></div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-title">Setup-Zustand / Entscheidung</div>
+          <div class="pill-wrap" id="setupStateFilters"></div>
         </div>
       </div>
 
@@ -202,7 +207,7 @@
         <button class="toggle-chip" id="depotToggle">Mein Depot</button>
         <button class="toggle-chip short-chip" id="shortToggle">Short-Chancen</button>
         <button class="toggle-chip" id="noRiskToggle">Ohne Earnings/Burn</button>
-        <details class="slim-menu left"><summary>Mehr Filter ▾</summary><div class="slim-menu-panel"><button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button><button class="toggle-chip" id="catalystToggle">Katalysator</button><button class="toggle-chip" id="eventChipToggle">Events (5x)</button><button class="toggle-chip" id="buildupToggle">Aufgeladen</button><button class="toggle-chip" id="wsbToggle">WSB-Trend</button><button class="toggle-chip" id="secToggle">8-K aktuell</button><button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button><button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button></div></details>
+        <details class="slim-menu left"><summary>Mehr Filter ▾</summary><div class="slim-menu-panel"><button class="toggle-chip" id="stocktwitsToggle">Stocktwits</button><button class="toggle-chip" id="catalystToggle">Katalysator</button><button class="toggle-chip" id="eventChipToggle">Events (5x)</button><button class="toggle-chip" id="buildupToggle">Aufgeladen</button><button class="toggle-chip" id="wsbToggle">WSB-Trend</button><button class="toggle-chip" id="secToggle">8-K aktuell</button><button class="toggle-chip" id="decisionToggle">Entscheidung aktiv</button><button class="toggle-chip" id="safeEntryToggle">Sauberer Einkauf</button><button class="toggle-chip" id="outperformToggle">Outperformer (RS &gt; 0)</button></div></details>
         <button class="toggle-chip" id="nearZoneToggle">Nahe KZ1 (≤ +3 %)</button>
       </div>
       <div class="toolbar-right">
@@ -268,6 +273,7 @@
         </div>
       </div>
       <div class="verdict-banner" id="mVerdict"></div>
+      <div class="decision-box" id="mDecisionBox"></div>
       <div class="thesis-box" id="mThesisBox"></div>
       <div class="breakdown-box" id="mBreakdownBox"></div>
       <div class="zones-grid" id="mZones"></div>
@@ -362,7 +368,9 @@
         <div class="guide-step">
           <h3>4. Handlung: was bedeutet die Stufe?</h3>
           <div class="guide-matrix">
-            <div class="matrix-card"><strong>Kaufzone aktiv</strong>Kaufsignal, Kurs höchstens 3 % über Kaufzone 1. Erst Checkliste, Stopp und CRV im Detail prüfen.</div>
+            <div class="matrix-card"><strong>Long-/Short-Setup</strong>Nur wenn die Entscheidungsbox Bestätigung, Einstieg/Trigger, Invalidierung, Stopp, Struktur-Ziel und CRV zeigt. Fehlt etwas, bleibt es Beobachtung.</div>
+            <div class="matrix-card"><strong>Trigger abwarten / Nicht jagen</strong>Vor Hürde, Basis oder Box ist noch kein Einstieg. Extended heißt: Pullback abwarten, nicht hinterherlaufen.</div>
+            <div class="matrix-card"><strong>Kaufzone aktiv</strong>Alte Anzeige für Daten ohne Entscheidungsbox: Kaufsignal, Kurs höchstens 3 % über Kaufzone 1. Erst Checkliste, Stopp und CRV im Detail prüfen.</div>
             <div class="matrix-card"><strong>Rücksetzer abwarten</strong>Kaufsignal, aber der Kurs ist weit von Kaufzone 1 entfernt. Nicht hinterherlaufen.</div>
             <div class="matrix-card"><strong>Bodenbildung</strong>Phase „Boden-Check“. Erst nach Bestätigung im Chart handeln.</div>
             <div class="matrix-card"><strong>Position halten / verwalten</strong>Aufwärtstrend ohne neues Signal bzw. abkühlender Trend. Stopp nachziehen.</div>
@@ -407,8 +415,8 @@
   } catch (e) {}
 </script>
 <script src="./chart.js"></script>
-  <script src="./modal.js"></script>
   <script src="./app.js"></script>
+  <script src="./modal.js"></script>
 <script src="./extras.js"></script>
 <script>
 (function(){

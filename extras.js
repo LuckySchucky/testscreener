@@ -222,8 +222,12 @@
   function renderMissedCandidates(stocks) {
     var box = $('tpMissed');
     if (!box) return;
+    // Default: only genuine setups (Long-/Short-Setup, actionable) are main
+    // candidates; watch/extended states never slip in as journal candidates.
     var missed = stocks.filter(function (s) {
-      return s && !s.alerted && (s.alertEligible || (s.decisionBox && s.decisionBox.actionable));
+      var b = s && s.decisionBox;
+      return !!(s && !s.alerted && b && b.actionable &&
+        (b.decision === 'Long-Setup' || b.decision === 'Short-Setup'));
     }).slice(0, 12);
     if (!missed.length) { box.innerHTML = ''; return; }
     box.innerHTML = '<div class="bt-note"><b>Verpasste / nicht alertierte Setups:</b> als Journal-Kandidat übernehmen (Quelle: missed).</div>' +

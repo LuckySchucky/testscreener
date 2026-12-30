@@ -692,9 +692,9 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         longTermNote: s.longTermNote || null,
         baseBreakout: s.baseBreakout || null,
         catalystAssessment: s.catalystAssessment || null,
-        catalystStrength: s.catalystStrength || null,
-        catalystDirection: s.catalystDirection || null,
-        catalystCategory: s.catalystCategory || null,
+        catalystStrength: s.decisionBox?.catalyst?.strength || s.catalystStrength || null,
+        catalystDirection: s.decisionBox?.catalyst?.direction || s.catalystDirection || null,
+        catalystCategory: s.decisionBox?.catalyst?.category || s.catalystCategory || null,
         themes: Array.isArray(s.themes) ? s.themes : [],
         themePrimary: s.themePrimary || null,
         temporaryTheme: s.temporaryTheme || null,
@@ -714,7 +714,8 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         alertEligible: Boolean(s.alertEligible),
         homeMarket: s.homeMarket || s.decisionBox?.homeMarket || null,
         marketOpen: (s.marketOpen != null ? Boolean(s.marketOpen) : (s.decisionBox ? Boolean(s.decisionBox.marketOpen) : null)),
-        isMissedSetupCandidate: Boolean(!s.alerted && (s.alertEligible || s.decisionBox?.actionable)),
+        isMissedSetupCandidate: Boolean(!s.alerted && s.decisionBox?.actionable &&
+          (s.decisionBox?.decision === 'Long-Setup' || s.decisionBox?.decision === 'Short-Setup')),
         alertBlockReason: s.alertBlockReason || null,
         extendedGeneral: Boolean(s.extendedGeneral),
         srZonesEnriched: Array.isArray(s.srZonesEnriched) ? s.srZonesEnriched : [],
@@ -1341,7 +1342,10 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         const decisionChip = s.decisionBox ? `<span class="decision-badge ${s.decisionBox.actionable ? 'decision-go' : (s.setupState === 'extended' ? 'decision-stop' : 'decision-watch')}" title="${escapeHtml((s.setupBlockers || []).join(' · ') || s.decisionBox.confirmation || '')}">${escapeHtml(s.decisionBox.decision || 'Beobachten')}</span>` : '';
         const setupChip = s.setupStateLabel ? `<span class="setup-badge">${escapeHtml(s.setupStateLabel)}</span>` : '';
         const themeChip = s.themePrimary ? `<span class="theme-badge" title="${escapeHtml((s.themes || []).join(', '))}">${escapeHtml(s.themePrimary)}</span>` : '';
-        const catalystChip = s.catalystStrength && s.catalystStrength !== 'none' ? `<span class="catalyst-badge" title="${escapeHtml(s.catalystAssessment?.reason || '')}">Kat. ${escapeHtml(s.catalystStrength)}/${escapeHtml(s.catalystCategory || '')}</span>` : '';
+        const boxCatalyst = s.decisionBox?.catalyst || null;
+        const catalystStrength = boxCatalyst?.strength || s.catalystStrength;
+        const catalystCategory = boxCatalyst?.category || s.catalystCategory || '';
+        const catalystChip = catalystStrength && catalystStrength !== 'none' ? `<span class="catalyst-badge" title="${escapeHtml(boxCatalyst?.reason || s.catalystAssessment?.reason || '')}">Kat. ${escapeHtml(catalystStrength)}/${escapeHtml(catalystCategory)}</span>` : '';
         const noteMark = hasNote ? ' · 📝' : '';
         const deltaMark = s.scoreDelta && Math.abs(s.scoreDelta) >= 2 ? ` · ${s.scoreDelta > 0 ? '+' : ''}${s.scoreDelta}` : '';
         const rsiCls = s.rsi != null && s.rsi > 68 ? 'hot-rsi' : '';

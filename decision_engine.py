@@ -285,6 +285,12 @@ def classify_catalyst_text(text, source="", date=None, now=None):
     }
 
 
+def _keyword_in_text(keyword, text):
+    """Word-boundary keyword match ('uran' must not hit 'insurance')."""
+    pattern = r"\b" + re.escape(str(keyword).lower()).replace(r"\ ", r"\s+") + r"\b"
+    return bool(re.search(pattern, text))
+
+
 def assess_stock_catalyst(stock, now=None):
     assessments = []
     ticker = str(stock.get("ticker") or "").upper()
@@ -310,7 +316,13 @@ def assess_stock_catalyst(stock, now=None):
     if stock.get("latestUpgrade"):
         assessments.append(classify_catalyst_text(stock["latestUpgrade"], "Analysten-Update", now=now))
     order = {"hard": 0, "soft": 1, "opinion": 2, "none": 3}
-    assessments.sort(key=lambda x: (x["expired"], order.get(x["strength"], 9), x["ageDays"] if x["ageDays"] is not None else 999))
+    # A live hard negative dominates the headline assessment, so the table
+    # badge, decisionBox.catalyst and the hard-negative blocker agree.
+    assessments.sort(key=lambda x: (
+        x["expired"],
+        0 if (x["strength"] == "hard" and x["direction"] == "negative" and not x["expired"]) else 1,
+        order.get(x["strength"], 9),
+        x["ageDays"] if x["ageDays"] is not None else 999))
     best = assessments[0] if assessments else classify_catalyst_text("")
     return {
         **best,
@@ -347,7 +359,7 @@ def parse_group_message(text, known_tickers=None, theme_definitions=None):
     matched_theme = None
     best_hits = 0
     for theme in definitions:
-        hits = sum(1 for keyword in theme.get("keywords", []) if keyword and keyword.lower() in low)
+        hits = sum(1 for keyword in theme.get("keywords", []) if keyword and _keyword_in_text(keyword, low))
         member_hits = sum(1 for ticker in theme.get("tickers", []) if ticker in moves)
         score = hits * 2 + member_hits
         if score > best_hits:
@@ -383,7 +395,7 @@ def assign_themes(results, theme_definitions=None):
         names = memberships.get(ticker, [])
         text = " ".join(str(stock.get(k) or "") for k in ("name", "sector", "industry", "catalystTopic")).lower()
         for theme in definitions:
-            if theme["name"] not in names and any(k.lower() in text for k in theme.get("keywords", [])):
+            if theme["name"] not in names and any(_keyword_in_text(k, text) for k in theme.get("keywords", [])):
                 names.append(theme["name"])
         stock["themes"] = list(dict.fromkeys(names))
         stock["themePrimary"] = stock["themes"][0] if stock["themes"] else None
@@ -766,9 +778,12 @@ def _target_ladder(stock, entry, direction=1):
         raw = [x for x in raw if x[1] > max(entry, price) * 1.005 and (x[2] != "structure" or x[1] <= entry * (1 + TARGET_MAX_DIST_PCT / 100.0))]
         raw.sort(key=lambda x: (x[2] != "structure", x[1]))
         # Structure targets first in price order; analyst context only after
-        # structure, even if an analyst mean sits below the next hurdle.
+        # structure, and only above the highest structure target, so a
+        # context value can never appear as a smaller "Ziel 2".
         structure = sorted([x for x in raw if x[2] == "structure"], key=lambda x: x[1])
         analyst = sorted([x for x in raw if x[2] != "structure"], key=lambda x: x[1])
+        if structure:
+            analyst = [x for x in analyst if x[1] > structure[-1][1]]
         ordered = structure + analyst
     else:
         for zone in stock.get("srZones") or []:

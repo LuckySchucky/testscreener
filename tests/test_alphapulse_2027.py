@@ -683,6 +683,38 @@ class P1Tests(unittest.TestCase):
         self.assertIn("lateSharePct", report["signals"]["Aufbau"])
         self.assertEqual(set(report["breakdowns"]["alerted"]), {"alerted", "not_alerted"})
 
+    def test_pgr_insurer_not_tagged_uranium(self):
+        results = [stock("PGR", 230, 5, name="Progressive Corporation (The)",
+                         sector="Financial Services", industry="Insurance - Property & Casualty",
+                         catalystTopic="")]
+        assign_themes(results, load_theme_definitions())
+        self.assertNotIn("Uran", results[0]["themes"])
+        self.assertNotEqual(results[0].get("themePrimary"), "Uran")
+        uranium = [stock("CCJ", 50, 2, name="Cameco", sector="Energy", industry="Uranium")]
+        assign_themes(uranium, load_theme_definitions())
+        self.assertTrue(uranium[0]["themes"])  # basket membership still works
+
+    def test_hard_negative_catalyst_dominates_headline(self):
+        item = stock("ABTX", 100, 2, news=[
+            {"title": "ABTX wins contract award", "publisher": "Yahoo", "date": "2026-12-29"},
+            {"title": "ABTX faces lawsuit investigation", "publisher": "Yahoo", "date": "2026-12-28"},
+        ])
+        assessment = assess_stock_catalyst(item, now=NOW)
+        self.assertTrue(assessment["negativeHard"])
+        self.assertEqual(assessment["strength"], "hard")
+        self.assertEqual(assessment["direction"], "negative")
+        out = self.enrich(item)
+        self.assertEqual(out["decisionBox"]["catalyst"]["strength"], assessment["strength"])
+        self.assertEqual(out["decisionBox"]["catalyst"]["direction"], "negative")
+        self.assertIn("Harter negativer Katalysator", out["setupBlockers"])
+
+    def test_target_ladder_no_smaller_context_target2(self):
+        item = stock("CMRCX", 4.11, 0.2, high52w=4.39, targetMean=3.5, targetHigh=4.15)
+        out = self.enrich(item)
+        prices = [t["price"] for t in out["targetLadder"]]
+        self.assertEqual(prices, sorted(prices))
+        self.assertTrue(all(t["price"] > 4.39 for t in out["targetLadder"] if t["kind"] != "structure"))
+
     def test_journal_missed_candidates_frontend_contract(self):
         extras = (ROOT / "extras.js").read_text(encoding="utf-8")
         app = (ROOT / "app.js").read_text(encoding="utf-8")
@@ -691,6 +723,10 @@ class P1Tests(unittest.TestCase):
         self.assertIn("source: 'manual'", extras)
         self.assertIn("isMissedSetupCandidate", app)
         self.assertIn("alphapulse_journal_v1", extras)  # same key: existing entries untouched
+        # Missed candidates are genuine setups only (no Extended/Beobachten).
+        self.assertIn("b.decision === 'Long-Setup' || b.decision === 'Short-Setup'", extras)
+        self.assertIn("s.decisionBox?.decision === 'Long-Setup'", app)
+        self.assertIn("boxCatalyst", app)  # table badge shares decisionBox source
 
 
 if __name__ == "__main__":

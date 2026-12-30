@@ -302,6 +302,8 @@ function renderChecklist(s, zones, dir = 'long') {
       if (z.touches != null) bits.push(`${z.touches} Berührung(en)`);
       if (z.distPct != null) bits.push(`${decisionFmt(z.distPct, ' %')} Abstand`);
       if (z.widthAtr != null) bits.push(`${decisionFmt(z.widthAtr, ' ATR')} breit`);
+      if (z.sourceRank != null) bits.push(`Priorität ${z.sourceRank}`);
+      if (z.widthOk === false) bits.push('zu breit – nur Kontext');
       return bits.join(' · ');
     }
 
@@ -319,7 +321,7 @@ function renderChecklist(s, zones, dir = 'long') {
         : `${decisionFmt(box.entryZoneLow)} ${cur}`;
       const targets = Array.isArray(box.targets) ? box.targets : [];
       const targetText = targets.length
-        ? targets.map((t, i) => `Ziel ${i + 1}: ${escapeHtml(t.label || 'Struktur')} ${decisionFmt(t.price)} ${cur}${t.kind && t.kind !== 'structure' ? ' (nur Kontext)' : ''}`).join('<br>')
+        ? targets.map((t, i) => `Ziel ${i + 1}: ${escapeHtml(t.label || 'Struktur')} ${decisionFmt(t.price)} ${cur}${t.kind && t.kind !== 'structure' ? ' (nur Kontext)' : ''}${t.aboveAnalystHigh ? ' (Struktur über Analysten-Hoch)' : ''}`).join('<br>')
         : 'Kein Struktur-Ziel – Analystenziele sind nur Kontext';
       const catalyst = box.catalyst && typeof box.catalyst === 'object' ? box.catalyst : {};
       const catalystText = catalyst.strength && catalyst.strength !== 'none'
@@ -483,6 +485,7 @@ function renderChecklist(s, zones, dir = 'long') {
       document.getElementById('mMetrics').innerHTML = `
         <div class="metric-item"><span>Aktueller Kurs</span><strong>${s.price ?? '—'} ${s.currency}</strong></div>
         <div class="metric-item"><span>Tech (Timing) / Funda (Qualität)</span><strong>${tech} / ${funda}</strong></div>
+        <div class="metric-item"><span>Score-Herkunft (Anzeige = kalibriert)</span><strong>${escapeHtml(typeof scoreOriginText === 'function' ? scoreOriginText(s) : 'Rohwert nicht im Datenstand')}</strong></div>
         <div class="metric-item"><span>Struktur-Ziel 1 / 2</span><strong>${s.t1 != null ? s.t1 + ' (+' + s.t1Pct + '%)' + (s.t2 != null ? ' / ' + s.t2 + ' (+' + s.t2Pct + '%)' : '') : 'kein Struktur-Ziel 1'}</strong></div>
         <div class="metric-item"><span>Basis der Ziele</span><strong>${escapeHtml(s.t1Basis || '—')}${s.t2Basis ? ' / ' + escapeHtml(s.t2Basis) : ''}</strong></div>
         <div class="metric-item"><span>Setup / Entscheidung</span><strong>${escapeHtml(s.setupStateLabel || '—')} · ${escapeHtml(s.decisionBox?.decision || '—')}</strong></div>

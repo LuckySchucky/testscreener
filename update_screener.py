@@ -37,6 +37,7 @@ from universe_and_market import (
     build_alerts,
     build_anomaly_list,
     build_buildup_list,
+    build_per_ticker_coverage,
     build_sector_radar,
     build_ticker_universe,
     compute_breadth,
@@ -256,6 +257,14 @@ def main():
         "missingFundamentals": sorted(r["ticker"] for r in results if not r.get("fundamentalAvailable")),
         "extraTickers": {t: ("vorhanden" if t in result_tickers else "fehlend: keine Historie oder nicht bewertet") for t in load_extra_tickers()},
         "themeTickersMissing": sorted(t for t in load_theme_tickers() if t not in result_tickers),
+        # Additive per-ticker diagnosis: why a ticker is missing or did not
+        # alert (universe / cap / history / stale / setup / alert cap).
+        "perTicker": build_per_ticker_coverage(
+            tickers, list(history_map), results,
+            smallcap_candidates=sc_candidates, smallcap_chosen=sc_chosen,
+            extra_tickers=load_extra_tickers(), theme_tickers=load_theme_tickers(),
+            today=datetime.now(timezone.utc).date(),
+        ),
     }
     # Daily GEX proxy: reuse today's snapshot instead of hitting the free
     # options endpoint on every hourly screener run.

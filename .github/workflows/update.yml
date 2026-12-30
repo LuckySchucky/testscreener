@@ -63,6 +63,9 @@ jobs:
           print('OK:', len(d['stocks']), 'Aktien, Warnungen:', d.get('warnings'))
           print('Neue Felder Abdeckung:', cov)
           print('Coverage:', {k: coverage.get(k) for k in ('requested','withHistory','scored')}, 'fehlende Extra-Ticker:', missing_extra)
+          per_ticker = coverage.get('perTicker') or {}
+          missing_reasons = sorted({str(v.get('reason')) for v in per_ticker.values() if isinstance(v, dict) and v.get('status') == 'fehlend'})
+          print('Coverage perTicker:', len(per_ticker), 'fehlend mit Grund:', missing_reasons)
           print('Themen-Radar:', len(d.get('themeRadar') or []), 'Regime-Marken:', sorted((d.get('regime_lights') or {}).keys()), 'GEX-Proxy:', bool(d.get('gexProxy')))
           PY
 

@@ -75,9 +75,13 @@ ALERT_CATEGORY_CAPS = {
 }
 ANOMALY_SPIKE_VOLUME_RATIO = 1.8
 ANOMALY_TOP_N = 12
+# Alerts are a capped subset of the anomaly list (list shows ANOMALY_TOP_N,
+# at most ANOMALY_ALERT_MAX become alerts; category cap is also 8).
+ANOMALY_ALERT_MAX = 8
 ANOMALY_RET2_STRONG_PCT = 8.0
 ANOMALY_RET2_MIN_PCT = 4.0
 BUILDUP_RET10_CHARGED_MAX_PCT = 25.0
+FAILED_RECLAIM_LOOKBACK_BARS = 10
 STRONG_TREND_MIN_ATR_ABOVE_SMA = 0.5
 HURDLE_MAX_DIST_PCT = 6.0
 HURDLE_MIN_TOUCHES = 2
@@ -736,7 +740,7 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
 
     anomalies = [r for r in results if r.get("anomalyLevel") in ("Alarm", "Früh")]
     anomalies.sort(key=lambda r: (r["anomalyLevel"] != "Alarm", -r.get("anomalyScore", 0)))
-    for r in anomalies[:8]:
+    for r in anomalies[:ANOMALY_ALERT_MAX]:
         alerts.append({
             "key": f"anomaly|{r['ticker']}|{today}",
             "prio": 4 if r["anomalyLevel"] == "Alarm" else 3,
@@ -934,6 +938,88 @@ def load_theme_tickers(path: str = "themes.json") -> list[str]:
             if sym:
                 out.append(sym)
     return list(dict.fromkeys(out))
+
+
+COVERAGE_REASON_NOT_IN_UNIVERSE = "nicht im Universum"
+COVERAGE_REASON_CAP_SORTED = "durch Kandidaten-Cap aussortiert"
+COVERAGE_REASON_NO_HISTORY = "keine oder zu kurze Kurshistorie (Symbol nicht auflösbar oder unter Mindestlänge)"
+COVERAGE_REASON_NOT_SCORED = "nicht bewertet (Score-/Filter-Blocker)"
+COVERAGE_REASON_NO_FUNDAMENTALS = "keine Fundamentaldaten"
+COVERAGE_REASON_STALE = "veraltete Daten"
+COVERAGE_REASON_PRESENT = "vorhanden"
+
+
+def build_per_ticker_coverage(requested, history_tickers, results,
+                              smallcap_candidates=None, smallcap_chosen=None,
+                              extra_tickers=None, theme_tickers=None,
+                              stale_after_days: int = 5, today=None) -> dict:
+    """Per-ticker coverage diagnosis (additive, no schema break).
+
+    Every known ticker gets one entry with a concrete reason instead of
+    silently disappearing. ``today`` is a date for the stale check so tests
+    stay deterministic.
+    """
+    from datetime import date as _date
+
+    requested_set = {str(t).upper() for t in (requested or [])}
+    history_set = {str(t).upper() for t in (history_tickers or [])}
+    cap_candidates = {str(t).upper() for t in (smallcap_candidates or [])}
+    cap_chosen = {str(t).upper() for t in (smallcap_chosen or [])}
+    by_ticker = {}
+    for item in results or []:
+        if isinstance(item, dict) and item.get("ticker"):
+            by_ticker[str(item["ticker"]).upper()] = item
+    universe = list(dict.fromkeys(
+        [str(t).upper() for t in (requested or [])]
+        + [str(t).upper() for t in (extra_tickers or [])]
+        + [str(t).upper() for t in (theme_tickers or [])]
+        + [str(t).upper() for t in (smallcap_candidates or [])]
+    ))
+    reference = today or _date.today()
+    per_ticker = {}
+    for ticker in universe:
+        item = by_ticker.get(ticker)
+        if item is not None:
+            last_bar = str(item.get("lastBarDate") or "")[:10]
+            stale = False
+            if last_bar:
+                try:
+                    stale = (reference - _date.fromisoformat(last_bar)).days > stale_after_days
+                except Exception:
+                    stale = False
+            blockers = item.get("setupBlockers") or []
+            if item.get("alerted"):
+                alert_reason = None
+            elif stale:
+                alert_reason = COVERAGE_REASON_STALE
+            elif blockers:
+                alert_reason = f"Setup-Blocker: {blockers[0]}"
+            else:
+                alert_reason = item.get("alertBlockReason") or "kein Alert (Cap oder kein alertfähiger Zustand)"
+            per_ticker[ticker] = {
+                "status": COVERAGE_REASON_PRESENT,
+                "reason": None,
+                "alerted": bool(item.get("alerted")),
+                "alertReason": alert_reason,
+                "setupState": item.get("setupState"),
+                "historyBars": item.get("historyBars"),
+                "lastBarDate": item.get("lastBarDate"),
+                "fundamentalAvailable": bool(item.get("fundamentalAvailable")),
+                "missingFundamentals": item.get("missingFundamentals") or [],
+            }
+        elif ticker not in requested_set and ticker not in cap_candidates:
+            per_ticker[ticker] = {"status": "fehlend", "reason": COVERAGE_REASON_NOT_IN_UNIVERSE,
+                                  "alerted": False, "alertReason": COVERAGE_REASON_NOT_IN_UNIVERSE}
+        elif ticker in cap_candidates and ticker not in cap_chosen and ticker not in history_set:
+            per_ticker[ticker] = {"status": "fehlend", "reason": COVERAGE_REASON_CAP_SORTED,
+                                  "alerted": False, "alertReason": COVERAGE_REASON_CAP_SORTED}
+        elif ticker not in history_set:
+            per_ticker[ticker] = {"status": "fehlend", "reason": COVERAGE_REASON_NO_HISTORY,
+                                  "alerted": False, "alertReason": COVERAGE_REASON_NO_HISTORY}
+        else:
+            per_ticker[ticker] = {"status": "fehlend", "reason": COVERAGE_REASON_NOT_SCORED,
+                                  "alerted": False, "alertReason": COVERAGE_REASON_NOT_SCORED}
+    return per_ticker
 
 
 def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
@@ -2397,8 +2483,35 @@ def score_stock(
         and not squeeze_block
         and not earnings_block
     )
-    is_short_candidate = bool(is_rebound_short or is_breakdown_short)
-    short_setup = "Rebound-Short" if is_rebound_short else ("Breakdown-Short" if is_breakdown_short else None)
+    # Failed-Reclaim-Short (own logic, tested separately): the price tried
+    # to reclaim SMA50 within the lookback window and closed back below both
+    # SMAs with a weak close. Squeeze/earnings blocks apply as for shorts.
+    is_failed_reclaim_short = False
+    try:
+        if len(close) >= FAILED_RECLAIM_LOOKBACK_BARS + 2:
+            recent_close = close.iloc[-FAILED_RECLAIM_LOOKBACK_BARS - 1:-1]
+            recent_sma50 = sma50_s.iloc[-FAILED_RECLAIM_LOOKBACK_BARS - 1:-1]
+            attempted_reclaim = bool((recent_close > recent_sma50).any())
+            is_failed_reclaim_short = bool(
+                attempted_reclaim
+                and price < sma50
+                and price < sma200
+                and weak_close
+                and up_down_vol_ratio <= 1.0
+                and rs_3m < -3.0
+                and short_rr_ratio >= 1.4
+                and avg_vol_20 >= 500_000
+                and not squeeze_block
+                and not earnings_block
+            )
+    except Exception:
+        is_failed_reclaim_short = False
+    is_short_candidate = bool(is_failed_reclaim_short or is_rebound_short or is_breakdown_short)
+    short_setup = (
+        "Failed-Reclaim-Short" if is_failed_reclaim_short
+        else ("Rebound-Short" if is_rebound_short
+              else ("Breakdown-Short" if is_breakdown_short else None))
+    )
 
     if atr_pct <= 2.0:
         max_lev = 8

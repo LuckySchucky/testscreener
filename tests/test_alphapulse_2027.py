@@ -23,11 +23,15 @@ from decision_engine import (
 from scoring_and_backtest import build_backtest, calibrate_scores, compute_score_breakdown, evaluate_signal_log
 from universe_and_market import (
     ALERT_CATEGORY_CAPS,
+    ANOMALY_ALERT_MAX,
+    ANOMALY_TOP_N,
     build_alerts,
     build_anomaly_list,
+    build_per_ticker_coverage,
     detect_anomaly,
     detect_buildup,
     load_extra_tickers,
+    score_stock,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -491,6 +495,123 @@ class AlertTests(unittest.TestCase):
             self.assertIn('id="marketContextBar"', html)
         self.assertIn("renderDecisionBox", (ROOT / "modal.js").read_text(encoding="utf-8"))
         self.assertIn("tpLoadDecision", (ROOT / "extras.js").read_text(encoding="utf-8"))
+
+
+class P0RegressionTests(unittest.TestCase):
+    def enrich(self, item, frame=None):
+        return enrich_stock_decision(copy.deepcopy(item), frame, regime="Selektiv", data_as_of="2026-12-30T00:00:00+00:00", now=NOW)
+
+    def test_rhm_wide_gap_is_never_leading_hurdle(self):
+        item = stock("RHM.DE", 850.6, 30.61,
+                     srZones=[{"type": "R", "low": 917.19, "high": 947.81, "touches": 2},
+                              {"type": "R", "low": 966.24, "high": 996.86, "touches": 2}],
+                     gapZones=[{"type": "gap_down", "low": 900.2, "high": 1003.4, "age": 35}],
+                     weeklyZones=[{"type": "R", "price": 1096.6}])
+        out = self.enrich(item)
+        self.assertNotEqual(out["nearBreakoutZone"]["source"], "Gap-Hürde")
+        self.assertLessEqual(out["nearBreakoutZone"]["widthAtr"], 1.5)
+        self.assertEqual(out["nearBreakoutZone"]["sourceRank"], 0)
+        self.assertLessEqual(out["hurdleWidthAtr"], 1.5)
+
+    def test_rhm_just_broken_pivot_stays_confirmation_hurdle(self):
+        closes = [800.0] * 260
+        highs = [808.0] * 260
+        lows = [792.0] * 260
+        for idx in (80, 125, 175, 225):
+            highs[idx] = 824.0
+            closes[idx] = 805.0
+        closes[-1] = 850.0
+        highs[-1] = 855.0
+        lows[-1] = 842.0
+        item = stock("RHM.DE", 850.0, 30.0, history=closes[-60:],
+                     srZones=[{"type": "R", "low": 917.19, "high": 947.81, "touches": 2}])
+        out = self.enrich(item, hist(closes, highs, lows))
+        self.assertLessEqual(out["nearBreakoutZone"]["high"], 835)
+        self.assertEqual(out["setupState"], "ausbruch_unbestaetigt")
+
+    def test_failed_reclaim_short_is_generated_and_mapped(self):
+        closes = [120.0 - i * 0.2 for i in range(200)] + [84.0, 88.0, 92.0, 95.0, 90.0, 85.0, 80.0, 76.0]
+        highs = [c + 1.0 for c in closes]
+        lows = [c - 0.2 for c in closes]
+        frame = hist(closes, highs, lows)
+        item = score_stock("FAILX", frame, {}, 0.0, "Selektiv", None)
+        self.assertIsNotNone(item)
+        self.assertTrue(item["isShortCandidate"])
+        self.assertEqual(item["shortSetup"], "Failed-Reclaim-Short")
+        out = self.enrich(item)
+        self.assertEqual(out["setupState"], "failed_reclaim_short")
+
+    def test_box_watch_reachable_before_hurdle_without_base(self):
+        closes = [90.0 if i % 2 else 110.0 for i in range(260)]
+        closes[-1] = 100.0
+        frame = hist(closes, [c + 1 for c in closes], [c - 1 for c in closes])
+        item = stock("BOX", 100, 2, buildupLevel="Aufgeladen", history=closes[-60:],
+                     srZones=[{"type": "R", "low": 104, "high": 105, "touches": 2}])
+        out = self.enrich(item, frame)
+        self.assertEqual(out["setupState"], "box_ausbruch_watch")
+        self.assertIn("Trigger abwarten", out["decisionBox"]["decision"])
+
+    def test_bodenbildung_confirmed_weekly_bottom(self):
+        closes = []
+        closes += [100 - i * 0.18 for i in range(150)]
+        closes += [73 + (i % 10) * 0.35 for i in range(70)]
+        closes += [76 + i * 0.5 for i in range(40)]
+        frame = hist(closes, [c + 1 for c in closes], [c - 1 for c in closes])
+        out = self.enrich(stock("BODEN", closes[-1], 2, history=closes[-60:]), frame)
+        self.assertTrue(out["weeklyBottom"]["higherLows"])
+        self.assertIn(out["setupState"], ("bodenbildung", "ausbruch_unbestaetigt", "ausbruch_bestaetigt", "rueckeroberung"))
+
+    def test_retest_watch_from_waiting_state(self):
+        item = stock("WATCH", 110, 2, retestState="wartend",
+                     pullbackZoneLow=100, pullbackZoneHigh=105,
+                     srZones=[{"type": "S", "low": 100, "high": 105, "touches": 2}])
+        out = self.enrich(item)
+        self.assertEqual(out["setupState"], "retest_watch")
+        self.assertTrue(out["decisionBox"]["conversionCondition"])
+
+    def test_anomaly_alert_cap_is_named_and_separate_from_list(self):
+        self.assertEqual(ANOMALY_TOP_N, 12)
+        self.assertEqual(ANOMALY_ALERT_MAX, 8)
+        results = []
+        for i in range(20):
+            item = stock(f"A{i}", 100, anomalyLevel="Alarm", anomalyScore=20 - i, anomalyReasons=["Volumen"])
+            results.append(item)
+        alerts = build_alerts(results, None, "Selektiv", {"above50": 50, "above200": 50})
+        anomaly_alerts = [a for a in alerts if a["key"].startswith("anomaly|")]
+        self.assertLessEqual(len(anomaly_alerts), ANOMALY_ALERT_MAX)
+        self.assertEqual(len(build_anomaly_list(results)), ANOMALY_TOP_N)
+
+    def test_coverage_per_ticker_reasons(self):
+        from datetime import date
+        results = [{"ticker": "OK", "alerted": False, "alertBlockReason": "Alert-Cap erreicht",
+                    "setupState": "vor_huerde", "setupBlockers": [], "historyBars": 300,
+                    "lastBarDate": "2026-12-29", "fundamentalAvailable": True, "missingFundamentals": []}]
+        per = build_per_ticker_coverage(
+            ["OK", "NOHIST", "CAPX"], ["OK"], results,
+            smallcap_candidates=["CAPX"], smallcap_chosen=[],
+            extra_tickers=["EXTRAX"], theme_tickers=[],
+            today=date(2026, 12, 30))
+        self.assertEqual(per["OK"]["status"], "vorhanden")
+        self.assertIn("Kurshistorie", per["NOHIST"]["reason"])
+        self.assertIn("Kandidaten-Cap", per["CAPX"]["reason"])
+        self.assertIn("nicht im Universum", per["EXTRAX"]["reason"])
+
+    def test_structure_target_above_analyst_high_is_flagged(self):
+        item = stock("HIGHX", 100, 2, targetMean=105, targetHigh=110,
+                     srZones=[{"type": "R", "low": 118, "high": 120, "touches": 2}])
+        out = self.enrich(item)
+        first = out["targetLadder"][0]
+        self.assertEqual(first["kind"], "structure")
+        self.assertTrue(first["aboveAnalystHigh"])
+        self.assertTrue(any("über dem Analysten-Hoch" in x for x in out["setupWarnings"]))
+
+    def test_frontend_score_origin_contract(self):
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        modal = (ROOT / "modal.js").read_text(encoding="utf-8")
+        for needle in ("scoreOriginText", "tech_score_raw", "techScoreCappedShortHistory", "fundaScoreNeutralMissing"):
+            self.assertIn(needle, app)
+        self.assertIn("Score-Herkunft", modal)
+        self.assertIn("aboveAnalystHigh", modal)
 
 
 if __name__ == "__main__":

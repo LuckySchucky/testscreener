@@ -6,10 +6,26 @@ Dieses Paket ist das eine kombinierte AlphaPulse-Update für den Start 2027. Es 
 
 ## Basis und Versionslinie
 
-- Basis-Commit der Arbeitskopie: `387c064f433fdd9f9e5a9108775601a04b25f886` vom 2026-12-29, `Update screener data`.
-- Darin enthalten sind bereits das BulleXpert-Paket vom 2026-12-21 sowie Workflow- und Extra-Ticker-Fixes vom 2026-12-22.
+- **Phase-2-Basis (verbindlich, vom Nutzer bestätigt):** aktueller lokaler HEAD `efaf875f4628143f826ca8a7774f7d404d980a28` (`main`, Datenstand `data.json` vom 2026-12-30 07:49 UTC, 1.205 Aktien). Auf diesem Stand wurde Phase 2 gebaut.
+- **Offene Differenz zur früheren Angabe:** Eine ältere Fassung dieser README nannte als Basis `387c064f433fdd9f9e5a9108775601a04b25f886` vom 2026-12-29, `Update screener data` (darin BulleXpert-Paket vom 2026-12-21 plus Workflow-/Extra-Ticker-Fixes vom 2026-12-22). Ob `387c064…` ein Vorfahre von `efaf875…` ist, ließ sich in der Sandbox ohne Git-CLI nicht aus der Commit-Kette beweisen; die Differenz wird hier offen dokumentiert statt still überschrieben. Maßgeblich für dieses Paket ist `efaf875…`.
 - Ältere AlphaPulse-Zips vom 2026-12-19/21 dürfen **nicht** über dieses Paket gelegt werden.
-- `data.json` wird nicht mitgeliefert und nicht überschrieben. Bestehende Felder bleiben erhalten; neue Felder sind additiv.
+- `data.json` wird nicht mitgeliefert und nicht überschrieben. Bestehende Felder bleiben erhalten; neue Felder sind additiv (siehe Phase-2-Felder unten).
+- Veraltete Workflow-Kopien im Repo-Root (`update.yml`, `news.yml`, `check.yml`) wurden in Phase 2 nach `_archive/` verschoben (mit `_archive/README.md`). Ausgeführt werden nur `.github/workflows/*.yml`. Die archivierten Dateien nicht wieder hochladen.
+
+## Phase 2 (P0 komplett) – was sich gegenüber dem Stand oben ändert
+
+- **RHM-nahe Zone:** Führende Hürde nur noch aus enger Struktur (max. `ZONE_MAX_WIDTH_ATR = 1,5`). Neue Konstanten `HURDLE_JUST_BROKEN_MAX_ATR = 1,0`, `PIVOT_CLUSTER_TOL_ATR = 0,35`, `PIVOT_CLUSTER_TOL_PCT = 1,0` in `decision_engine.py`. Quellen-Priorität Struktur (0) vor Hochs (1) vor Gap (2) vor EMA-Cluster (3); frisch gebrochene Struktur (≤ 1 ATR über der Zone) bleibt Bestätigungs-Hürde. Neue Felder: `nearBreakoutZone.sourceRank`, `nearBreakoutZone.hurdleWidthAtr`, `hurdleWidthAtr`, `hurdleSourceRank`. Breite Zonen bleiben in `srZonesEnriched` sichtbar, führen aber keine Entscheidung mehr.
+- **Tote Zustände:** `Failed-Reclaim-Short` wird jetzt in `score_stock` erzeugt (Konstante `FAILED_RECLAIM_LOOKBACK_BARS = 10` in `universe_and_market.py`, Squeeze-/Earnings-Ausschlüsse wie bei Shorts) und auf `setupState = failed_reclaim_short` abgebildet. Box/Flagge ist vor einer Hürde ohne erkannte Basis erreichbar, bestätigter Wochenboden ist eigener Zustand, Retest-Watch auch aus `retestState = wartend` / Rollentausch.
+- **Score-Herkunft im Frontend:** Tabelle und Detailkarte zeigen Rohwert → kalibrierter Wert, `Cap 49` bei kurzer Historie, `fehlt → neutral` bei fehlenden Fundamentaldaten und den CRV-Deckel. Kein neues Datenfeld nötig (liest `tech_score_raw`, `funda_score_raw`, `techScoreCappedShortHistory`, `fundaScoreNeutralMissing`, `rrCapped`, `crvTarget1Raw`). CSV um Roh-/Cap-Spalten erweitert.
+- **Anomalie-Cap:** Liste zeigt `ANOMALY_TOP_N = 12`, Alerts sind eine benannte Teilmenge `ANOMALY_ALERT_MAX = 8` (Kategorie-Cap ebenfalls 8). Kein Widerspruch mehr zwischen Liste und Alert-Auswahl.
+- **Coverage-Diagnose je Ticker:** `coverageDiagnostics.perTicker` (additiv) mit `status`, `reason`, `alerted`, `alertReason`, `setupState`, `historyBars`, `lastBarDate`, `fundamentalAvailable`, `missingFundamentals`. Gründe u. a. „nicht im Universum“, „durch Kandidaten-Cap aussortiert“, „keine oder zu kurze Kurshistorie“, „nicht bewertet“, „veraltete Daten“, „Setup-Blocker: …“. Aggregierte Zähler bleiben unverändert erhalten.
+- **Struktur-Ziel über Analysten-Hoch:** `targetLadder[].aboveAnalystHigh` (additiv, bool). Struktur-Ziele über dem Analysten-Hoch sind erlaubt, aber gekennzeichnet – in der Box als Warnung und im Frontend als „(Struktur über Analysten-Hoch)“.
+- Neue Regressionstests in `tests/test_alphapulse_2027.py` (`P0RegressionTests`, 10 Tests): RHM breit/frisch gebrochen, Failed-Reclaim, Box, Boden, Retest-Watch, Anomalie-Caps, Coverage-Gründe, Analysten-Hoch-Flag, Frontend-Vertrag.
+
+### Nicht in Phase 2 behauptet
+
+- In der Sandbox standen weder Python noch Node noch Git zur Verfügung. Es wurde **kein** Testlauf, kein `py_compile`, kein `node --check` und kein Backend-Live-Lauf ausgeführt und keine Telegram-Nachricht gesendet. Bitte lokal bzw. über `.github/workflows/check.yml` prüfen: `python -m unittest discover -s tests -v`, `python -m compileall -q .`, JS-Syntax über den Check-Workflow.
+- Erwartete Live-Marker nach dem nächsten Lauf: RHM.DE ohne Gap-Hürde 900–1003 als führende Hürde (enge Struktur oder frisch gebrochene Zone), erste `failed_reclaim_short`-Zustände, `box_ausbruch_watch > 0`, `coverageDiagnostics.perTicker` gefüllt, `aboveAnalystHigh`-Flags in der Ziel-Leiter.
 
 ## Enthaltene Dateien
 
@@ -17,6 +33,7 @@ Alle Dateien liegen im Zip in Repo-relativen Pfaden:
 
 - `.github/workflows/check.yml`
 - `.github/workflows/update.yml`
+- `_archive/README.md`, `_archive/update.yml`, `_archive/news.yml`, `_archive/check.yml` (nur Archiv, nicht hochladen/ausführen)
 - `app.js`
 - `channel_news.py`
 - `decision_engine.py` (neu)

@@ -50,6 +50,12 @@ CATALYST_OPINION_EXPIRY_DAYS = 2
 REGIME_ROUND_STEP_FRACTION = 0.01
 GEX_MIN_OPEN_INTEREST = 100
 TARGET_MAX_DIST_PCT = 60.0
+# P0 (2027): hurdle selection. Structure beats gaps/EMA confluence, a wide
+# zone is never the leading hurdle, and a just-broken structure zone stays
+# the confirmation hurdle instead of a far untouched resistance.
+HURDLE_JUST_BROKEN_MAX_ATR = 1.0
+PIVOT_CLUSTER_TOL_ATR = 0.35
+PIVOT_CLUSTER_TOL_PCT = 1.0
 
 SETUP_LABELS = {
     "beobachtung": "Beobachtung",
@@ -478,13 +484,25 @@ def compute_ema_levels(stock, hist=None):
     return {"levels": levels, "clusters": clusters}
 
 
+def _hurdle_source_rank(source):
+    """Lower wins: real structure first, gaps/EMA clusters are context."""
+    text = str(source or "")
+    if text.startswith("EMA-Cluster"):
+        return 3
+    if text.startswith("Gap"):
+        return 2
+    if text in ("20T-Hoch", "60T-Hoch", "52W-Hoch", "Mehrjahres-/Allzeithoch"):
+        return 1
+    return 0
+
+
 def _candidate_hurdles(stock, hist, ema_info):
     price, atr = _num(stock.get("price")) or 0, _num(stock.get("atr14")) or 0
     candidates = []
     highs, closes = _series(hist, "High"), _series(hist, "Close")
     if highs:
         pivots, tail_len = _pivot_levels(highs, "high", k=5, lookback=250)
-        tolerance = max(0.5 * atr, price * 0.012)
+        tolerance = max(PIVOT_CLUSTER_TOL_ATR * atr, price * PIVOT_CLUSTER_TOL_PCT / 100.0)
         used = set()
         for level, index in pivots:
             if index in used:
@@ -548,15 +566,26 @@ def _candidate_hurdles(stock, hist, ema_info):
     candidates = [c for c in candidates if not (
         c.get("source") in ("20T-Hoch", "60T-Hoch", "52W-Hoch") and c["high"] <= price
     )]
-    def source_rank(zone):
-        source = str(zone.get("source") or "")
-        if source.startswith("EMA-Cluster"):
-            return 2
-        if source in ("20T-Hoch", "60T-Hoch", "52W-Hoch", "Mehrjahres-/Allzeithoch"):
-            return 1
-        return 0
+    # P0: annotate priority/width, then drop zones that are too wide to be a
+    # tradable hurdle (they stay visible in srZonesEnriched, just not here).
+    for candidate in candidates:
+        candidate["sourceRank"] = _hurdle_source_rank(candidate.get("source"))
+        candidate["hurdleWidthAtr"] = candidate.get("widthAtr")
+    candidates = [c for c in candidates
+                  if c.get("widthAtr") is None or c["widthAtr"] <= ZONE_MAX_WIDTH_ATR]
+
+    def _just_broken(zone):
+        # A break by less than the zone padding (0.2 ATR) is still price
+        # sitting on the zone, not a break: the next hurdle above wins.
+        return bool(
+            atr and zone["high"] < price
+            and 0.2 * atr <= (price - zone["high"]) <= HURDLE_JUST_BROKEN_MAX_ATR * atr
+            and zone.get("sourceRank", 9) <= 1
+        )
+
     candidates.sort(key=lambda z: (
-        source_rank(z), 0 if z["high"] > price else 1,
+        0 if _just_broken(z) else 1,
+        z.get("sourceRank", 9), 0 if z["high"] > price else 1,
         abs(z["low"] - price), -z["touches"],
         z["widthAtr"] if z["widthAtr"] is not None else 99,
     ))
@@ -733,6 +762,7 @@ def _target_ladder(stock, entry, direction=1):
         if _num(stock.get("shortTargetMid")):
             raw.append(("Short-Zielzone", _num(stock["shortTargetMid"]), "structure"))
         ordered = sorted([x for x in raw if x[1] < min(entry, price) * 0.995 and x[1] >= entry * (1 - TARGET_MAX_DIST_PCT / 100.0)], key=lambda x: x[1], reverse=True)
+    analyst_high = _num(stock.get("targetHigh"))
     ladder = []
     for label, value, kind in ordered:
         if any(abs(value / item["price"] - 1.0) <= 0.01 for item in ladder):
@@ -743,6 +773,11 @@ def _target_ladder(stock, entry, direction=1):
             "distPct": _round(_pct_change(value, price), 1),
             "kind": kind,
             "isContextOnly": kind != "structure",
+            # P0: a structure target above the analyst high is allowed only
+            # as labelled structure, never silently as a normal target.
+            "aboveAnalystHigh": bool(
+                kind == "structure" and analyst_high is not None and value > analyst_high
+            ),
         })
         if len(ladder) >= 4:
             break
@@ -785,6 +820,8 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     stock["emaLevels"] = ema_info["levels"]
     stock["emaClusters"] = ema_info["clusters"]
     stock["nearBreakoutZone"] = hurdle
+    stock["hurdleWidthAtr"] = hurdle.get("widthAtr") if hurdle else None
+    stock["hurdleSourceRank"] = hurdle.get("sourceRank") if hurdle else None
     stock["nearSupportZone"] = support
     stock["weeklyBottom"] = longterm["weeklyBottom"]
     stock["longTermMarks"] = longterm["longTermMarks"]
@@ -835,23 +872,44 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         state = "extended"
     elif extended and hurdle and (_num(stock.get("ret20d")) or 0) >= 60 and not stock.get("shortHistory"):
         state = "extended"
+    elif (hurdle and price < hurdle["low"] and not base["detected"]
+          and stock.get("buildupLevel") in ("Aufgeladen", "Aufbau")):
+        # Compression in front of the hurdle is the box watch; the loose
+        # fehlausbruch close-window must not pre-empt it.
+        state = "box_ausbruch_watch"
     elif breakout_state == "fehlausbruch":
         state = "fehlausbruch"
     elif breakout_state == "ausbruch_bestaetigt":
         state = breakout_state
     elif stock.get("reclaimSma50") or stock.get("reclaimSma200"):
         state = "rueckeroberung"
+    elif stock.get("retestState") == "wartend":
+        state = "retest_watch"
     elif breakout_state == "ausbruch_unbestaetigt":
         state = breakout_state
+    elif (longterm["weeklyBottom"] and longterm["weeklyBottom"].get("higherLows")
+          and (longterm["weeklyBottom"].get("confirmed") or not hurdle)):
+        # P0: a confirmed weekly bottom (or one without a nearer hurdle) is
+        # its own state, not a footnote under the next daily hurdle.
+        state = "bodenbildung"
     elif hurdle and breakout_state == "vor_huerde":
-        state = "basis_aufbau" if base["detected"] else "vor_huerde"
+        if base["detected"]:
+            state = "basis_aufbau"
+        elif stock.get("buildupLevel") in ("Aufgeladen", "Aufbau"):
+            # P0: compression in front of a hurdle without a detected base
+            # is the box/flag watch, so the state stays reachable.
+            state = "box_ausbruch_watch"
+        else:
+            state = "vor_huerde"
     elif extended:
         state = "extended"
     elif longterm["weeklyBottom"] and longterm["weeklyBottom"].get("higherLows"):
         state = "bodenbildung"
     elif stock.get("buildupLevel") in ("Aufgeladen", "Aufbau"):
         state = "box_ausbruch_watch"
-    elif pullback_zone and gap_pullback:
+    elif pullback_zone and (gap_pullback or stock.get("roleReversal") or stock.get("retestState") == "wartend"):
+        state = "retest_watch"
+    elif stock.get("retestState") == "wartend":
         state = "retest_watch"
     else:
         state = "beobachtung"
@@ -922,6 +980,11 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         invalidation = entry_low
         trigger = "Klare Struktur/Hürde und Bestätigung abwarten"
         conversion = trigger
+        if state == "bodenbildung" and longterm["weeklyBottom"] and longterm["weeklyBottom"].get("trigger"):
+            # Weekly bottom without a daily hurdle: the weekly close over
+            # the intermediate high is the conversion condition.
+            trigger = str(longterm["weeklyBottom"]["trigger"])
+            conversion = trigger
 
     if state == "extended":
         confirmation = "fehlt: Pullback an Struktur und starker Schluss"
@@ -990,6 +1053,16 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     stale_buy_zone = bool(_num(stock.get("buyZone1High")) and price > _num(stock["buyZone1High"]) * 1.15)
     if stale_buy_zone:
         warnings.append("Legacy-Kaufzone veraltet/weit unter Kurs: Entscheidungsbox nutzt Struktur statt alter Zone")
+    if not hurdle and any(
+        (zone.get("type") == "R" and not zone.get("widthOk")) for zone in enriched_zones
+    ):
+        warnings.append(
+            f"Nächste Widerstandszone breiter als {ZONE_MAX_WIDTH_ATR:.1f} ATR: keine präzise Hürde, nur Kontext"
+        )
+    if structure_targets and structure_targets[0].get("aboveAnalystHigh"):
+        warnings.append(
+            "Struktur-Ziel 1 liegt über dem Analysten-Hoch: nur als Struktur-Szenario gekennzeichnet, kein Analystenziel"
+        )
 
     actionable_states = {"ausbruch_bestaetigt", "pullback_aktiv", "rueckeroberung", "short_kandidat", "failed_reclaim_short"}
     actionable = bool(state in actionable_states and not blockers)

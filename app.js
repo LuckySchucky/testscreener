@@ -256,6 +256,42 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       return Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : 0;
     }
 
+    // Score origin: the table/modal show the calibrated score. The raw
+    // pre-calibration value and any cap stay visible so a cap can never be
+    // hidden by calibration (P0, e.g. short-history tech cap 49).
+    function getTechScoreRaw(s) {
+      const val = Number(s?.tech_score_raw);
+      return Number.isFinite(val) ? val : null;
+    }
+
+    function getFundaScoreRaw(s) {
+      const val = Number(s?.funda_score_raw);
+      return Number.isFinite(val) ? val : null;
+    }
+
+    function scoreOriginText(s) {
+      const bits = [];
+      const techRaw = getTechScoreRaw(s);
+      if (techRaw != null) {
+        bits.push(`Tech roh ${techRaw} → kalibriert ${getTechScore(s)}${s?.techScoreCappedShortHistory ? ' · Cap 49 (kurze Historie)' : ''}`);
+      } else {
+        bits.push(`Tech kalibriert ${getTechScore(s)} (Rohwert nicht im Datenstand)`);
+      }
+      const fundaRaw = getFundaScoreRaw(s);
+      if (s?.fundaScoreNeutralMissing) {
+        bits.push('Funda: Fundamentaldaten fehlen → neutral 50 (nicht schlecht bewertet)');
+      } else if (fundaRaw != null) {
+        bits.push(`Funda roh ${fundaRaw} → kalibriert ${getFundaScore(s)}`);
+      } else {
+        bits.push(`Funda kalibriert ${getFundaScore(s)} (Rohwert nicht im Datenstand)`);
+      }
+      if (s?.rrCapped) bits.push('Legacy-CRV bei 1:4 gedeckelt');
+      if (s?.crvTarget1Raw != null && s?.crvTarget1 != null && Number(s.crvTarget1Raw) > Number(s.crvTarget1)) {
+        bits.push(`CRV Ziel 1 roh 1:${s.crvTarget1Raw} → Anzeige 1:${s.crvTarget1} (Deckel)`);
+      }
+      return bits.join(' · ');
+    }
+
     function currencyToEurFactor(currency) {
       const c = String(currency || '').toUpperCase();
       if (c === 'EUR') return 1.0;
@@ -571,6 +607,11 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         industry: String(s.industry || s.sector || 'Sonstige'),
         tech_score: getTechScore(s),
         funda_score: getFundaScore(s),
+        tech_score_raw: s.tech_score_raw != null ? Number(s.tech_score_raw) : null,
+        funda_score_raw: s.funda_score_raw != null ? Number(s.funda_score_raw) : null,
+        techScoreCappedShortHistory: Boolean(s.techScoreCappedShortHistory),
+        fundaScoreNeutralMissing: Boolean(s.fundaScoreNeutralMissing),
+        rrCapped: Boolean(s.rrCapped),
         sma50Rising: s.sma50Rising !== false,
         strongClose: s.strongClose !== false,
         volRatio: s.volRatio != null ? Number(s.volRatio) : 1.0,
@@ -1310,24 +1351,26 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
             <td><span class="${distCls}">${distText}</span></td>
-            <td><span class="${rrCls}">${rrText}</span></td>
+            <td><span class="${rrCls}">${rrText}</span>${s.rrCapped || (s.crvTarget1Raw != null && s.crvTarget1 != null && Number(s.crvTarget1Raw) > Number(s.crvTarget1)) ? '<div class="stock-sub">Cap 1:4</div>' : ''}</td>
             <td title="${s.t1 != null ? 'Ziel 1: ' + s.t1 + ' ' + s.currency + ' (' + s.t1Basis + ')' + (s.t2 != null ? ' · Ziel 2: ' + s.t2 + ' ' + s.currency + ' (' + s.t2Basis + ')' : '') : (s.decisionBox ? 'Kein Struktur-Ziel 1 – Analystenziele sind nur Kontext' : '')}">${s.t1Pct != null ? `<span class="pos-val">+${s.t1Pct}%</span>${s.t2Pct != null ? ` <span class="stock-sub">/ +${s.t2Pct}%</span>` : ''}` : '—'}</td>
             <td>${earnText}</td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
             <td><span class="act-chip ${aktionMeta(s.aktion).cls}" title="${aktionMeta(s.aktion).hint} · Phase: ${s.status}">${s.aktion}</span></td>
             <td><span class="status-chip">${s.status}</span></td>
             <td><div class="chance-dots">${dots}</div><span class="rarity ${s.rarityTop <= 10 ? 'hot' : ''}" title="Anteil der Aktien mit besserem Gesamtscore: Top ${s.rarityTop} %">Top ${s.rarityTop} %</span></td>
-            <td>
+            <td title="${escapeHtml(scoreOriginText(s))}">
               <div class="score-bar-wrap">
                 <div class="score-bar"><div class="score-fill" style="width:${tech}%"></div></div>
                 <strong>${tech}</strong>
               </div>
+              <div class="stock-sub">${getTechScoreRaw(s) != null ? `roh ${getTechScoreRaw(s)}${s.techScoreCappedShortHistory ? ' · Cap 49' : ''}` : 'kalibriert'}</div>
             </td>
-            <td>
+            <td title="${escapeHtml(scoreOriginText(s))}">
               <div class="score-bar-wrap">
                 <div class="score-bar"><div class="score-fill" style="width:${funda}%"></div></div>
                 <strong>${funda}</strong>
               </div>
+              <div class="stock-sub">${s.fundaScoreNeutralMissing ? 'fehlt → neutral' : (getFundaScoreRaw(s) != null ? `roh ${getFundaScoreRaw(s)}` : 'kalibriert')}</div>
             </td>
             <td><span class="${rsCls}">${rsText}</span></td>
             <td><span class="${rsiCls}">${s.rsi != null ? s.rsi : '—'}</span></td>
@@ -1445,7 +1488,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         'Abstand_KZ1_Pct', 'Kaufzone_1', 'Kaufzone_2', 'Zielzone',
         'Stopp_Loss', 'CRV', 'Max_Hebel', 'UpDown_Vol_Ratio',
         'Cash_Burn', 'Tage_bis_Earnings', 'Letztes_Upgrade',
-        'Signal', 'Handlung', 'Chart_Phase', 'Setup', 'Tech_Score', 'Qualitaet_Score', 'Conviction_Score',
+        'Signal', 'Handlung', 'Chart_Phase', 'Setup', 'Tech_Score', 'Tech_Score_Roh', 'Tech_Cap_Kurze_Historie', 'Qualitaet_Score', 'Qualitaet_Score_Roh', 'Funda_Fehlt_Neutral', 'Conviction_Score',
         'Mom_3M_Pct', 'RS_3M_Pct', 'Benchmark', '52W_Abstand_Pct', 'RSI', 'Gap_Risiko_Pct', 'ISIN',
         'Setup_Zustand', 'Entscheidung', 'Bestaetigung', 'Trigger', 'Invalidierung', 'Entscheidungs_Stopp',
         'Ziel1_Struktur', 'CRV_Ziel1', 'Ziel2', 'CRV_Ziel2', 'Blocker', 'Themen', 'Katalysator',
@@ -1482,7 +1525,11 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         s.status,
         s.setup_label,
         s.tech_score,
+        s.tech_score_raw ?? '',
+        s.techScoreCappedShortHistory ? 'JA' : 'NEIN',
         s.funda_score,
+        s.funda_score_raw ?? '',
+        s.fundaScoreNeutralMissing ? 'JA' : 'NEIN',
         getConvictionScore(s),
         s.mom3m ?? '',
         s.rs3m ?? '',

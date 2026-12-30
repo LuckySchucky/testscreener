@@ -128,13 +128,15 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       const p = Number(s.price);
       const empty = { t1: null, t2: null, t1Pct: null, t2Pct: null, t1Basis: '', t2Basis: '' };
       if (!(p > 0)) return empty;
-      const ladder = Array.isArray(s.targetLadder) ? s.targetLadder : (Array.isArray(s.decisionBox?.targets) ? s.decisionBox.targets : []);
+      // Targets come from decisionBox.targets; the stock-level targetLadder
+      // is only a legacy fallback, and analyst context is never a "Ziel 2".
+      const ladder = Array.isArray(s.decisionBox?.targets) ? s.decisionBox.targets
+        : (Array.isArray(s.targetLadder) ? s.targetLadder : []);
       if (ladder.length) {
         const structure = ladder.filter(t => t && t.kind === 'structure' && Number(t.price) > p);
-        const context = ladder.filter(t => t && t.kind !== 'structure' && Number(t.price) > p);
         if (!structure.length) return empty;
         const first = structure[0];
-        const second = structure[1] || context[0] || null;
+        const second = structure[1] || null;
         const pct = v => Math.round(((Number(v) / p) - 1) * 1000) / 10;
         return {
           t1: Number(first.price), t2: second ? Number(second.price) : null,

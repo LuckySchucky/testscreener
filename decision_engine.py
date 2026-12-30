@@ -98,7 +98,7 @@ DEFAULT_THEMES = [
      "keywords": ["rare earth", "seltene erden", "neodymium", "dysprosium", "magnet"]},
     {"name": "Uran", "description": "Uranium miners and nuclear fuel",
      "tickers": ["CCJ", "UEC", "UUUU", "LEU", "DNN", "NXE", "URG"],
-     "keywords": ["uranium", "uran", "yellowcake"]},
+     "keywords": ["uranium", "yellowcake"]},
     {"name": "Lithium", "description": "Lithium miners and battery materials",
      "tickers": ["ALB", "SQM", "LAC", "PLL", "SGML", "LIT"],
      "keywords": ["lithium", "spodumene", "brine"]},

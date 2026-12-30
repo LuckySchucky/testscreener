@@ -690,6 +690,10 @@ class P1Tests(unittest.TestCase):
         assign_themes(results, load_theme_definitions())
         self.assertNotIn("Uran", results[0]["themes"])
         self.assertNotEqual(results[0].get("themePrimary"), "Uran")
+        out = self.enrich(results[0])
+        self.assertNotIn("Uran", out["decisionBox"]["themes"])
+        uran_theme = next(t for t in load_theme_definitions() if t["name"] == "Uran")
+        self.assertNotIn("uran", uran_theme["keywords"])  # stem would hit "Insurance"
         uranium = [stock("CCJ", 50, 2, name="Cameco", sector="Energy", industry="Uranium")]
         assign_themes(uranium, load_theme_definitions())
         self.assertTrue(uranium[0]["themes"])  # basket membership still works
@@ -714,6 +718,9 @@ class P1Tests(unittest.TestCase):
         prices = [t["price"] for t in out["targetLadder"]]
         self.assertEqual(prices, sorted(prices))
         self.assertTrue(all(t["price"] > 4.39 for t in out["targetLadder"] if t["kind"] != "structure"))
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("Array.isArray(s.decisionBox?.targets) ? s.decisionBox.targets", app)
+        self.assertNotIn("structure[1] || context[0]", app)  # context is never Ziel 2
 
     def test_journal_missed_candidates_frontend_contract(self):
         extras = (ROOT / "extras.js").read_text(encoding="utf-8")

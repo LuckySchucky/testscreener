@@ -52,10 +52,18 @@ jobs:
           required = ['ticker','price','buyZone1Low','buyZone1High','stopLoss','sellZoneMid','shortZone1Low','shortStop','srZones','atr14']
           missing = [k for k in required if k not in d['stocks'][0]]
           assert not missing, f'SCHEMABRUCH: fehlende Bestandsfelder {missing}'
-          new_fields = ['srMeta','srSupportNear','srResistanceNear','buyZoneStructureOverlap','retestState','swingStructStop','intradayOpenGapPct','historyBars','shortHistory','retestSession','retestConfirm']
+          new_fields = ['srMeta','srSupportNear','srResistanceNear','buyZoneStructureOverlap','retestState','swingStructStop','intradayOpenGapPct','historyBars','shortHistory','retestSession','retestConfirm','setupState','setupStateLabel','decisionBox','targetLadder','nearBreakoutZone','emaLevels','catalystAssessment','themes','dataQuality','lastBarDate','alertCategories']
           cov = {k: sum(1 for r in d['stocks'] if r.get(k) is not None) for k in new_fields}
+          if d.get('decisionSchemaVersion') is not None:
+              for field in ('setupState', 'decisionBox', 'targetLadder'):
+                  assert cov[field] >= int(len(d['stocks']) * 0.95), f'Entscheidungsfeld {field} nur {cov[field]}/{len(d["stocks"])}'
+          coverage = d.get('coverageDiagnostics') or {}
+          extra = coverage.get('extraTickers') or {}
+          missing_extra = [k for k, v in extra.items() if str(v).startswith('fehlend')]
           print('OK:', len(d['stocks']), 'Aktien, Warnungen:', d.get('warnings'))
           print('Neue Felder Abdeckung:', cov)
+          print('Coverage:', {k: coverage.get(k) for k in ('requested','withHistory','scored')}, 'fehlende Extra-Ticker:', missing_extra)
+          print('Themen-Radar:', len(d.get('themeRadar') or []), 'Regime-Marken:', sorted((d.get('regime_lights') or {}).keys()), 'GEX-Proxy:', bool(d.get('gexProxy')))
           PY
 
       - name: Kanal-News einlesen

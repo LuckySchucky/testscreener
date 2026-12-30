@@ -1,0 +1,497 @@
+import copy
+import json
+import math
+import unittest
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+
+import channel_news
+import send_telegram
+from decision_engine import (
+    assign_themes,
+    assess_stock_catalyst,
+    classify_catalyst_text,
+    compute_gex_proxy,
+    compute_regime_marks,
+    enrich_stock_decision,
+    load_theme_definitions,
+    parse_group_message,
+)
+from scoring_and_backtest import build_backtest, calibrate_scores, compute_score_breakdown, evaluate_signal_log
+from universe_and_market import (
+    ALERT_CATEGORY_CAPS,
+    build_alerts,
+    build_anomaly_list,
+    detect_anomaly,
+    detect_buildup,
+    load_extra_tickers,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+NOW = datetime(2026, 12, 30, tzinfo=timezone.utc)
+
+
+def stock(ticker="TEST", price=100.0, atr=2.0, **overrides):
+    base = {
+        "ticker": ticker,
+        "name": ticker,
+        "price": price,
+        "currency": "USD",
+        "atr14": atr,
+        "rsi": 55,
+        "ret5d": 1.0,
+        "ret20d": 5.0,
+        "volRatio": 1.0,
+        "historyBars": 300,
+        "shortHistory": False,
+        "dataQuality": 90,
+        "lastBarDate": "2026-12-29",
+        "daysToEarnings": 30,
+        "strongClose": True,
+        "srZones": [],
+        "weeklyZones": [],
+        "gapZones": [],
+        "news": [],
+        "history": [price] * 60,
+        "buyZone1Low": price * 0.92,
+        "buyZone1High": price * 0.95,
+        "buyZone1Mid": price * 0.935,
+        "stopLoss": price * 0.88,
+        "sellZoneMid": price * 1.2,
+        "high52w": price * 1.1,
+        "targetMean": price * 1.15,
+        "targetHigh": price * 1.3,
+        "avgVolume": 1_000_000,
+        "conviction_score": 70,
+    }
+    base.update(overrides)
+    return base
+
+
+def hist(closes, highs=None, lows=None, volumes=None, start="2025-01-01"):
+    closes = list(closes)
+    highs = list(highs or [c * 1.01 for c in closes])
+    lows = list(lows or [c * 0.99 for c in closes])
+    volumes = list(volumes or [1_000_000] * len(closes))
+    index = pd.date_range(start, periods=len(closes), freq="B")
+    return pd.DataFrame(
+        {"Open": closes, "High": highs, "Low": lows, "Close": closes, "Volume": volumes},
+        index=index,
+    )
+
+
+class DecisionRegressionTests(unittest.TestCase):
+    def enrich(self, item, frame=None):
+        return enrich_stock_decision(copy.deepcopy(item), frame, regime="Selektiv", data_as_of="2026-12-30T00:00:00+00:00", now=NOW)
+
+    def test_ant_short_history_own_watch_call(self):
+        item = stock(
+            "ANT", 157.05, 12.0, name="Anthropic, PBC", historyBars=18, shortHistory=True,
+            ret20d=89.7, rsi=58, high52w=164.23, targetMean=149.08, targetHigh=300,
+            srZones=[{"type": "R", "low": 164.23, "high": 164.23, "touches": 1}],
+        )
+        out = self.enrich(item)
+        self.assertEqual(out["setupState"], "vor_huerde")
+        self.assertFalse(out["decisionBox"]["actionable"])
+        self.assertIn("Trigger abwarten", out["decisionBox"]["decision"])
+        self.assertTrue(any("Kurze Historie" in x for x in out["setupWarnings"]))
+        self.assertTrue(any("Kein Struktur-Ziel" in x for x in out["setupBlockers"]))
+        self.assertEqual(out["targetLadder"][-1]["kind"], "analyst_context")
+
+    def test_singulus_and_alks_extended_do_not_chase(self):
+        sng = stock(
+            "SNG.DE", 52.0, 3.0, ret20d=145.3, rsi=72,
+            srZones=[{"type": "R", "low": 53.48, "high": 54.4, "touches": 2},
+                     {"type": "S", "low": 44.2, "high": 45.7, "touches": 2}],
+            weeklyZones=[{"type": "R", "price": 61.0}],
+        )
+        out = self.enrich(sng)
+        self.assertEqual(out["setupState"], "extended")
+        self.assertIn("nicht hinterherlaufen", " ".join(out["setupBlockers"]))
+
+        alks = stock(
+            "ALKS", 66.95, 3.05, ret20d=31.1, rsi=72.7, high52w=69.94,
+            gapZones=[{"type": "gap_up", "low": 53.39, "high": 60.48, "age": 6}],
+        )
+        out = self.enrich(alks)
+        self.assertEqual(out["setupState"], "extended")
+        self.assertFalse(out["decisionBox"]["actionable"])
+
+    def test_bb_double_top_and_earnings_blocker(self):
+        item = stock(
+            "BB", 13.06, 0.75, ret20d=53.6, rsi=72.4, daysToEarnings=1,
+            weeklyZones=[{"type": "R", "price": 13.59}], high52w=13.62,
+            targetMean=9.94, targetHigh=13.0,
+        )
+        out = self.enrich(item)
+        self.assertEqual(out["setupState"], "vor_huerde")
+        self.assertAlmostEqual(out["nearBreakoutZone"]["mid"], 13.59, places=2)
+        self.assertTrue(any("Earnings" in x for x in out["setupBlockers"]))
+
+    def test_near_hurdles_hpe_spcx_nvda(self):
+        cases = [
+            ("HPE", 50.92, 1.8, [{"type": "I", "low": 49.37, "high": 51.75, "touches": 3},
+                                  {"type": "R", "low": 53.72, "high": 55.44, "touches": 2}], 51.75),
+            ("SPCX", 155.15, 6.0, [{"type": "I", "low": 153.23, "high": 159.90, "touches": 3}], 159.90),
+        ]
+        for ticker, price, atr, zones, expected_high in cases:
+            with self.subTest(ticker=ticker):
+                out = self.enrich(stock(ticker, price, atr, srZones=zones,
+                                        weeklyZones=[{"type": "R", "price": price * 1.25}]))
+                self.assertAlmostEqual(out["nearBreakoutZone"]["high"], expected_high, places=2)
+                self.assertFalse(out["decisionBox"]["actionable"])
+
+        nvda = stock("NVDA", 141.83, 5.0,
+                     gapZones=[{"type": "gap_down", "low": 136.45, "high": 141.44, "age": 20}],
+                     srZones=[{"type": "R", "low": 176.0, "high": 178.48, "touches": 2}])
+        out = self.enrich(nvda)
+        self.assertEqual(out["nearBreakoutZone"]["source"], "Gap-Hürde")
+        self.assertEqual(out["setupState"], "ausbruch_unbestaetigt")
+
+    def test_rhm_repeated_819_824_zone_from_ohlc(self):
+        closes = [780 + 8 * math.sin(i / 9) for i in range(260)]
+        highs = [c + 8 for c in closes]
+        lows = [c - 8 for c in closes]
+        for idx, level in [(80, 819), (125, 822), (175, 824), (225, 821)]:
+            highs[idx] = level
+            closes[idx] = 805
+        closes[-1] = 800
+        highs[-1] = 808
+        lows[-1] = 792
+        item = stock("RHM.DE", 800, 15, history=closes[-60:], high52w=900)
+        out = self.enrich(item, hist(closes, highs, lows))
+        zone = out["nearBreakoutZone"]
+        self.assertIsNotNone(zone)
+        self.assertGreaterEqual(zone["low"], 810)
+        self.assertLessEqual(zone["high"], 835)
+        self.assertGreaterEqual(zone["touches"], 2)
+
+    def test_tkr_ema_cluster_and_pry_weekly_bottom(self):
+        closes = [100 + math.sin(i / 15) for i in range(260)]
+        item = stock("TKR", 102, 2, history=closes[-60:])
+        out = self.enrich(item, hist(closes))
+        self.assertTrue(any(c["isCluster"] and len(c["levels"]) >= 3 for c in out["emaClusters"]))
+
+        closes = []
+        closes += [100 - i * 0.18 for i in range(150)]          # decline to ~73
+        closes += [73 + (i % 10) * 0.35 for i in range(70)]      # base, higher lows
+        closes += [76 + i * 0.45 for i in range(40)]             # recovery
+        frame = hist(closes, [c + 1 for c in closes], [c - 1 for c in closes])
+        out = self.enrich(stock("PRY.MI", closes[-1], 2, history=closes[-60:]), frame)
+        self.assertIsNotNone(out["weeklyBottom"])
+        self.assertTrue(out["weeklyBottom"]["higherLows"])
+        self.assertIn(out["longTermRegime"], ("aufwärts", "abwärts / defensiv"))
+
+    def test_afx_analyst_target_is_not_structure_target_one(self):
+        item = stock(
+            "AFX.DE", 33.92, 1.5, targetMean=35, targetHigh=35, high52w=36.85,
+            srZones=[{"type": "R", "low": 36.2, "high": 36.85, "touches": 2},
+                     {"type": "R", "low": 41.8, "high": 42.64, "touches": 2}],
+        )
+        out = self.enrich(item)
+        self.assertEqual(out["targetLadder"][0]["price"], 42.64)
+        self.assertEqual(out["targetLadder"][0]["kind"], "structure")
+
+    def test_ysn_pullback_target_beyond_52w_and_tsco_honest_plan(self):
+        ysn = stock(
+            "YSN.DE", 285, 15.89, retestState="aktiv", strongClose=True,
+            pullbackZoneLow=259.87, pullbackZoneHigh=281.43, high52w=281.43,
+            weeklyZones=[{"type": "R", "price": 304}],
+        )
+        out = self.enrich(ysn)
+        self.assertEqual(out["setupState"], "pullback_aktiv")
+        self.assertEqual(out["targetLadder"][0]["price"], 304)
+        self.assertTrue(out["decisionBox"]["actionable"])
+
+        tsco = stock(
+            "TSCO", 36.53, 1.4, reclaimSma50=True, strongClose=True,
+            buyZone1Low=34.68, buyZone1High=36.11, buyZone1Mid=35.39,
+            swingStructStop=34.01, targetMean=40.53, targetHigh=54.85,
+            weeklyZones=[{"type": "R", "price": 40.53}],
+            srZones=[{"type": "R", "low": 48.0, "high": 48.91, "touches": 2}],
+        )
+        out = self.enrich(tsco)
+        self.assertEqual(out["setupState"], "rueckeroberung")
+        self.assertGreaterEqual(out["decisionBox"]["stopDistAtr"], 0.8)
+        self.assertLessEqual(out["decisionBox"]["crvTarget1"], 4.0)
+        self.assertEqual(out["targetLadder"][0]["kind"], "structure")
+
+
+class CatalystThemeTests(unittest.TestCase):
+    def test_catalyst_hard_opinion_dilution_and_relevance(self):
+        hard = classify_catalyst_text("ONDS secures $15 million follow-on order", "Company", "2026-12-29", now=NOW)
+        self.assertEqual((hard["strength"], hard["category"], hard["direction"]), ("hard", "contract_order", "positive"))
+        self.assertTrue(hard["scoreBoostAllowed"])
+
+        opinion = classify_catalyst_text("3 top stocks to buy in 2027", "Aggregator", "2026-12-29", now=NOW)
+        self.assertEqual(opinion["strength"], "opinion")
+        self.assertFalse(opinion["scoreBoostAllowed"])
+
+        dilution = classify_catalyst_text("ACME announces at-the-market offering and dilution", "Company", "2026-12-29", now=NOW)
+        self.assertEqual((dilution["strength"], dilution["direction"]), ("hard", "negative"))
+
+        unrelated = assess_stock_catalyst(stock(
+            "HPE", 50, news=[{"title": "SMCI announces public offering", "publisher": "News", "date": "2026-12-29"}]
+        ), now=NOW)
+        self.assertNotEqual(unrelated["strength"], "hard")
+        self.assertFalse(unrelated["scoreBoostAllowed"])
+
+    def test_opinion_gets_no_score_boost_but_hard_order_does(self):
+        base = stock("ONDS", 10, sma50=9, sma200=8, funda_score=50)
+        opinion = copy.deepcopy(base)
+        opinion["news"] = [{"title": "ONDS: 3 top stocks to buy", "publisher": "Aggregator", "date": "2026-12-29"}]
+        hard = copy.deepcopy(base)
+        hard["news"] = [{"title": "ONDS secures follow-on order", "publisher": "Company", "date": "2026-12-29"}]
+        self.assertGreater(compute_score_breakdown(hard)[0]["catalyst"],
+                           compute_score_breakdown(opinion)[0]["catalyst"])
+
+    def test_rare_earth_group_message(self):
+        text = "Rare earth miners run: $CRML +36.38% $USAR +22.49% $AREC +13.78% $UUUU +13.61% $MP +10.07% $METC +7.76%"
+        group = parse_group_message(text, known_tickers={"CRML", "USAR", "AREC", "UUUU", "MP", "METC"})
+        self.assertEqual(group["theme"], "Seltene Erden")
+        self.assertEqual(group["memberCount"], 6)
+        self.assertEqual(group["breadthPct"], 100.0)
+        self.assertEqual(group["leader"], "CRML")
+        self.assertTrue(group["temporary"])
+        self.assertIn("CRML", group["extendedTickers"])
+
+    def test_theme_definitions_coverage_and_radar(self):
+        definitions = load_theme_definitions(str(ROOT / "themes.json"))
+        names = {d["name"] for d in definitions}
+        for required in ("Seltene Erden", "Uran", "Lithium", "KI-Chips & Infrastruktur",
+                         "Drohnen & Verteidigung", "Biotech & FDA", "Krypto-Miner",
+                         "Solar & Speicher", "Raumfahrt & Satelliten", "Quanten",
+                         "Robotik", "Halbleiter-Ausrüstung", "Stromnetz & Energieinfrastruktur"):
+            self.assertIn(required, names)
+        ai = next(d for d in definitions if d["name"] == "KI-Chips & Infrastruktur")
+        self.assertIn("ANT", ai["tickers"])
+
+        results = [
+            stock("CRML", 10, ret5d=20, rs3m=30, extended=True),
+            stock("MP", 50, ret5d=5, rs3m=10),
+            stock("UUUU", 8, ret5d=4, rs3m=8),
+            stock("AREC", 4, ret5d=-1, rs3m=2),
+        ]
+        radar = assign_themes(results, definitions)
+        rare = next(x for x in radar if x["name"] == "Seltene Erden")
+        self.assertEqual(rare["membersPresent"], 4)
+        self.assertEqual(rare["breadthPct"], 75.0)
+        self.assertEqual(rare["leaders"][0]["ticker"], "CRML")
+        self.assertIn("CRML", rare["extendedTickers"])
+
+    def test_extra_tickers_and_renk_symbol(self):
+        extras = load_extra_tickers(str(ROOT / "extra_tickers.txt"))
+        for ticker in ("ANT", "SIVE.ST", "SKHY", "AREC", "PRY.MI", "TKR", "SHA0.DE", "KGS", "R3NK.DE"):
+            self.assertIn(ticker, extras)
+        self.assertNotIn("RENK.DE", extras)
+        self.assertIn("Anthropic, PBC", (ROOT / "extra_tickers.txt").read_text(encoding="utf-8"))
+
+    def test_channel_attach_group_and_catalyst(self):
+        stocks = [stock("CRML", 10, decisionBox={"decision": "Beobachten", "themes": []}, themes=[]),
+                  stock("MP", 50, decisionBox={"decision": "Beobachten", "themes": []}, themes=[])]
+        ts = datetime.now(timezone.utc).isoformat()
+        inbox = [{
+            "id": 1, "ts": ts, "src": "SIGNALSNews_bot", "title": "Rare earth group",
+            "text": "$CRML +20% $MP +10% $UUUU +8%", "tickers": ["CRML", "MP"],
+            "catalyst": classify_catalyst_text("Rare earth group", "SIGNALSNews_bot", ts),
+            "group": parse_group_message("$CRML +20% $MP +10% $UUUU +8%",
+                                         known_tickers={"CRML", "MP", "UUUU"}),
+        }]
+        hits = channel_news.attach(stocks, inbox)
+        self.assertEqual(hits, 2)
+        self.assertEqual(stocks[0]["temporaryTheme"]["theme"], "Seltene Erden")
+        self.assertEqual(stocks[0]["groupMovePct"], 20.0)
+        self.assertIn("Seltene Erden", stocks[0]["decisionBox"]["themes"])
+
+
+class RegimeGexTests(unittest.TestCase):
+    def test_regime_marks_include_nasdaq_and_structure(self):
+        closes = [100 + i * 0.2 + math.sin(i / 7) for i in range(180)]
+        frame = hist(closes, [c + 1 for c in closes], [c - 1 for c in closes])
+        marks = compute_regime_marks({"^GSPC": frame, "^NDX": frame, "^GDAXI": frame})
+        self.assertEqual(set(marks), {"US", "NASDAQ", "DE"})
+        for mark in marks.values():
+            self.assertIn("hurdle", mark)
+            self.assertIn("support", mark)
+            self.assertIn("targets", mark)
+            self.assertIn("invalidation", mark)
+            self.assertIn("kein hartes Gate", mark["note"])
+
+    def test_gex_proxy_synthetic_chain(self):
+        calls = [
+            {"strike": 100, "openInterest": 5000, "impliedVolatility": 0.2},
+            {"strike": 110, "openInterest": 9000, "impliedVolatility": 0.2},
+        ]
+        puts = [
+            {"strike": 90, "openInterest": 8000, "impliedVolatility": 0.2},
+            {"strike": 100, "openInterest": 4000, "impliedVolatility": 0.2},
+        ]
+        expiry = (datetime.now(timezone.utc) + timedelta(days=7)).date().isoformat()
+        proxy = compute_gex_proxy("SPY", 100, expiry, calls, puts)
+        self.assertTrue(proxy["available"])
+        self.assertTrue(proxy["observationOnly"])
+        self.assertIn(proxy["callWall"], (100, 110))
+        self.assertIn(proxy["putWall"], (90, 100))
+        self.assertIn("Kein Intraday-GEX", proxy["warning"])
+
+
+class FunnelScoringBacktestTests(unittest.TestCase):
+    def test_anomaly_ret2_and_spike_threshold(self):
+        closes = pd.Series([100.0] * 37 + [100.0, 104.0, 109.0])
+        highs = closes + 1
+        lows = closes - 1
+        volume = pd.Series([1_000_000] * 40)
+        out = detect_anomaly(109, closes, highs, lows, volume, 1_000_000, 1.8, 2, 100, 100)
+        self.assertEqual(out["level"], "Alarm")
+        self.assertTrue(any(x.startswith("2T") for x in out["reasons"]))
+        self.assertTrue(any("1.8x" in x for x in out["reasons"]))
+
+    def test_anomaly_list_top_12(self):
+        results = [
+            {"ticker": f"T{i}", "name": f"T{i}", "price": 10, "currency": "USD",
+             "anomalyLevel": "Anomalie", "anomalyScore": 100 - i, "anomalyReasons": []}
+            for i in range(20)
+        ]
+        self.assertEqual(len(build_anomaly_list(results)), 12)
+
+    def test_buildup_ret10_blocks_charged_not_whole_result(self):
+        closes = []
+        closes += [100 + (8 if i % 2 else -8) for i in range(110)]
+        closes += [100 + math.sin(i / 4) for i in range(39)]
+        closes += [100 + i * 3 for i in range(11)]  # ret10 about +30%
+        close = pd.Series(closes, dtype=float)
+        high = close + 2
+        low = close - 2
+        volume = pd.Series([1_000_000] * len(close), dtype=float)
+        out = detect_buildup(float(close.iloc[-1]), close, high, low, volume, 1.4, 105)
+        self.assertNotEqual(out["level"], "Aufgeladen")
+        self.assertTrue(any("kein Aufgeladen" in x for x in out["reasons"]))
+
+    def test_short_history_cap_and_missing_fundamentals_neutral(self):
+        results = []
+        for i in range(60):
+            results.append({
+                "ticker": f"T{i}", "tech_score": 40 + i, "funda_score": 40 + i,
+                "rs3m": i, "revGrowth": i, "profitMargin": i,
+                "shortHistory": i == 59, "fundamentalAvailable": i != 58,
+            })
+        calibrate_scores(results)
+        self.assertLessEqual(results[59]["tech_score"], 49)
+        self.assertEqual(results[58]["funda_score"], 50)
+        self.assertTrue(results[58]["fundaScoreNeutralMissing"])
+
+    def test_backtest_breakdowns_and_plan_outcome(self):
+        entries = []
+        for i in range(40):
+            entries.append({
+                "date": f"2026-01-{(i % 28) + 1:02d}", "ticker": "TEST", "signal": "Setup:vor_huerde",
+                "dir": 1, "setupState": "vor_huerde", "regime": "Selektiv",
+                "themePrimary": "KI", "catalystStrength": "hard", "alerted": i % 2 == 0,
+                "r5Gross": 2.0, "r5Cost": 0.2, "x5Gross": 1.5,
+                "planOutcome5": "ziel1_vor_stopp" if i % 2 == 0 else "stopp_vor_ziel1",
+                "scores": {"tech": 80, "funda": 70, "conviction": 75, "trend": 80,
+                           "quality": 70, "momentum": 70, "catalyst": 80, "sentiment": 60},
+            })
+        bt = build_backtest(entries)
+        self.assertIn("setupState", bt["breakdowns"])
+        self.assertIn("alerted", bt["breakdowns"])
+        self.assertIn("not_alerted", bt["breakdowns"]["alerted"])
+        cell = bt["breakdowns"]["setupState"]["vor_huerde"]["h5"]
+        self.assertEqual(cell["n"], 40)
+        self.assertEqual(cell["targetBeforeStopPct"], 50.0)
+        self.assertTrue(bt["limitations"])
+
+        dates = pd.date_range("2025-01-01", periods=40, freq="B")
+        closes = [100 + i for i in range(40)]
+        frame = pd.DataFrame({
+            "Open": closes, "High": [c + 2 for c in closes],
+            "Low": [c - 1 for c in closes], "Close": closes,
+            "Volume": [1_000_000] * 40,
+        }, index=dates)
+        entry = {"date": str(dates[0].date()), "ticker": "TEST", "bench": "^GSPC", "dir": 1,
+                 "plan": {"stop": 95, "target1": 106}}
+        evaluate_signal_log([entry], {"TEST": frame, "^GSPC": frame})
+        self.assertIn("mae5", entry)
+        self.assertIn("mfe5", entry)
+        self.assertEqual(entry["planOutcome5"], "ziel1_vor_stopp")
+
+
+class AlertTests(unittest.TestCase):
+    def test_build_alerts_category_caps_and_decision_text(self):
+        results = []
+        for i in range(30):
+            item = stock(f"T{i}", 100, name=f"Test {i}", anomalyLevel="Alarm", anomalyScore=10,
+                         anomalyReasons=["Volumen"], buildupLevel="Aufgeladen",
+                         buildupDistPivotPct=1, buildupPivot=101, buildupScore=9, buildupDays=5)
+            item["setupState"] = "vor_huerde"
+            item["decisionBox"] = {
+                "actionable": False, "decision": "Beobachten – Trigger abwarten",
+                "confirmation": "fehlt: Tagesschluss über Hürde", "trigger": "Tagesschluss über 102",
+                "invalidation": 99, "stop": 98, "stopDistAtr": 2.0,
+                "targets": [{"label": "Struktur", "price": 110}], "crvTarget1": 2.0,
+            }
+            results.append(item)
+        alerts = build_alerts(results, None, "Selektiv", {"above50": 50, "above200": 50})
+        counts = Counter(a["key"].split("|")[0] for a in alerts)
+        self.assertLessEqual(len(alerts), 30)
+        for category, count in counts.items():
+            self.assertLessEqual(count, ALERT_CATEGORY_CAPS.get(category, 5), category)
+        decision = [a for a in alerts if a["key"].startswith("decision|")]
+        self.assertTrue(decision)
+        self.assertIn("Trigger abwarten", decision[0]["text"])
+
+    def test_telegram_decision_watch_is_not_buy_and_caps(self):
+        item = stock("ANT", 157, name="Anthropic, PBC", avgVolume=1_000_000)
+        item["setupState"] = "vor_huerde"
+        item["setupStateLabel"] = "Vor Hürde"
+        item["decisionBox"] = {
+            "actionable": False, "decision": "Beobachten – Trigger abwarten",
+            "setupState": "vor_huerde", "setupLabel": "Vor Hürde",
+            "confirmation": "fehlt: Tagesschluss über Hürde",
+            "entryZoneLow": 164.23, "entryZoneHigh": 164.23, "trigger": "Tagesschluss über 164,23",
+            "invalidation": 160, "stop": 154.77, "stopDistAtr": 0.8, "stopDistPct": 5.8,
+            "targets": [{"label": "Analysten-Hoch (Kontext)", "price": 300}],
+            "crvTarget1": None, "blockers": ["Kein Struktur-Ziel 1"],
+            "warnings": [], "themes": ["KI-Chips & Infrastruktur"], "regime": "Selektiv",
+            "note": "Paper-/Beobachtungslogik, kein bewiesener Edge.",
+        }
+        alert = send_telegram.decision_alert(item, "2026-W01")
+        self.assertIsNotNone(alert)
+        self.assertIn("ENTSCHEIDUNG", alert["text"])
+        self.assertIn("Trigger abwarten", alert["text"])
+        self.assertNotIn("Long-Setup", alert["text"])
+
+        signals = [{"key": f"decision|T{i}", "kind": "decision", "prio": 100 - i} for i in range(5)]
+        signals += [{"key": f"surge|T{i}", "kind": "surge", "prio": 90 - i} for i in range(5)]
+        selected = send_telegram.cap_signals(signals, 4)
+        counts = Counter(a["kind"] for a in selected)
+        self.assertLessEqual(counts["decision"], 2)
+        self.assertLessEqual(counts["surge"], 1)
+
+    def test_schema_preservation_and_frontend_contract(self):
+        item = stock("TEST", 100, buyZone1Low=92, buyZone1High=95, stopLoss=88,
+                     sellZoneMid=120, shortZone1Low=110, shortStop=115,
+                     srZones=[{"type": "R", "low": 104, "high": 105, "touches": 2}])
+        before = {k: copy.deepcopy(item[k]) for k in
+                  ("buyZone1Low", "buyZone1High", "stopLoss", "sellZoneMid", "shortZone1Low", "shortStop", "srZones")}
+        out = enrich_stock_decision(item, now=NOW)
+        for key, value in before.items():
+            self.assertEqual(out[key], value)
+        for field in ("setupState", "decisionBox", "targetLadder", "emaLevels", "catalystAssessment"):
+            self.assertIn(field, out)
+
+        for name in ("index.html", "slim.html"):
+            html = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn('id="mDecisionBox"', html)
+            self.assertIn('id="setupStateFilters"', html)
+            self.assertIn('id="decisionToggle"', html)
+            self.assertIn('id="marketContextBar"', html)
+        self.assertIn("renderDecisionBox", (ROOT / "modal.js").read_text(encoding="utf-8"))
+        self.assertIn("tpLoadDecision", (ROOT / "extras.js").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

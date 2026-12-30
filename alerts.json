@@ -1,35 +1,35 @@
 {
- "generated": "2026-12-30T17:21:17.294706+00:00",
+ "generated": "2026-12-30T18:09:50.257425+00:00",
  "alerts": [
   {
-   "key": "regime|Erholung|2026-12-30",
+   "key": "breakout|QLYS|2026-12-30",
    "prio": 5,
-   "text": "Marktregime: Selektiv -> Erholung (Breite: 47.3 % über SMA50, 46.5 % über SMA200)"
+   "text": "Ausbruch nach Aufbau: Qualys, Inc. (QLYS) 260.65 USD · 2T +7 %, Tag +5 %, neues 52W-Hoch"
   },
   {
    "key": "pullback|PLTR|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Palantir Technologies Inc. (PLTR) 212.62 USD · Zone 183.34 – 208.53 · Stopp 165.26"
+   "text": "Rücksetzer-Zone erreicht: Palantir Technologies Inc. (PLTR) 210.83 USD · Zone 183.3 – 208.53 · Stopp 165.22"
   },
   {
    "key": "pullback|IBM|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: International Business Machines (IBM) 286.31 USD · Zone 259.54 – 286.19 · Stopp 238.01"
-  },
-  {
-   "key": "pullback|ANET|2026-W53",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Arista Networks, Inc. (ANET) 235.4 USD · Zone 213.71 – 234.69 · Stopp 172.61"
+   "text": "Rücksetzer-Zone erreicht: International Business Machines (IBM) 284.92 USD · Zone 259.52 – 281.23 · Stopp 237.99"
   },
   {
    "key": "pullback|DUOL|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Duolingo, Inc. (DUOL) 172.39 USD · Zone 157.73 – 170.74 · Stopp 140.23"
+   "text": "Rücksetzer-Zone erreicht: Duolingo, Inc. (DUOL) 171.72 USD · Zone 157.72 – 170.59 · Stopp 140.21"
   },
   {
-   "key": "pullback|YOU|2026-W53",
+   "key": "pullback|APP|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Clear Secure, Inc. (YOU) 60.47 USD · Zone 53.76 – 59.76 · Stopp 46.74"
+   "text": "Rücksetzer-Zone erreicht: Applovin Corporation (APP) 499.15 USD · Zone 457.85 – 489.74 · Stopp 343.18"
+  },
+  {
+   "key": "pullback|CRWD|2026-W53",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: CrowdStrike Holdings, Inc. (CRWD) 276.58 USD · Zone 243.37 – 271.62 · Stopp 216.49"
   },
   {
    "key": "decision|RHM.DE|rueckeroberung|2026-W53",
@@ -44,7 +44,7 @@
   {
    "key": "decision|APP|pullback_aktiv|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Applovin Corporation (APP) 499.11 USD · Bestätigung: vorhanden · Trigger: Starker Schluss nach Test der Pullback-Zone · Invalidierung 457.84 · Stopp 451.82 (1.09 ATR) · Ziel1 520.36 · CRV1 2.12"
+   "text": "Long-Setup: Applovin Corporation (APP) 499.15 USD · Bestätigung: vorhanden · Trigger: Starker Schluss nach Test der Pullback-Zone · Invalidierung 457.85 · Stopp 451.83 (1.09 ATR) · Ziel1 520.36 · CRV1 2.12"
   },
   {
    "key": "decision|AI.PA|rueckeroberung|2026-W53",
@@ -54,102 +54,102 @@
   {
    "key": "decision|TOST|rueckeroberung|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Toast, Inc. (TOST) 33.67 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 32.53 · Stopp 32.3 (0.8 ATR) · Ziel1 36.01 · CRV1 3.11"
+   "text": "Long-Setup: Toast, Inc. (TOST) 33.72 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 32.53 · Stopp 32.29 (0.8 ATR) · Ziel1 36.01 · CRV1 3.08"
   },
   {
    "key": "anomaly|DFLI|2026-12-30",
    "prio": 4,
-   "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 4.41 USD · Volumen 19.9x, 2T +202 %, Tag +202 %, Range > 2,5x ATR"
+   "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 4.25 USD · Volumen 19.9x, 2T +191 %, Tag +191 %, Range > 2,5x ATR"
+  },
+  {
+   "key": "anomaly|JLHL|2026-12-30",
+   "prio": 4,
+   "text": "Alarm: Julong Holding Limited (JLHL) 19.44 USD · Volumen 4.2x, 2T +83 %, Tag +80 %, Range > 2,5x ATR"
   },
   {
    "key": "anomaly|AVPT|2026-12-30",
    "prio": 4,
-   "text": "Alarm: AvePoint, Inc. (AVPT) 21.97 USD · 2T +16 %, Tag +13 %, neues 52W-Hoch, Range > 2,5x ATR"
-  },
-  {
-   "key": "anomaly|OKTA|2026-12-30",
-   "prio": 4,
-   "text": "Alarm: Okta, Inc. (OKTA) 263.36 USD · 2T +14 %, Tag +9 %, neues 52W-Hoch"
-  },
-  {
-   "key": "anomaly|S|2026-12-30",
-   "prio": 4,
-   "text": "Alarm: SentinelOne, Inc. (S) 41.08 USD · 2T +18 %, Tag +12 %, neues 52W-Hoch"
-  },
-  {
-   "key": "anomaly|BB|2026-12-30",
-   "prio": 4,
-   "text": "Alarm: BlackBerry Limited (BB) 14.49 USD · 2T +11 %, Tag +12 %, neues 52W-Hoch"
+   "text": "Alarm: AvePoint, Inc. (AVPT) 22.25 USD · 2T +17 %, Tag +15 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
    "key": "anomaly|RBRK|2026-12-30",
    "prio": 4,
-   "text": "Alarm: Rubrik, Inc. (RBRK) 166.44 USD · 2T +16 %, Tag +11 %, neues 52W-Hoch"
+   "text": "Alarm: Rubrik, Inc. (RBRK) 165.95 USD · 2T +15 %, Tag +11 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|SAIL|2026-12-30",
+   "key": "anomaly|NTSK|2026-12-30",
    "prio": 4,
-   "text": "Alarm: SailPoint, Inc. (SAIL) 30.55 USD · 2T +9 %, Tag +8 %, neues 52W-Hoch"
+   "text": "Alarm: Netskope, Inc. (NTSK) 44.87 USD · 2T +11 %, Tag +8 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|RPD|2026-12-30",
+   "key": "anomaly|S|2026-12-30",
    "prio": 4,
-   "text": "Alarm: Rapid7, Inc. (RPD) 24.73 USD · 2T +15 %, Tag +9 %, neues 52W-Hoch"
+   "text": "Alarm: SentinelOne, Inc. (S) 40.62 USD · 2T +17 %, Tag +11 %, neues 52W-Hoch"
+  },
+  {
+   "key": "anomaly|BB|2026-12-30",
+   "prio": 4,
+   "text": "Alarm: BlackBerry Limited (BB) 14.48 USD · 2T +11 %, Tag +12 %, neues 52W-Hoch"
+  },
+  {
+   "key": "anomaly|OSPN|2026-12-30",
+   "prio": 4,
+   "text": "Alarm: OneSpan Inc. (OSPN) 29.38 USD · 2T +10 %, Tag +9 %, neues 52W-Hoch"
   },
   {
    "key": "runner|DFLI|2026-W53",
    "prio": 4,
-   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Dragonfly Energy Holdings Corp (DFLI) 4.41 USD · 3T +206 % · 5T +215 % (20.9x ATR) · RSI 83.4"
+   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Dragonfly Energy Holdings Corp (DFLI) 4.25 USD · 3T +195 % · 5T +204 % (19.0x ATR) · RSI 82.7"
   },
   {
    "key": "runner|CYPH|2026-W53",
    "prio": 4,
-   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Cypherpunk Technologies Inc. (CYPH) 20.28 USD · 3T +49 % · 5T +88 % (9.0x ATR) · RSI 63.3"
+   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Cypherpunk Technologies Inc. (CYPH) 20.64 USD · 3T +52 % · 5T +91 % (9.3x ATR) · RSI 63.9"
   },
   {
-   "key": "rsleader|CAN|2026-W53",
+   "key": "rsleader|JLHL|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Canaan Inc. (CAN) 1.88 USD · RS 3M +407 % · 5T +36 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Julong Holding Limited (JLHL) 19.44 USD · RS 3M +394 % · 5T +51 %"
   },
   {
    "key": "rsleader|APP|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Applovin Corporation (APP) 499.11 USD · RS 3M +82 % · 5T +0 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Applovin Corporation (APP) 499.15 USD · RS 3M +82 % · 5T +0 %"
+  },
+  {
+   "key": "rsleader|BAH|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Booz Allen Hamilton Holding Cor (BAH) 110.62 USD · RS 3M +62 % · 5T +3 %"
   },
   {
    "key": "rsleader|GEN|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Gen Digital Inc. (GEN) 34.79 USD · RS 3M +61 % · 5T +7 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Gen Digital Inc. (GEN) 34.72 USD · RS 3M +61 % · 5T +7 %"
   },
   {
    "key": "rsleader|ZS|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Zscaler, Inc. (ZS) 310.62 USD · RS 3M +60 % · 5T +10 %"
-  },
-  {
-   "key": "rsleader|SAIL|2026-W53",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): SailPoint, Inc. (SAIL) 30.55 USD · RS 3M +53 % · 5T +11 %"
-  },
-  {
-   "key": "hurdle|LNG|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 318.46 USD · Hürde 326.46 – 333.47 (2.5 %, 2 Berührungen) · Trigger Tagesschluss > 333.47 · Invalidierung < 326.46 · Ziel1 333.47 · CRV1 0.29"
-  },
-  {
-   "key": "hurdle|ABNB|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Airbnb, Inc. (ABNB) 181.0 USD · Hürde 190.24 – 194.77 (5.1 %, 2 Berührungen) · Trigger Tagesschluss > 194.77 · Invalidierung < 190.24 · Ziel1 191.56 · CRV1 0.98"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Zscaler, Inc. (ZS) 308.79 USD · RS 3M +60 % · 5T +9 %"
   },
   {
    "key": "hurdle|LMT|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Lockheed Martin Corporation (LMT) 632.48 USD · Hürde 647.38 – 659.7 (2.4 %, 2 Berührungen) · Trigger Tagesschluss > 659.7 · Invalidierung < 647.38 · Ziel1 679.24 · CRV1 1.22"
+   "text": "Vor Hürde (Beobachtung): Lockheed Martin Corporation (LMT) 632.65 USD · Hürde 647.38 – 659.7 (2.3 %, 2 Berührungen) · Trigger Tagesschluss > 659.7 · Invalidierung < 647.38 · Ziel1 679.24 · CRV1 1.22"
   },
   {
-   "key": "hurdle|G24.DE|2026-W53",
+   "key": "hurdle|LNG|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Scout24 SE                    N (G24.DE) 90.0 EUR · Hürde 90.99 – 92.61 (1.1 %, 3 Berührungen) · Trigger Tagesschluss > 92.61 · Invalidierung < 90.99 · Ziel1 93.6 · CRV1 0.47"
+   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 319.23 USD · Hürde 326.46 – 333.47 (2.3 %, 2 Berührungen) · Trigger Tagesschluss > 333.47 · Invalidierung < 326.46 · Ziel1 333.47 · CRV1 0.29"
+  },
+  {
+   "key": "hurdle|ABNB|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Airbnb, Inc. (ABNB) 181.29 USD · Hürde 190.24 – 194.77 (4.9 %, 2 Berührungen) · Trigger Tagesschluss > 194.77 · Invalidierung < 190.24 · Ziel1 191.56 · CRV1 0.98"
+  },
+  {
+   "key": "hurdle|AMZN|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 271.97 USD · Hürde 274.0 – 278.56 (0.7 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 278.56 · CRV1 0.61"
   }
  ]
 }

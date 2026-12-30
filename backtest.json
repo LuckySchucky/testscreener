@@ -1,12 +1,12 @@
 {
- "updated_at": "2026-12-30 18:49 UTC",
+ "updated_at": "2026-12-30 19:08 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 5890,
+ "entries": 5940,
  "signals": {
   "Kaufsignal": {
    "n": 1314,
@@ -51,7 +51,7 @@
    }
   },
   "Anomalie-Alarm": {
-   "n": 60,
+   "n": 61,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": 1,
@@ -132,7 +132,7 @@
    }
   },
   "Short-Kandidat": {
-   "n": 590,
+   "n": 592,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": -1,
@@ -513,7 +513,7 @@
    }
   },
   "Setup:vor_huerde": {
-   "n": 474,
+   "n": 481,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -543,7 +543,7 @@
    }
   },
   "Setup:ausbruch_unbestaetigt": {
-   "n": 546,
+   "n": 558,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -573,7 +573,7 @@
    }
   },
   "Setup:fehlausbruch": {
-   "n": 201,
+   "n": 209,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -663,7 +663,7 @@
    }
   },
   "Setup:ausbruch_bestaetigt": {
-   "n": 289,
+   "n": 305,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -693,7 +693,7 @@
    }
   },
   "Setup:bodenbildung": {
-   "n": 15,
+   "n": 18,
    "first": "2026-12-29",
    "last": "2026-12-30",
    "dir": 1,
@@ -783,7 +783,7 @@
    }
   },
   "Setup:failed_reclaim_short": {
-   "n": 4,
+   "n": 5,
    "first": "2026-12-30",
    "last": "2026-12-30",
    "dir": -1,
@@ -850,7 +850,7 @@
  "breakdowns": {
   "setupState": {
    "ausbruch_bestaetigt": {
-    "n": 292,
+    "n": 308,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -868,7 +868,7 @@
     }
    },
    "ausbruch_unbestaetigt": {
-    "n": 582,
+    "n": 594,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -922,7 +922,7 @@
     }
    },
    "bodenbildung": {
-    "n": 15,
+    "n": 18,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -976,7 +976,7 @@
     }
    },
    "failed_reclaim_short": {
-    "n": 6,
+    "n": 7,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -994,7 +994,7 @@
     }
    },
    "fehlausbruch": {
-    "n": 206,
+    "n": 214,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1066,7 +1066,7 @@
     }
    },
    "short_kandidat": {
-    "n": 29,
+    "n": 31,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1084,7 +1084,7 @@
     }
    },
    "vor_huerde": {
-    "n": 513,
+    "n": 521,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1104,7 +1104,7 @@
   },
   "regime": {
    "Erholung": {
-    "n": 1740,
+    "n": 1790,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1160,7 +1160,7 @@
     }
    },
    "Biotech & FDA": {
-    "n": 140,
+    "n": 142,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1178,7 +1178,7 @@
     }
    },
    "China": {
-    "n": 35,
+    "n": 36,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1196,7 +1196,7 @@
     }
    },
    "Drohnen & Verteidigung": {
-    "n": 60,
+    "n": 62,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1232,7 +1232,7 @@
     }
    },
    "KI & Rechenzentren": {
-    "n": 12,
+    "n": 13,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1304,7 +1304,7 @@
     }
    },
    "Nuklear & Uran": {
-    "n": 6,
+    "n": 7,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1322,7 +1322,7 @@
     }
    },
    "Quanten": {
-    "n": 24,
+    "n": 25,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1376,7 +1376,7 @@
     }
    },
    "Robotik": {
-    "n": 16,
+    "n": 17,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1394,7 +1394,7 @@
     }
    },
    "Seltene Erden": {
-    "n": 16,
+    "n": 18,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1448,7 +1448,7 @@
     }
    },
    "Stromnetz & Energieinfrastruktur": {
-    "n": 13,
+    "n": 14,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1466,7 +1466,7 @@
     }
    },
    "Uran": {
-    "n": 82,
+    "n": 85,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1504,7 +1504,7 @@
   },
   "catalystStrength": {
    "hard": {
-    "n": 39,
+    "n": 40,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1522,7 +1522,7 @@
     }
    },
    "none": {
-    "n": 1980,
+    "n": 2023,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1540,7 +1540,7 @@
     }
    },
    "opinion": {
-    "n": 99,
+    "n": 101,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1558,7 +1558,7 @@
     }
    },
    "soft": {
-    "n": 168,
+    "n": 172,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1578,7 +1578,7 @@
   },
   "alerted": {
    "alerted": {
-    "n": 74,
+    "n": 79,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1596,7 +1596,7 @@
     }
    },
    "not_alerted": {
-    "n": 5816,
+    "n": 5861,
     "h5": {
      "n": 871,
      "minCellN": 30,
@@ -1621,7 +1621,7 @@
  },
  "walkForward": {
   "test": {
-   "n": 2189,
+   "n": 2239,
    "h5": {
     "n": 0,
     "minCellN": 30,

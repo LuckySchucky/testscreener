@@ -1,12 +1,12 @@
 {
- "updated_at": "2026-12-30 19:42 UTC",
+ "updated_at": "2026-12-30 20:31 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 5994,
+ "entries": 6038,
  "signals": {
   "Kaufsignal": {
    "n": 1317,
@@ -51,7 +51,7 @@
    }
   },
   "Anomalie-Alarm": {
-   "n": 61,
+   "n": 62,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": 1,
@@ -132,7 +132,7 @@
    }
   },
   "Short-Kandidat": {
-   "n": 593,
+   "n": 595,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": -1,
@@ -342,7 +342,7 @@
    }
   },
   "WSB-Trend": {
-   "n": 392,
+   "n": 395,
    "first": "2026-12-04",
    "last": "2026-12-30",
    "dir": 1,
@@ -483,7 +483,7 @@
    }
   },
   "Setup:rueckeroberung": {
-   "n": 238,
+   "n": 239,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -513,7 +513,7 @@
    }
   },
   "Setup:vor_huerde": {
-   "n": 488,
+   "n": 492,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -543,7 +543,7 @@
    }
   },
   "Setup:ausbruch_unbestaetigt": {
-   "n": 570,
+   "n": 577,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -573,7 +573,7 @@
    }
   },
   "Setup:fehlausbruch": {
-   "n": 219,
+   "n": 226,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -603,7 +603,7 @@
    }
   },
   "Setup:basis_aufbau": {
-   "n": 190,
+   "n": 192,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -663,7 +663,7 @@
    }
   },
   "Setup:ausbruch_bestaetigt": {
-   "n": 316,
+   "n": 326,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -693,7 +693,7 @@
    }
   },
   "Setup:bodenbildung": {
-   "n": 18,
+   "n": 20,
    "first": "2026-12-29",
    "last": "2026-12-30",
    "dir": 1,
@@ -723,7 +723,7 @@
    }
   },
   "Setup:retest_watch": {
-   "n": 39,
+   "n": 41,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -753,7 +753,7 @@
    }
   },
   "Setup:box_ausbruch_watch": {
-   "n": 15,
+   "n": 17,
    "first": "2026-12-30",
    "last": "2026-12-30",
    "dir": 1,
@@ -783,7 +783,7 @@
    }
   },
   "Setup:failed_reclaim_short": {
-   "n": 5,
+   "n": 6,
    "first": "2026-12-30",
    "last": "2026-12-30",
    "dir": -1,
@@ -850,7 +850,7 @@
  "breakdowns": {
   "setupState": {
    "ausbruch_bestaetigt": {
-    "n": 323,
+    "n": 333,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -868,7 +868,7 @@
     }
    },
    "ausbruch_unbestaetigt": {
-    "n": 607,
+    "n": 615,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -886,7 +886,7 @@
     }
    },
    "basis_aufbau": {
-    "n": 197,
+    "n": 199,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -922,7 +922,7 @@
     }
    },
    "bodenbildung": {
-    "n": 18,
+    "n": 20,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -940,7 +940,7 @@
     }
    },
    "box_ausbruch_watch": {
-    "n": 16,
+    "n": 18,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -976,7 +976,7 @@
     }
    },
    "failed_reclaim_short": {
-    "n": 7,
+    "n": 8,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -994,7 +994,7 @@
     }
    },
    "fehlausbruch": {
-    "n": 224,
+    "n": 231,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1030,7 +1030,7 @@
     }
    },
    "retest_watch": {
-    "n": 41,
+    "n": 43,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1048,7 +1048,7 @@
     }
    },
    "rueckeroberung": {
-    "n": 257,
+    "n": 259,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1066,7 +1066,7 @@
     }
    },
    "short_kandidat": {
-    "n": 32,
+    "n": 35,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1084,7 +1084,7 @@
     }
    },
    "vor_huerde": {
-    "n": 528,
+    "n": 533,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1104,7 +1104,7 @@
   },
   "regime": {
    "Erholung": {
-    "n": 1844,
+    "n": 1888,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1160,7 +1160,7 @@
     }
    },
    "Biotech & FDA": {
-    "n": 142,
+    "n": 144,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1394,7 +1394,7 @@
     }
    },
    "Seltene Erden": {
-    "n": 18,
+    "n": 19,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1448,7 +1448,7 @@
     }
    },
    "Stromnetz & Energieinfrastruktur": {
-    "n": 14,
+    "n": 16,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1522,7 +1522,7 @@
     }
    },
    "none": {
-    "n": 2074,
+    "n": 2114,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1540,7 +1540,7 @@
     }
    },
    "opinion": {
-    "n": 103,
+    "n": 106,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1558,7 +1558,7 @@
     }
    },
    "soft": {
-    "n": 172,
+    "n": 173,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1578,7 +1578,7 @@
   },
   "alerted": {
    "alerted": {
-    "n": 81,
+    "n": 83,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1596,7 +1596,7 @@
     }
    },
    "not_alerted": {
-    "n": 5913,
+    "n": 5955,
     "h5": {
      "n": 871,
      "minCellN": 30,
@@ -1621,7 +1621,7 @@
  },
  "walkForward": {
   "test": {
-   "n": 2293,
+   "n": 2337,
    "h5": {
     "n": 0,
     "minCellN": 30,

@@ -1,155 +1,155 @@
 {
- "generated": "2026-12-30T07:50:01.503822+00:00",
+ "generated": "2026-12-30T15:22:36.585878+00:00",
  "alerts": [
   {
-   "key": "pullback|GEN|2026-W53",
+   "key": "regime|Selektiv|2026-12-30",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Gen Digital Inc. (GEN) 33.33 USD · Zone 30.05 – 32.82 · Stopp 27.53"
+   "text": "Marktregime: Erholung -> Selektiv (Breite: 51.1 % über SMA50, 48.2 % über SMA200)"
+  },
+  {
+   "key": "pullback|BB|2026-W53",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: BlackBerry Limited (BB) 14.23 USD · Zone 13.24 – 13.97 · Stopp 8.61"
+  },
+  {
+   "key": "pullback|AVGO|2026-W53",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: Broadcom Inc. (AVGO) 398.82 USD · Zone 344.87 – 392.16 · Stopp 306.73"
   },
   {
    "key": "pullback|IBM|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: International Business Machines (IBM) 284.51 USD · Zone 258.5 – 280.18 · Stopp 236.44"
+   "text": "Rücksetzer-Zone erreicht: International Business Machines (IBM) 286.84 USD · Zone 259.55 – 286.19 · Stopp 238.02"
   },
   {
-   "key": "pullback|REGN|2026-W53",
+   "key": "pullback|ANET|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Regeneron Pharmaceuticals, Inc. (REGN) 1048.05 USD · Zone 963.82 – 1038.98 · Stopp 893.18"
+   "text": "Rücksetzer-Zone erreicht: Arista Networks, Inc. (ANET) 236.12 USD · Zone 213.78 – 234.69 · Stopp 172.73"
   },
   {
-   "key": "pullback|CVNA|2026-W53",
+   "key": "pullback|CDW|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Carvana Co. (CVNA) 79.76 USD · Zone 72.1 – 79.67 · Stopp 65.43"
+   "text": "Rücksetzer-Zone erreicht: CDW Corporation (CDW) 189.05 USD · Zone 172.5 – 188.68 · Stopp 156.77"
   },
   {
-   "key": "pullback|FOX|2026-W53",
+   "key": "decision|CLS|short_kandidat|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Fox Corporation (FOX) 66.26 USD · Zone 61.11 – 66.17 · Stopp 56.56"
+   "text": "Short-Setup: Celestica, Inc. (CLS) 232.74 USD · Bestätigung: vorhanden · Trigger: Rücklauf in Short-Zone 230.58–239.9 und schwacher Schluss · Invalidierung 258.52 · Stopp 258.52 (1.88 ATR) · Ziel1 197.5 · CRV1 1.62"
   },
   {
-   "key": "decision|SU.PA|rueckeroberung|2026-W53",
+   "key": "decision|RHM.DE|rueckeroberung|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: SCHNEIDER ELECTRIC SE (SU.PA) 236.95 EUR · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 230.13 · Stopp 227.36 (0.8 ATR) · Ziel1 257.4 · CRV1 4.0"
+   "text": "Long-Setup: RHEINMETALL AG                I (RHM.DE) 863.0 EUR · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 846.17 · Stopp 783.81 (2.11 ATR) · Ziel1 947.27 · CRV1 1.62"
+  },
+  {
+   "key": "decision|AVGO|pullback_aktiv|2026-W53",
+   "prio": 5,
+   "text": "Long-Setup: Broadcom Inc. (AVGO) 398.82 USD · Bestätigung: vorhanden · Trigger: Starker Schluss nach Test der Pullback-Zone · Invalidierung 344.87 · Stopp 339.97 (1.75 ATR) · Ziel1 413.12 · CRV1 1.56"
+  },
+  {
+   "key": "decision|NRG|pullback_aktiv|2026-W53",
+   "prio": 5,
+   "text": "Long-Setup: NRG Energy, Inc. (NRG) 110.67 USD · Bestätigung: vorhanden · Trigger: Starker Schluss nach Test der Pullback-Zone · Invalidierung 98.94 · Stopp 97.84 (1.74 ATR) · Ziel1 121.08 · CRV1 2.66"
   },
   {
    "key": "decision|EQNR|rueckeroberung|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Equinor ASA (EQNR) 39.73 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 38.55 · Stopp 37.92 (0.92 ATR) · Ziel1 40.51 · CRV1 2.01"
+   "text": "Long-Setup: Equinor ASA (EQNR) 39.49 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 38.62 · Stopp 37.92 (1.02 ATR) · Ziel1 40.51 · CRV1 1.8"
   },
   {
-   "key": "decision|XOM|rueckeroberung|2026-W53",
-   "prio": 5,
-   "text": "Long-Setup: ExxonMobil Holdings Corporation (XOM) 162.84 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 158.57 · Stopp 156.48 (1.06 ATR) · Ziel1 167.58 · CRV1 2.23"
-  },
-  {
-   "key": "decision|SIE.DE|rueckeroberung|2026-W53",
-   "prio": 5,
-   "text": "Long-Setup: SIEMENS AG                    N (SIE.DE) 264.9 EUR · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 252.15 · Stopp 252.33 (0.85 ATR) · Ziel1 270.01 · CRV1 2.52"
-  },
-  {
-   "key": "decision|AI.PA|rueckeroberung|2026-W53",
-   "prio": 5,
-   "text": "Long-Setup: AIR LIQUIDE (AI.PA) 186.54 EUR · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 180.28 · Stopp 180.25 (1.48 ATR) · Ziel1 196.2 · CRV1 3.26"
-  },
-  {
-   "key": "anomaly|CRML|2026-12-30",
+   "key": "anomaly|DFLI|2026-12-30",
    "prio": 4,
-   "text": "Alarm: Critical Metals Corp. (CRML) 4.18 USD · Volumen 3.7x, 2T +42 %, Tag +19 %"
+   "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 4.13 USD · Volumen 19.7x, 2T +183 %, Tag +183 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|NMM|2026-12-30",
+   "key": "anomaly|JLHL|2026-12-30",
    "prio": 4,
-   "text": "Alarm: Navios Maritime Partners LP (NMM) 99.93 USD · Volumen 3.8x, 2T +6 %, Tag +5 %, neues 52W-Hoch"
+   "text": "Alarm: Julong Holding Limited (JLHL) 14.1 USD · Volumen 2.6x, 2T +33 %, Tag +31 %, Range > 2,5x ATR"
   },
   {
-   "key": "runner|XIFR|2026-W53",
+   "key": "anomaly|S|2026-12-30",
    "prio": 4,
-   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): XPLR Infrastructure, LP (XIFR) 10.76 USD · 3T +95 % · 5T +96 % (18.4x ATR) · RSI 82.3"
+   "text": "Alarm: SentinelOne, Inc. (S) 39.94 USD · 2T +15 %, Tag +9 %, neues 52W-Hoch"
   },
   {
-   "key": "rsleader|BRBR|2026-W53",
+   "key": "anomaly|RBRK|2026-12-30",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): BellRing Brands, Inc. (BRBR) 18.04 USD · RS 3M +138 % · 5T +5 %"
+   "text": "Alarm: Rubrik, Inc. (RBRK) 165.07 USD · 2T +15 %, Tag +10 %, neues 52W-Hoch"
   },
   {
-   "key": "rsleader|RPD|2026-W53",
+   "key": "anomaly|AVPT|2026-12-30",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Rapid7, Inc. (RPD) 22.76 USD · RS 3M +90 % · 5T +10 %"
+   "text": "Alarm: AvePoint, Inc. (AVPT) 21.25 USD · 2T +12 %, Tag +9 %, neues 52W-Hoch"
   },
   {
-   "key": "rsleader|REPL|2026-W53",
+   "key": "anomaly|BB|2026-12-30",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Replimune Group, Inc. (REPL) 23.94 USD · RS 3M +84 % · 5T +0 %"
+   "text": "Alarm: BlackBerry Limited (BB) 14.23 USD · 2T +9 %, Tag +10 %, neues 52W-Hoch"
   },
   {
-   "key": "rsleader|CRTO|2026-W53",
+   "key": "anomaly|RPD|2026-12-30",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Criteo S.A. (CRTO) 26.54 USD · RS 3M +78 % · 5T +0 %"
+   "text": "Alarm: Rapid7, Inc. (RPD) 24.95 USD · 2T +16 %, Tag +10 %, neues 52W-Hoch"
+  },
+  {
+   "key": "runner|DFLI|2026-W53",
+   "prio": 4,
+   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Dragonfly Energy Holdings Corp (DFLI) 4.13 USD · 3T +187 % · 5T +195 % (23.8x ATR) · RSI 82.2"
+  },
+  {
+   "key": "rsleader|CAN|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Canaan Inc. (CAN) 1.85 USD · RS 3M +400 % · 5T +34 %"
+  },
+  {
+   "key": "rsleader|JLHL|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Julong Holding Limited (JLHL) 14.1 USD · RS 3M +259 % · 5T +10 %"
+  },
+  {
+   "key": "rsleader|APP|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Applovin Corporation (APP) 500.14 USD · RS 3M +81 % · 5T +1 %"
   },
   {
    "key": "rsleader|GEN|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Gen Digital Inc. (GEN) 33.33 USD · RS 3M +55 % · 5T +3 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Gen Digital Inc. (GEN) 34.59 USD · RS 3M +60 % · 5T +6 %"
   },
   {
-   "key": "hurdle|ABBV|2026-W53",
+   "key": "rsleader|ZS|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): AbbVie Inc. (ABBV) 295.04 USD · Hürde 299.27 – 304.91 (1.4 %, 3 Berührungen) · Trigger Tagesschluss > 304.91 · Invalidierung < 299.27 · Ziel1 302.93 · CRV1 2.99"
-  },
-  {
-   "key": "hurdle|AVGO|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 397.98 USD · Hürde 402.68 – 413.12 (1.2 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 440.05 · CRV1 1.74"
-  },
-  {
-   "key": "hurdle|LNG|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 318.12 USD · Hürde 326.32 – 333.6 (2.6 %, 2 Berührungen) · Trigger Tagesschluss > 333.6 · Invalidierung < 326.32 · Ziel1 333.6 · CRV1 0.3"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Zscaler, Inc. (ZS) 309.88 USD · RS 3M +60 % · 5T +10 %"
   },
   {
    "key": "hurdle|LMT|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Lockheed Martin Corporation (LMT) 627.32 USD · Hürde 647.32 – 659.77 (3.2 %, 2 Berührungen) · Trigger Tagesschluss > 659.77 · Invalidierung < 647.32 · Ziel1 659.77 · CRV1 2.86"
+   "text": "Vor Hürde (Beobachtung): Lockheed Martin Corporation (LMT) 634.67 USD · Hürde 647.42 – 659.67 (2.0 %, 2 Berührungen) · Trigger Tagesschluss > 659.67 · Invalidierung < 647.42 · Ziel1 679.24 · CRV1 1.23"
+  },
+  {
+   "key": "hurdle|LNG|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 319.07 USD · Hürde 326.49 – 333.44 (2.3 %, 2 Berührungen) · Trigger Tagesschluss > 333.44 · Invalidierung < 326.49 · Ziel1 329.58 · CRV1 1.51"
   },
   {
    "key": "hurdle|ABNB|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Airbnb, Inc. (ABNB) 182.12 USD · Hürde 190.19 – 194.82 (4.4 %, 2 Berührungen) · Trigger Tagesschluss > 194.82 · Invalidierung < 190.19 · Ziel1 191.56 · CRV1 0.95"
+   "text": "Vor Hürde (Beobachtung): Airbnb, Inc. (ABNB) 182.3 USD · Hürde 190.29 – 194.72 (4.4 %, 2 Berührungen) · Trigger Tagesschluss > 194.72 · Invalidierung < 190.29 · Ziel1 191.56 · CRV1 1.0"
   },
   {
-   "key": "focus|ABBV|2026-12-30",
-   "prio": 3,
-   "text": "Neu in Fokus: AbbVie Inc. (ABBV) 295.04 USD · Score 81.2 · Zone 279.87 – 291.41 · CRV 2.32"
+   "key": "hurdle|G24.DE|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Scout24 SE                    N (G24.DE) 90.0 EUR · Hürde 90.99 – 92.61 (1.1 %, 3 Berührungen) · Trigger Tagesschluss > 92.61 · Invalidierung < 90.99 · Ziel1 93.6 · CRV1 0.47"
   },
   {
-   "key": "focus|CVNA|2026-12-30",
-   "prio": 3,
-   "text": "Neu in Fokus: Carvana Co. (CVNA) 79.76 USD · Score 80.4 · Zone 69.25 – 72.1 · CRV 4.0"
+   "key": "hurdle|AON|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Aon plc (AON) 329.45 USD · Hürde 335.47 – 344.26 (1.8 %, 5 Berührungen) · Trigger Tagesschluss > 344.26 · Invalidierung < 335.47 · Ziel1 335.47 · CRV1 2.76"
   },
   {
-   "key": "focus|IBM|2026-12-30",
+   "key": "focus|DUOL|2026-12-30",
    "prio": 3,
-   "text": "Neu in Fokus: International Business Machines (IBM) 284.51 USD · Score 86.6 · Zone 248.26 – 258.5 · CRV 4.0"
-  },
-  {
-   "key": "anomaly|LYSCF|2026-12-30",
-   "prio": 3,
-   "text": "Früh: Lynas Rare Earths Limited (LYSCF) 10.97 USD · Volumen 3.8x, 2T +5 %, stiller Aufbau (3T-Vol 2.1x)"
-  },
-  {
-   "key": "anomaly|LZM|2026-12-30",
-   "prio": 3,
-   "text": "Früh: Lifezone Metals Limited (LZM) 3.88 USD · Volumen 11.5x, stiller Aufbau (3T-Vol 4.1x)"
-  },
-  {
-   "key": "anomaly|BVB.DE|2026-12-30",
-   "prio": 3,
-   "text": "Früh: BORUSSIA DORTMUND GMBH&CO.KGAAI (BVB.DE) 3.18 EUR · stiller Aufbau (3T-Vol 2.1x)"
-  },
-  {
-   "key": "charged|CBOE|2026-12-30",
-   "prio": 3,
-   "text": "Aufgeladen nahe Pivot 391.37: Cboe Global Markets, Inc. (CBOE) 379.87 USD · seit 11 Tagen eng"
+   "text": "Neu in Fokus: Duolingo, Inc. (DUOL) 171.6 USD · Score 84.8 · Zone 151.47 – 157.72 · CRV 2.7"
   }
  ]
 }

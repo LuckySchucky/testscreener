@@ -1,17 +1,17 @@
 {
- "updated_at": "2026-12-30 07:49 UTC",
+ "updated_at": "2026-12-30 15:22 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 4716,
+ "entries": 5262,
  "signals": {
   "Kaufsignal": {
-   "n": 1299,
+   "n": 1310,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 383,
@@ -48,9 +48,9 @@
    }
   },
   "Anomalie-Alarm": {
-   "n": 49,
+   "n": 56,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 8,
@@ -84,9 +84,9 @@
    }
   },
   "Aufgeladen": {
-   "n": 70,
+   "n": 74,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 15,
@@ -123,9 +123,9 @@
    }
   },
   "Short-Kandidat": {
-   "n": 571,
+   "n": 580,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": -1,
    "h5": {
     "n": 136,
@@ -162,9 +162,9 @@
    }
   },
   "Kaufzone aktiv": {
-   "n": 584,
+   "n": 591,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 127,
@@ -201,9 +201,9 @@
    }
   },
   "Aufbau": {
-   "n": 192,
+   "n": 207,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 41,
@@ -240,9 +240,9 @@
    }
   },
   "Anomalie": {
-   "n": 223,
+   "n": 238,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 15,
@@ -318,9 +318,9 @@
    }
   },
   "WSB-Trend": {
-   "n": 386,
+   "n": 388,
    "first": "2026-12-04",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 110,
@@ -393,9 +393,9 @@
    }
   },
   "Qualität-Rücksetzer": {
-   "n": 152,
+   "n": 190,
    "first": "2026-12-16",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -420,9 +420,9 @@
    }
   },
   "Setup:pullback_aktiv": {
-   "n": 38,
+   "n": 60,
    "first": "2026-12-28",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -447,9 +447,9 @@
    }
   },
   "Setup:rueckeroberung": {
-   "n": 212,
+   "n": 237,
    "first": "2026-12-28",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -474,7 +474,7 @@
    }
   },
   "Setup:vor_huerde": {
-   "n": 292,
+   "n": 403,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -501,7 +501,7 @@
    }
   },
   "Setup:ausbruch_unbestaetigt": {
-   "n": 273,
+   "n": 428,
    "first": "2026-12-28",
    "last": "2026-12-30",
    "dir": 1,
@@ -528,9 +528,9 @@
    }
   },
   "Setup:fehlausbruch": {
-   "n": 96,
+   "n": 131,
    "first": "2026-12-28",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -555,9 +555,9 @@
    }
   },
   "Setup:basis_aufbau": {
-   "n": 107,
+   "n": 167,
    "first": "2026-12-28",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -582,9 +582,9 @@
    }
   },
   "Setup:extended": {
-   "n": 29,
+   "n": 38,
    "first": "2026-12-28",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -609,9 +609,9 @@
    }
   },
   "Setup:ausbruch_bestaetigt": {
-   "n": 17,
+   "n": 29,
    "first": "2026-12-28",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -636,9 +636,9 @@
    }
   },
   "Setup:bodenbildung": {
-   "n": 1,
+   "n": 2,
    "first": "2026-12-29",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -663,9 +663,9 @@
    }
   },
   "Setup:retest_watch": {
-   "n": 17,
+   "n": 25,
    "first": "2026-12-28",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "dir": 1,
    "h5": {
     "n": 0,
@@ -727,96 +727,6 @@
  "breakdowns": {
   "setupState": {
    "ausbruch_bestaetigt": {
-    "n": 18,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "ausbruch_unbestaetigt": {
-    "n": 282,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "basis_aufbau": {
-    "n": 108,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "beobachtung": {
-    "n": 1,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "bodenbildung": {
-    "n": 1,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "extended": {
     "n": 31,
     "h5": {
      "n": 0,
@@ -834,8 +744,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "fehlausbruch": {
-    "n": 96,
+   "ausbruch_unbestaetigt": {
+    "n": 457,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -852,8 +762,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "pullback_aktiv": {
-    "n": 39,
+   "basis_aufbau": {
+    "n": 174,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -870,8 +780,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "retest_watch": {
-    "n": 17,
+   "beobachtung": {
+    "n": 4,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -888,25 +798,7 @@
      "note": "zu wenig Daten"
     }
    },
-   "rueckeroberung": {
-    "n": 216,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "short_kandidat": {
+   "bodenbildung": {
     "n": 2,
     "h5": {
      "n": 0,
@@ -924,8 +816,116 @@
      "note": "zu wenig Daten"
     }
    },
+   "extended": {
+    "n": 50,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "fehlausbruch": {
+    "n": 135,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "pullback_aktiv": {
+    "n": 68,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "retest_watch": {
+    "n": 25,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "rueckeroberung": {
+    "n": 254,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "short_kandidat": {
+    "n": 18,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
    "vor_huerde": {
-    "n": 301,
+    "n": 440,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -961,172 +961,28 @@
      "minCellN": 30,
      "note": "zu wenig Daten"
     }
+   },
+   "Selektiv": {
+    "n": 546,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
    }
   },
   "theme": {
    "Biotech & Abnehmen": {
-    "n": 1,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Biotech & FDA": {
-    "n": 61,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "China": {
-    "n": 16,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Drohnen & Verteidigung": {
-    "n": 31,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Halbleiter-Ausrüstung": {
-    "n": 20,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "KI & Rechenzentren": {
-    "n": 3,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "KI-Chips & Infrastruktur": {
-    "n": 11,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Krypto-Miner": {
-    "n": 7,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Lithium": {
-    "n": 4,
-    "h5": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h10": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    },
-    "h20": {
-     "n": 0,
-     "minCellN": 30,
-     "note": "zu wenig Daten"
-    }
-   },
-   "Nuklear & Uran": {
     "n": 2,
     "h5": {
      "n": 0,
@@ -1144,8 +1000,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "Quanten": {
-    "n": 11,
+   "Biotech & FDA": {
+    "n": 97,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1162,8 +1018,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "Raumfahrt & Rüstung": {
-    "n": 1,
+   "China": {
+    "n": 25,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1180,8 +1036,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "Raumfahrt & Satelliten": {
-    "n": 7,
+   "Drohnen & Verteidigung": {
+    "n": 47,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1198,8 +1054,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "Robotik": {
-    "n": 8,
+   "Halbleiter-Ausrüstung": {
+    "n": 27,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1216,8 +1072,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "Seltene Erden": {
-    "n": 8,
+   "KI & Rechenzentren": {
+    "n": 10,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1234,8 +1090,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "Software unter Druck": {
-    "n": 7,
+   "KI-Chips & Infrastruktur": {
+    "n": 21,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1252,8 +1108,8 @@
      "note": "zu wenig Daten"
     }
    },
-   "Solar & Speicher": {
-    "n": 11,
+   "Krypto-Miner": {
+    "n": 16,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1270,7 +1126,7 @@
      "note": "zu wenig Daten"
     }
    },
-   "Stromnetz & Energieinfrastruktur": {
+   "Lithium": {
     "n": 6,
     "h5": {
      "n": 0,
@@ -1288,8 +1144,170 @@
      "note": "zu wenig Daten"
     }
    },
+   "Nuklear & Uran": {
+    "n": 4,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Quanten": {
+    "n": 19,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Raumfahrt & Rüstung": {
+    "n": 2,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Raumfahrt & Satelliten": {
+    "n": 11,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Robotik": {
+    "n": 12,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Seltene Erden": {
+    "n": 11,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Software unter Druck": {
+    "n": 12,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Solar & Speicher": {
+    "n": 14,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
+   "Stromnetz & Energieinfrastruktur": {
+    "n": 8,
+    "h5": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h10": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    },
+    "h20": {
+     "n": 0,
+     "minCellN": 30,
+     "note": "zu wenig Daten"
+    }
+   },
    "Uran": {
-    "n": 48,
+    "n": 61,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1307,7 +1325,7 @@
     }
    },
    "Öl & Gas": {
-    "n": 9,
+    "n": 10,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1327,7 +1345,7 @@
   },
   "catalystStrength": {
    "hard": {
-    "n": 18,
+    "n": 29,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1345,7 +1363,7 @@
     }
    },
    "none": {
-    "n": 977,
+    "n": 1434,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1363,7 +1381,7 @@
     }
    },
    "opinion": {
-    "n": 43,
+    "n": 74,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1381,7 +1399,7 @@
     }
    },
    "soft": {
-    "n": 74,
+    "n": 121,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1401,7 +1419,7 @@
   },
   "alerted": {
    "alerted": {
-    "n": 28,
+    "n": 55,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1419,7 +1437,7 @@
     }
    },
    "not_alerted": {
-    "n": 4688,
+    "n": 5207,
     "h5": {
      "n": 871,
      "minCellN": 30,
@@ -1444,7 +1462,7 @@
  },
  "walkForward": {
   "test": {
-   "n": 1645,
+   "n": 1953,
    "h5": {
     "n": 0,
     "minCellN": 30,
@@ -1462,7 +1480,7 @@
    }
   },
   "train": {
-   "n": 3071,
+   "n": 3309,
    "h5": {
     "n": 871,
     "minCellN": 30,

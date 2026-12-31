@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-31T21:10:45.180911+00:00",
+ "generated": "2026-12-31T22:00:32.320020+00:00",
  "alerts": [
   {
    "key": "pullback|APP|2026-W53",
@@ -22,9 +22,9 @@
    "text": "Rücksetzer-Zone erreicht: DHT Holdings, Inc. (DHT) 25.51 USD · Zone 23.05 – 25.42 · Stopp 19.82"
   },
   {
-   "key": "pullback|ECO|2026-W53",
+   "key": "pullback|CHWY|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Okeanis Eco Tankers Corp. (ECO) 96.17 USD · Zone 83.86 – 95.85 · Stopp 74.75"
+   "text": "Rücksetzer-Zone erreicht: Chewy, Inc. (CHWY) 25.51 USD · Zone 23.13 – 25.08 · Stopp 20.44"
   },
   {
    "key": "decision|RUN|ausbruch_bestaetigt|2026-W53",
@@ -44,7 +44,7 @@
   {
    "key": "decision|SE|rueckeroberung|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Sea Limited (SE) 74.66 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 73.03 · Stopp 71.57 (0.8 ATR) · Ziel1 78.48 · CRV1 2.26"
+   "text": "Long-Setup: Sea Limited (SE) 74.67 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 73.03 · Stopp 71.57 (0.8 ATR) · Ziel1 78.48 · CRV1 2.26"
   },
   {
    "key": "decision|PDD|ausbruch_bestaetigt|2026-W53",
@@ -54,17 +54,22 @@
   {
    "key": "anomaly|TGB|2026-12-31",
    "prio": 4,
-   "text": "Alarm: Trekor Metals Limited (TGB) 7.19 USD · Volumen 5.2x, 2T +21 %, Tag +24 %"
+   "text": "Alarm: Trekor Metals Limited (TGB) 7.19 USD · Volumen 5.3x, 2T +21 %, Tag +24 %"
   },
   {
    "key": "anomaly|DFLI|2026-12-31",
    "prio": 4,
-   "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · Volumen 4.0x, 2T +253 %, Tag +29 %"
+   "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · Volumen 4.1x, 2T +253 %, Tag +29 %"
+  },
+  {
+   "key": "anomaly|FCX|2026-12-31",
+   "prio": 4,
+   "text": "Alarm: Freeport-McMoRan, Inc. (FCX) 56.3 USD · Volumen 3.2x, 2T +11 %, Tag +13 %"
   },
   {
    "key": "anomaly|IE|2026-12-31",
    "prio": 4,
-   "text": "Alarm: Ivanhoe Electric Inc. (IE) 6.14 USD · Volumen 2.8x, 2T +10 %, Tag +16 %"
+   "text": "Alarm: Ivanhoe Electric Inc. (IE) 6.16 USD · Volumen 2.9x, 2T +10 %, Tag +17 %"
   },
   {
    "key": "runner|DFLI|2026-W53",
@@ -72,24 +77,24 @@
    "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · 3T +253 % · 5T +279 % (25.3x ATR) · RSI 86.2"
   },
   {
-   "key": "rsleader|ZIP|2026-W53",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): ZipRecruiter, Inc. (ZIP) 7.76 USD · RS 3M +124 % · 5T +3 %"
-  },
-  {
    "key": "rsleader|WEN|2026-W53",
    "prio": 4,
    "text": "RS-Führer (Beobachtung, kein Kaufsignal): Wendy's Company (The) (WEN) 10.2 USD · RS 3M +74 % · 5T +5 %"
   },
   {
+   "key": "rsleader|SAIL|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): SailPoint, Inc. (SAIL) 29.45 USD · RS 3M +50 % · 5T +6 %"
+  },
+  {
    "key": "rsleader|UTI|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Universal Technical Institute I (UTI) 27.71 USD · RS 3M +49 % · 5T +5 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Universal Technical Institute I (UTI) 27.7 USD · RS 3M +49 % · 5T +5 %"
   },
   {
    "key": "rsleader|CBOE|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Cboe Global Markets, Inc. (CBOE) 385.34 USD · RS 3M +48 % · 5T +3 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Cboe Global Markets, Inc. (CBOE) 384.87 USD · RS 3M +48 % · 5T +3 %"
   },
   {
    "key": "rsleader|BIIB|2026-W53",
@@ -97,59 +102,54 @@
    "text": "RS-Führer (Beobachtung, kein Kaufsignal): Biogen Inc. (BIIB) 302.69 USD · RS 3M +44 % · 5T +1 %"
   },
   {
-   "key": "hurdle|AVGO|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 386.85 USD · Hürde 402.68 – 413.12 (4.1 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 1.36"
-  },
-  {
    "key": "hurdle|AMZN|2026-W53",
    "prio": 4,
    "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 270.02 USD · Hürde 274.0 – 278.56 (1.5 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 274.75 · CRV1 0.75"
   },
   {
+   "key": "hurdle|AVGO|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 386.85 USD · Hürde 402.68 – 413.12 (4.1 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 1.36"
+  },
+  {
    "key": "hurdle|LNG|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 312.05 USD · Hürde 326.31 – 333.62 (4.6 %, 2 Berührungen) · Trigger Tagesschluss > 333.62 · Invalidierung < 326.31 · Ziel1 329.58 · CRV1 2.56"
+   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 311.78 USD · Hürde 326.31 – 333.62 (4.7 %, 2 Berührungen) · Trigger Tagesschluss > 333.62 · Invalidierung < 326.31 · Ziel1 329.58 · CRV1 2.56"
   },
   {
    "key": "hurdle|ABT|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Abbott Laboratories (ABT) 110.0 USD · Hürde 115.76 – 117.93 (5.2 %, 2 Berührungen) · Trigger Tagesschluss > 117.93 · Invalidierung < 115.76 · Ziel1 114.56 · CRV1 1.47"
+   "text": "Vor Hürde (Beobachtung): Abbott Laboratories (ABT) 110.01 USD · Hürde 115.76 – 117.93 (5.2 %, 2 Berührungen) · Trigger Tagesschluss > 117.93 · Invalidierung < 115.76 · Ziel1 114.56 · CRV1 1.47"
   },
   {
-   "key": "hurdle|EXPD|2026-W53",
+   "key": "hurdle|LDOS|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Expeditors International of Was (EXPD) 203.6 USD · Hürde 207.08 – 209.38 (1.7 %, 2 Berührungen) · Trigger Tagesschluss > 209.38 · Invalidierung < 207.08 · Ziel1 207.08 · CRV1 0.64"
+   "text": "Vor Hürde (Beobachtung): Leidos Holdings, Inc. (LDOS) 140.02 USD · Hürde 141.56 – 146.38 (1.1 %, 5 Berührungen) · Trigger Tagesschluss > 146.38 · Invalidierung < 141.56 · Ziel1 144.8 · CRV1 0.84"
   },
   {
-   "key": "focus|DUOL|2026-12-31",
+   "key": "focus|LKNCY|2026-12-31",
    "prio": 3,
-   "text": "Neu in Fokus: Duolingo, Inc. (DUOL) 173.78 USD · Score 84.8 · Zone 152.13 – 158.4 · CRV 2.72"
-  },
-  {
-   "key": "focus|PDD|2026-12-31",
-   "prio": 3,
-   "text": "Neu in Fokus: PDD Holdings Inc. (PDD) 86.48 USD · Score 69.8 · Zone 81.59 – 84.96 · CRV 4.0"
-  },
-  {
-   "key": "focus|SPOT|2026-12-31",
-   "prio": 3,
-   "text": "Neu in Fokus: Spotify Technology S.A. (SPOT) 624.24 USD · Score 81.2 · Zone 588.14 – 612.39 · CRV 1.59"
-  },
-  {
-   "key": "focus|GD|2026-12-31",
-   "prio": 3,
-   "text": "Neu in Fokus: General Dynamics Corporation (GD) 380.58 USD · Score 80.8 · Zone 354.44 – 369.05 · CRV 3.16"
-  },
-  {
-   "key": "focus|CVNA|2026-12-31",
-   "prio": 3,
-   "text": "Neu in Fokus: Carvana Co. (CVNA) 77.4 USD · Score 81.6 · Zone 69.95 – 72.84 · CRV 4.0"
+   "text": "Neu in Fokus: Luckin Coffee Inc. (LKNCY) 37.7 USD · Score 85.8 · Zone 34.38 – 35.8 · CRV 4.0"
   },
   {
    "key": "anomaly|ADV.DE|2026-12-31",
    "prio": 3,
    "text": "Früh: Adtran Networks SE            I (ADV.DE) 21.2 EUR · Volumen 3.5x, stiller Aufbau (3T-Vol 2.2x)"
+  },
+  {
+   "key": "anomaly|NLST|2026-12-31",
+   "prio": 3,
+   "text": "Früh: Netlist, Inc. (NLST) 6.48 USD · stiller Aufbau (3T-Vol 2.0x)"
+  },
+  {
+   "key": "charged|HUM|2026-12-31",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 447.89: Humana Inc. (HUM) 439.6 USD · seit 6 Tagen eng"
+  },
+  {
+   "key": "charged|AOF.DE|2026-12-31",
+   "prio": 3,
+   "text": "Aufgeladen nahe Pivot 88.4: ATOSS Software SE             I (AOF.DE) 88.0 EUR · seit 15 Tagen eng"
   }
  ]
 }

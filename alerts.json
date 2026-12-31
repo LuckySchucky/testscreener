@@ -1,25 +1,25 @@
 {
- "generated": "2026-12-31T15:26:04.352470+00:00",
+ "generated": "2026-12-31T20:48:03.259481+00:00",
  "alerts": [
   {
-   "key": "pullback|GNRC|2026-W53",
+   "key": "pullback|APP|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Generac Holdlings Inc. (GNRC) 236.69 USD · Zone 210.57 – 234.04 · Stopp 188.8"
+   "text": "Rücksetzer-Zone erreicht: Applovin Corporation (APP) 493.7 USD · Zone 460.78 – 489.93 · Stopp 348.24"
+  },
+  {
+   "key": "pullback|DUOL|2026-W53",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: Duolingo, Inc. (DUOL) 173.68 USD · Zone 158.4 – 171.16 · Stopp 141.45"
   },
   {
    "key": "pullback|DHT|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: DHT Holdings, Inc. (DHT) 25.56 USD · Zone 23.05 – 25.42 · Stopp 19.83"
+   "text": "Rücksetzer-Zone erreicht: DHT Holdings, Inc. (DHT) 25.49 USD · Zone 23.05 – 25.42 · Stopp 19.82"
   },
   {
-   "key": "pullback|CRWD|2026-W53",
+   "key": "pullback|ECO|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: CrowdStrike Holdings, Inc. (CRWD) 274.85 USD · Zone 244.24 – 272.1 · Stopp 218.28"
-  },
-  {
-   "key": "pullback|TKO|2026-W53",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: TKO Group Holdings, Inc. (TKO) 224.19 USD · Zone 201.0 – 222.69 · Stopp 184.9"
+   "text": "Rücksetzer-Zone erreicht: Okeanis Eco Tankers Corp. (ECO) 96.21 USD · Zone 83.86 – 95.85 · Stopp 74.75"
   },
   {
    "key": "pullback|SAN.PA|2026-W53",
@@ -27,124 +27,124 @@
    "text": "Rücksetzer-Zone erreicht: SANOFI (SAN.PA) 100.78 EUR · Zone 92.15 – 100.07 · Stopp 86.54"
   },
   {
-   "key": "decision|RUN|pullback_aktiv|2026-W53",
+   "key": "decision|RUN|ausbruch_bestaetigt|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Sunrun Inc. (RUN) 8.35 USD · Bestätigung: vorhanden · Trigger: Starker Schluss nach Test der Pullback-Zone · Invalidierung 7.71 · Stopp 7.59 (0.9 ATR) · Ziel1 9.4 · CRV1 4.0"
+   "text": "Long-Setup: Sunrun Inc. (RUN) 8.1 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 7.78 · Stopp 7.65 (1.06 ATR) · Ziel1 9.4 · CRV1 2.91"
   },
   {
-   "key": "decision|DELL|rueckeroberung|2026-W53",
+   "key": "decision|APP|pullback_aktiv|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Dell Technologies Inc. (DELL) 362.35 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 354.85 · Stopp 344.25 (0.8 ATR) · Ziel1 387.49 · CRV1 2.06"
+   "text": "Long-Setup: Applovin Corporation (APP) 493.7 USD · Bestätigung: vorhanden · Trigger: Starker Schluss nach Test der Pullback-Zone · Invalidierung 460.78 · Stopp 454.93 (1.05 ATR) · Ziel1 520.36 · CRV1 2.2"
   },
   {
-   "key": "decision|ARM|ausbruch_bestaetigt|2026-W53",
+   "key": "decision|SE|rueckeroberung|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Arm Holdings plc (ARM) 173.73 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 164.69 · Stopp 161.69 (1.2 ATR) · Ziel1 197.2 · CRV1 1.95"
+   "text": "Long-Setup: Sea Limited (SE) 74.47 USD · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 73.02 · Stopp 71.57 (0.8 ATR) · Ziel1 78.48 · CRV1 2.27"
   },
   {
-   "key": "decision|APP|ausbruch_bestaetigt|2026-W53",
+   "key": "decision|PDD|ausbruch_bestaetigt|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Applovin Corporation (APP) 485.14 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 469.11 · Stopp 463.27 (1.12 ATR) · Ziel1 520.36 · CRV1 1.61"
+   "text": "Long-Setup: PDD Holdings Inc. (PDD) 86.35 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 83.41 · Stopp 82.71 (1.56 ATR) · Ziel1 93.03 · CRV1 1.84"
   },
   {
-   "key": "decision|DDOG|ausbruch_bestaetigt|2026-W53",
+   "key": "decision|VRTX|ausbruch_bestaetigt|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: Datadog, Inc. (DDOG) 205.72 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 196.8 · Stopp 193.79 (1.19 ATR) · Ziel1 278.7 · CRV1 4.0"
+   "text": "Long-Setup: Vertex Pharmaceuticals Incorpor (VRTX) 512.03 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 503.88 · Stopp 500.74 (1.08 ATR) · Ziel1 529.89 · CRV1 1.58"
   },
   {
    "key": "anomaly|DFLI|2026-12-31",
    "prio": 4,
-   "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 5.03 USD · Volumen 2.8x, 2T +244 %, Tag +26 %"
+   "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 5.1 USD · Volumen 4.0x, 2T +249 %, Tag +27 %"
   },
   {
    "key": "anomaly|TGB|2026-12-31",
    "prio": 4,
-   "text": "Alarm: Trekor Metals Limited (TGB) 7.29 USD · Volumen 2.5x, 2T +23 %, Tag +26 %"
+   "text": "Alarm: Trekor Metals Limited (TGB) 7.18 USD · Volumen 5.0x, 2T +21 %, Tag +24 %"
+  },
+  {
+   "key": "anomaly|IE|2026-12-31",
+   "prio": 4,
+   "text": "Alarm: Ivanhoe Electric Inc. (IE) 6.15 USD · Volumen 2.5x, 2T +10 %, Tag +16 %"
   },
   {
    "key": "runner|DFLI|2026-W53",
    "prio": 4,
-   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Dragonfly Energy Holdings Corp (DFLI) 5.03 USD · 3T +245 % · 5T +270 % (24.1x ATR) · RSI 85.8"
-  },
-  {
-   "key": "runner|JLHL|2026-W53",
-   "prio": 4,
-   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Julong Holding Limited (JLHL) 24.54 USD · 3T +131 % · 5T +103 % (9.6x ATR) · RSI 82.4"
-  },
-  {
-   "key": "rsleader|CAN|2026-W53",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Canaan Inc. (CAN) 1.79 USD · RS 3M +424 % · 5T +23 %"
+   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Dragonfly Energy Holdings Corp (DFLI) 5.1 USD · 3T +249 % · 5T +275 % (24.8x ATR) · RSI 86.0"
   },
   {
    "key": "rsleader|ZIP|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): ZipRecruiter, Inc. (ZIP) 7.79 USD · RS 3M +125 % · 5T +4 %"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): ZipRecruiter, Inc. (ZIP) 7.82 USD · RS 3M +126 % · 5T +4 %"
+  },
+  {
+   "key": "rsleader|WEN|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Wendy's Company (The) (WEN) 10.24 USD · RS 3M +75 % · 5T +6 %"
+  },
+  {
+   "key": "rsleader|GEN|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Gen Digital Inc. (GEN) 34.63 USD · RS 3M +64 % · 5T +7 %"
+  },
+  {
+   "key": "rsleader|UTI|2026-W53",
+   "prio": 4,
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Universal Technical Institute I (UTI) 27.8 USD · RS 3M +49 % · 5T +5 %"
   },
   {
    "key": "rsleader|CBOE|2026-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Cboe Global Markets, Inc. (CBOE) 384.3 USD · RS 3M +48 % · 5T +3 %"
-  },
-  {
-   "key": "rsleader|SAN.PA|2026-W53",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): SANOFI (SAN.PA) 100.78 EUR · RS 3M +37 % · 5T +0 %"
-  },
-  {
-   "key": "rsleader|VRSK|2026-W53",
-   "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Verisk Analytics, Inc. (VRSK) 214.26 USD · RS 3M +37 % · 5T +1 %"
-  },
-  {
-   "key": "hurdle|GRMN|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Garmin Ltd. (GRMN) 286.86 USD · Hürde 293.34 – 299.16 (2.3 %, 4 Berührungen) · Trigger Tagesschluss > 299.16 · Invalidierung < 293.34 · Ziel1 296.07 · CRV1 1.39"
-  },
-  {
-   "key": "hurdle|LNG|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 317.09 USD · Hürde 326.51 – 333.41 (3.0 %, 2 Berührungen) · Trigger Tagesschluss > 333.41 · Invalidierung < 326.51 · Ziel1 329.58 · CRV1 1.69"
+   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Cboe Global Markets, Inc. (CBOE) 384.91 USD · RS 3M +48 % · 5T +3 %"
   },
   {
    "key": "hurdle|AVGO|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 390.21 USD · Hürde 402.68 – 413.12 (3.2 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 440.05 · CRV1 1.8"
+   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 387.82 USD · Hürde 402.68 – 413.12 (3.8 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 1.25"
   },
   {
    "key": "hurdle|ABT|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Abbott Laboratories (ABT) 110.6 USD · Hürde 115.78 – 117.92 (4.7 %, 2 Berührungen) · Trigger Tagesschluss > 117.92 · Invalidierung < 115.78 · Ziel1 114.56 · CRV1 1.72"
+   "text": "Vor Hürde (Beobachtung): Abbott Laboratories (ABT) 110.17 USD · Hürde 115.76 – 117.93 (5.1 %, 2 Berührungen) · Trigger Tagesschluss > 117.93 · Invalidierung < 115.76 · Ziel1 114.56 · CRV1 1.48"
+  },
+  {
+   "key": "hurdle|AMZN|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 269.87 USD · Hürde 274.0 – 278.56 (1.5 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 274.75 · CRV1 0.8"
+  },
+  {
+   "key": "hurdle|LNG|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 312.52 USD · Hürde 326.31 – 333.62 (4.4 %, 2 Berührungen) · Trigger Tagesschluss > 333.62 · Invalidierung < 326.31 · Ziel1 329.58 · CRV1 2.56"
   },
   {
    "key": "hurdle|LDOS|2026-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Leidos Holdings, Inc. (LDOS) 140.52 USD · Hürde 141.56 – 146.38 (0.7 %, 5 Berührungen) · Trigger Tagesschluss > 146.38 · Invalidierung < 141.56 · Ziel1 144.8 · CRV1 0.89"
+   "text": "Vor Hürde (Beobachtung): Leidos Holdings, Inc. (LDOS) 139.41 USD · Hürde 141.56 – 146.38 (1.5 %, 5 Berührungen) · Trigger Tagesschluss > 146.38 · Invalidierung < 141.56 · Ziel1 144.8 · CRV1 0.84"
   },
   {
-   "key": "focus|MMM|2026-12-31",
+   "key": "focus|DUOL|2026-12-31",
    "prio": 3,
-   "text": "Neu in Fokus: 3M Company (MMM) 187.38 USD · Score 79.4 · Zone 178.43 – 185.79 · CRV 1.57"
+   "text": "Neu in Fokus: Duolingo, Inc. (DUOL) 173.68 USD · Score 84.8 · Zone 152.12 – 158.4 · CRV 2.73"
   },
   {
-   "key": "focus|ALLE|2026-12-31",
+   "key": "focus|SHOP|2026-12-31",
    "prio": 3,
-   "text": "Neu in Fokus: Allegion plc (ALLE) 180.9 USD · Score 73.2 · Zone 178.14 – 185.49 · CRV 2.31"
+   "text": "Neu in Fokus: Shopify Inc. (SHOP) 172.8 USD · Score 82.2 · Zone 150.47 – 156.68 · CRV 2.0"
   },
   {
-   "key": "focus|AJG|2026-12-31",
+   "key": "focus|PDD|2026-12-31",
    "prio": 3,
-   "text": "Neu in Fokus: Arthur J. Gallagher & Co. (AJG) 284.9 USD · Score 78.6 · Zone 271.43 – 282.63 · CRV 1.95"
+   "text": "Neu in Fokus: PDD Holdings Inc. (PDD) 86.35 USD · Score 69.8 · Zone 81.59 – 84.96 · CRV 4.0"
   },
   {
-   "key": "focus|ADP|2026-12-31",
+   "key": "focus|SPOT|2026-12-31",
    "prio": 3,
-   "text": "Neu in Fokus: Automatic Data Processing, Inc. (ADP) 320.57 USD · Score 84.0 · Zone 297.9 – 310.19 · CRV 1.42"
+   "text": "Neu in Fokus: Spotify Technology S.A. (SPOT) 623.56 USD · Score 81.2 · Zone 588.12 – 612.38 · CRV 1.59"
   },
   {
-   "key": "focus|CME|2026-12-31",
+   "key": "focus|CVNA|2026-12-31",
    "prio": 3,
-   "text": "Neu in Fokus: CME Group Inc. (CME) 324.61 USD · Score 84.8 · Zone 301.94 – 314.39 · CRV 1.42"
+   "text": "Neu in Fokus: Carvana Co. (CVNA) 77.97 USD · Score 81.6 · Zone 69.96 – 72.85 · CRV 4.0"
   },
   {
    "key": "anomaly|ADV.DE|2026-12-31",

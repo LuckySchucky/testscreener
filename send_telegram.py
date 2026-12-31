@@ -333,14 +333,42 @@ def surge_alert(s, today):
     if not q.ok():
         return None
 
-    bits = []
+bits = []
     if dr is not None:
         bits.append(f"Tag +{de(dr, 0)} %")
     if r5 is not None:
         bits.append(f"5 Tage {de(r5, 1)} %")
     bits.append(f"Volumen {de(vr, 1)}x")
+
+    theme_eff = (
+        (s.get("temporaryTheme") or {}).get("theme")
+        if isinstance(s.get("temporaryTheme"), dict)
+        else None
+    ) or s.get("themePrimary")
+
     parts = [head("🚀", "ANSTIEG", s, p, cur), vtext(verdict, grade), "📈 " + " · ".join(bits), qline(q)]
-    if p and atr and grade != "🔴":
+
+    setup_state = str(s.get("setupState") or "").strip().lower()
+    rsi = s.get("rsi") or (s.get("indicators") or {}).get("rsi")
+    earnings_days = d
+    neg_hard = bool((s.get("catalystAssessment") or {}).get("negativeHard"))
+    dq = s.get("dataQuality") or {}
+    dq_score = dq.get("score") if isinstance(dq, dict) else None
+    is_fresh = bool(dq.get("isFresh", True)) if isinstance(dq, dict) else True
+
+    can_plan = (
+        bool(p)
+        and bool(atr)
+        and grade == "🟢"
+        and setup_state in ("ausbruch_bestaetigt", "rueckeroberung")
+        and not neg_hard
+        and is_fresh
+        and (dq_score is None or dq_score >= 80)
+        and (earnings_days is None or earnings_days > 5)
+        and (rsi is None or rsi < 72)
+    )
+
+    if can_plan:
         lo, hi = p - 1.0 * atr, p - 0.5 * atr
         stop = lo - 0.5 * atr
         target = (lo + hi) / 2.0 + 2.0 * ((lo + hi) / 2.0 - stop)
@@ -348,7 +376,12 @@ def surge_alert(s, today):
         if rows:
             parts.append("<b>Plan bei Rücksetzer</b>\n" + pre(rows))
             parts.append(f"⛔ Ungültig unter {e(px(stop))} (Schlusskurs) oder wenn der Anstieg ohne Volumen ausläuft")
+    else:
+        parts.append("ℹ️ Kein direkter Einstiegsplan (Überhitzung/Gatekeeper aktiv — nur Beobachtung)")
+
     det = []
+    if theme_eff:
+        det.append(f"🏷 Thema: {theme_eff}")
     if eps_line(s):
         det.append("🧾 " + eps_line(s))
     if earn_done:
@@ -366,9 +399,17 @@ def surge_alert(s, today):
     h = hist_line("Anomalie-Alarm", "h5")
     if h:
         det.append("📜 " + h)
+
     parts += [details(det), foot()]
-    prio = 30 + q.pts * 2 + (3 if grade == "🟢" else 0)
-    return {"key": f"surge|{s['ticker']}|{today}", "prio": prio, "text": join(parts), "stock": s, "kind": "surge"}
+    prio = 30 + q.pts * 2 + (3 if grade == "🟢" else 0) - (15 if not can_plan else 0)
+    return {
+        "key": f"surge|{s['ticker']}|{today}",
+        "prio": prio,
+        "text": join(parts),
+        "stock": s,
+        "kind": "surge",
+        "actionable": can_plan,
+    }
 
 
 def swing_alert(s, week):

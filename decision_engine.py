@@ -382,8 +382,23 @@ def parse_group_message(text, known_tickers=None, theme_definitions=None):
     }
 
 
+def effective_theme(stock):
+    """Canonical single theme for badges/filters: temporaryTheme overrides
+    themePrimary. `themes` keeps every membership and is NOT a filter key,
+    so a stock with primary 'Seltene Erden' never lands in an exclusive
+    'Uran' filter just because it also sits in the uranium basket."""
+    temporary = stock.get("temporaryTheme") or {}
+    return temporary.get("theme") or stock.get("themePrimary") or None
+
+
 def assign_themes(results, theme_definitions=None):
-    """Attach basket membership and compute a theme radar from live results."""
+    """Attach basket membership and compute a theme radar from live results.
+
+    Theme separation: 'Uran' is the narrow uranium-miners/fuel basket;
+    'Nuklear & Uran' is the broader basket (reactors, nuclear power and
+    utilities) that overlaps it. Membership in both is expected — the
+    exclusive UI filter uses themePrimary/themeEffective only.
+    """
     definitions = theme_definitions or load_theme_definitions()
     by_ticker = {str(r.get("ticker") or "").upper(): r for r in results}
     memberships = defaultdict(list)
@@ -399,6 +414,7 @@ def assign_themes(results, theme_definitions=None):
                 names.append(theme["name"])
         stock["themes"] = list(dict.fromkeys(names))
         stock["themePrimary"] = stock["themes"][0] if stock["themes"] else None
+        stock["themeEffective"] = effective_theme(stock)
     radar = []
     for theme in definitions:
         members = [by_ticker[t] for t in theme.get("tickers", []) if t in by_ticker]

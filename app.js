@@ -740,6 +740,9 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       if (base.atr14 == null) base.atr14 = z.atrVal;
       if (base.atrPct == null) base.atrPct = z.atrPct;
       if (base.maxSuggestedLeverage == null) base.maxSuggestedLeverage = z.maxLev;
+      // Canonical theme: temporaryTheme overrides themePrimary; the full
+      // membership list (themes) is never the filter key.
+      base.themeEffective = base.temporaryTheme?.theme || base.themePrimary || base.decisionBox?.themePrimary || null;
       if (base.decisionBox) {
         base.legacyDistBuyZone1Pct = base.distBuyZone1Pct;
         const entryHigh = Number(base.decisionBox.entryZoneHigh);
@@ -1238,7 +1241,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         if (onlyWsb && !s.wsbTrend) return false;
         if (onlySec && !s.sec8kRecent) return false;
         if (onlyDepot && !depotSet.has(s.ticker)) return false;
-        if (selectedThemes.size && !themeMatch(s.ticker)) return false;
+        if (selectedThemes.size && !themeMatch(s)) return false;
         if (selectedActions.size && !selectedActions.has(s.aktion)) return false;
         if (selectedRegions.size && !selectedRegions.has(s.region)) return false;
         if (onlySafeEntry && !safe) return false;
@@ -1343,7 +1346,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         const newsBadge = hasNewsOrUpgrade(s) ? '<span class="news-chip">News</span>' : '';
         const decisionChip = s.decisionBox ? `<span class="decision-badge ${s.decisionBox.actionable ? 'decision-go' : (s.setupState === 'extended' ? 'decision-stop' : 'decision-watch')}" title="${escapeHtml((s.setupBlockers || []).join(' · ') || s.decisionBox.confirmation || '')}">${escapeHtml(s.decisionBox.decision || 'Beobachten')}</span>` : '';
         const setupChip = s.setupStateLabel ? `<span class="setup-badge">${escapeHtml(s.setupStateLabel)}</span>` : '';
-        const themeChip = s.themePrimary ? `<span class="theme-badge" title="${escapeHtml((s.themes || []).join(', '))}">${escapeHtml(s.themePrimary)}</span>` : '';
+        const themeChip = s.themeEffective ? `<span class="theme-badge" title="${escapeHtml((s.themes || []).join(', '))}">${escapeHtml(s.themeEffective)}</span>` : '';
         const boxCatalyst = s.decisionBox?.catalyst || null;
         const catalystStrength = boxCatalyst?.strength || s.catalystStrength;
         const catalystCategory = boxCatalyst?.category || s.catalystCategory || '';
@@ -1812,13 +1815,12 @@ function resetStateOnly() {
       fitTable();
     });
 
-    function themeMatch(ticker) {
-      const stock = allStocks.find(s => s.ticker === ticker);
-      for (const name of selectedThemes) {
-        const set = themeMap.get(name);
-        if ((set && set.has(ticker)) || (stock && (stock.themes || []).includes(name))) return true;
-      }
-      return false;
+    // Exclusive theme filter: only the canonical effective theme counts
+    // (temporaryTheme override, else themePrimary) — never basket membership.
+    function themeMatch(stock) {
+      if (!stock) return false;
+      const effective = stock.themeEffective || stock.temporaryTheme?.theme || stock.themePrimary || null;
+      return !!effective && selectedThemes.has(effective);
     }
 
     function syncThemeChips() {
@@ -1834,9 +1836,7 @@ function resetStateOnly() {
       const have = new Set(allStocks.map(s => s.ticker));
       box.innerHTML = '';
       themes.forEach(t => {
-        const configured = (t.tickers || []).filter(x => have.has(x)).length;
-        const assigned = allStocks.filter(s => (s.themes || []).includes(t.name)).length;
-        const n = Math.max(configured, assigned);
+        const n = allStocks.filter(s => (s.themeEffective || s.themePrimary) === t.name).length;
         const radar = (themeRadarList || []).find(x => x.name === t.name);
         const btn = document.createElement('button');
         btn.className = 'toggle-chip theme-chip';

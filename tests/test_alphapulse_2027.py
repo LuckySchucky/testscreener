@@ -18,6 +18,7 @@ from decision_engine import (
     classify_catalyst_text,
     compute_gex_proxy,
     compute_regime_marks,
+    effective_theme,
     enrich_stock_decision,
     home_market_for_stock,
     load_theme_definitions,
@@ -697,6 +698,33 @@ class P1Tests(unittest.TestCase):
         uranium = [stock("CCJ", 50, 2, name="Cameco", sector="Energy", industry="Uranium")]
         assign_themes(uranium, load_theme_definitions())
         self.assertTrue(uranium[0]["themes"])  # basket membership still works
+
+    def test_theme_filter_uses_theme_primary_not_membership(self):
+        # UUUU sits in Seltene Erden + Uran + Nuklear & Uran baskets, but its
+        # primary is Seltene Erden: an exclusive "Uran" filter must miss it.
+        results = [stock("UUUU", 10, 1, name="Energy Fuels", sector="Energy", industry="Uranium"),
+                   stock("CCJ", 50, 2, name="Cameco", sector="Energy", industry="Uranium")]
+        assign_themes(results, load_theme_definitions())
+        by_ticker = {r["ticker"]: r for r in results}
+        self.assertIn("Uran", by_ticker["UUUU"]["themes"])  # membership kept
+        self.assertEqual(by_ticker["UUUU"]["themePrimary"], "Seltene Erden")
+        self.assertEqual(effective_theme(by_ticker["UUUU"]), "Seltene Erden")
+        self.assertNotEqual(effective_theme(by_ticker["UUUU"]), "Uran")
+        self.assertEqual(effective_theme(by_ticker["CCJ"]), "Uran")
+        # temporaryTheme is the optional override over themePrimary.
+        with_temp = dict(by_ticker["UUUU"], temporaryTheme={"theme": "Nuklear & Uran"})
+        self.assertEqual(effective_theme(with_temp), "Nuklear & Uran")
+        # Uran vs. Nuklear & Uran stay separate documented baskets.
+        defs = {t["name"]: t for t in load_theme_definitions()}
+        self.assertIn("CCJ", defs["Uran"]["tickers"])
+        self.assertIn("OKLO", defs["Nuklear & Uran"]["tickers"])
+        self.assertNotEqual(defs["Uran"]["description"], defs["Nuklear & Uran"]["description"])
+        # Frontend contract: badge and filter share the canonical source.
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("base.themeEffective = base.temporaryTheme?.theme || base.themePrimary", app)
+        self.assertIn("selectedThemes.has(effective)", app)
+        self.assertNotIn("(stock.themes || []).includes(name)", app)
+        self.assertIn("s.themeEffective ?", app)
 
     def test_hard_negative_catalyst_dominates_headline(self):
         item = stock("ABTX", 100, 2, news=[

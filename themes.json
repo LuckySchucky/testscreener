@@ -56,7 +56,7 @@
   },
   {
    "name": "Nuklear & Uran",
-   "description": "Uran, kleine Reaktoren, Atomstrom",
+   "description": "Breites Nuklear-Thema: Reaktoren, Atomstrom und Versorger – enthält Uran-Werte, ist aber nicht der exklusive Uran-Filter",
    "tickers": [
     "OKLO",
     "SMR",
@@ -225,7 +225,7 @@
   },
   {
    "name": "Uran",
-   "description": "Uranium miners and nuclear fuel",
+   "description": "Enges Uran-Thema: nur Uran-Miner und Brennstoff (exklusives Primärthema) – Reaktoren/Atomstrom siehe Nuklear & Uran",
    "tickers": [
     "CCJ",
     "UEC",

@@ -363,7 +363,7 @@ function renderChecklist(s, zones, dir = 'long') {
         ['Langfrist-Marken', `${s.longTermRegime || '—'}${longTermText ? ' · ' + longTermText : ''}${s.longTermNote ? ' · ' + s.longTermNote : ''}`],
         ['Basis / Ausbruch', base.state ? `${base.state}${base.baseLow ? ' · Basis ' + decisionFmt(base.baseLow) + '–' + decisionFmt(base.baseHigh) : ''}${base.rangePct != null ? ' · Spanne ' + decisionFmt(base.rangePct, ' %') : ''}${base.volumeBuildRatio != null ? ' · Volumenaufbau ' + decisionFmt(base.volumeBuildRatio, 'x') : ''}` : '—'],
         ['Katalysator', catalystText],
-        ['Themen', (box.themes || s.themes || []).join(', ') || '—'],
+        ['Themen', (s.themeEffective || s.themePrimary || '—') + (((box.themes || s.themes || []).length > 1) ? ' (alle: ' + (box.themes || s.themes || []).join(', ') + ')' : '')],
         ['Temporäres Thema', s.temporaryTheme ? `${s.temporaryTheme.theme || 'Gruppenlauf'} · Breite ${decisionFmt(s.temporaryTheme.breadthPct, ' %')} · Leader ${s.temporaryTheme.leader || '—'} · eigene Bewegung ${decisionFmt(s.groupMovePct, ' %')}` : '—'],
         ['Regime', box.regime || '—'],
         ['Datenstand / Qualität', `${dataDate || '—'}${dataAge} · Qualität ${s.dataQuality ?? '—'} % · Historie ${box.historyBars ?? s.historyBars ?? '—'} Kerzen${box.shortHistory || s.shortHistory ? ' · kurze Historie' : ''}`],

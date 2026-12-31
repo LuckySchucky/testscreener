@@ -411,7 +411,6 @@ bits = []
         "actionable": can_plan,
     }
 
-
 def swing_alert(s, week):
     if s.get("rating") != "kaufen" or not liquid(s) or s.get("cashBurn"):
         return None

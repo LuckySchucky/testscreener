@@ -39,6 +39,23 @@ ALERT_KIND_CAPS = {
     "generic": 2,
 }
 FOOTER = "Kein Anlagerat. Eigene Prüfung im Chart nötig."
+# Push-Typen (getrennt): Sofort-Alarm einzeln, Abend-Liste gebündelt,
+# Ideen-Block getrennt. Meinungs-News und Penny-Stocks werden nie gepusht.
+INSTANT_ALERT_MAX = 3
+EVENING_LIST_MAX = 5
+IDEAS_BLOCK_MAX = 5
+PENNY_STOCK_MAX_PRICE = 5.0
+OPINION_CATALYST_STRENGTH = "opinion"
+# A-Setup (Trigger-Ready) gatekeeper thresholds.
+A_SETUP_STATES = {"ausbruch_bestaetigt", "rueckeroberung"}
+A_SETUP_MIN_CRV = 2.0
+A_SETUP_MIN_DATA_QUALITY = 80
+A_SETUP_MAX_DATA_AGE_DAYS = 5
+A_SETUP_MIN_EARNINGS_DAYS = 5
+# B-Digest (Aufgeladen) gatekeeper thresholds.
+B_DIGEST_MAX_DIST_PIVOT_PCT = 3.0
+# C-Ideen-Radar gatekeeper thresholds.
+C_IDEAS_MIN_VOL_RATIO = 2.0
 STAND = ""
 REGIME = ""
 BACKTEST = {}
@@ -592,9 +609,9 @@ def decision_alert(s, week):
     context = []
     if catalyst.get("strength") and catalyst.get("strength") != "none":
         context.append(f"Katalysator {catalyst.get('strength')}/{catalyst.get('category')} ({catalyst.get('direction')})")
-    themes = box.get("themes") or s.get("themes") or []
-    if themes:
-        context.append("Thema: " + ", ".join(str(x) for x in themes[:3]))
+    theme = s.get("themeEffective") or (s.get("temporaryTheme") or {}).get("theme") or s.get("themePrimary")
+    if theme:
+        context.append("Thema: " + str(theme))
     if box.get("regime"):
         context.append("Regime: " + str(box.get("regime")))
     if s.get("dataQuality") is not None:
@@ -633,6 +650,187 @@ def cap_signals(signals, limit):
         if len(selected) >= limit:
             break
     return selected
+
+
+def effective_theme_of(s):
+    return (s.get("themeEffective") or (s.get("temporaryTheme") or {}).get("theme")
+            or s.get("themePrimary") or "")
+
+
+def is_penny_stock(s):
+    price = num((s or {}).get("price"))
+    return bool(price is not None and price < PENNY_STOCK_MAX_PRICE)
+
+
+def has_opinion_catalyst(s):
+    """Opinion/aggregator news is context only and never triggers a push."""
+    box = (s or {}).get("decisionBox") or {}
+    strengths = {
+        str((s or {}).get("catalystStrength") or ""),
+        str(((s or {}).get("catalystAssessment") or {}).get("strength") or ""),
+        str((box.get("catalyst") or {}).get("strength") or ""),
+    }
+    return OPINION_CATALYST_STRENGTH in strengths
+
+
+def market_line(data):
+    """One-line market-regime/SPY-gamma header that tops every push."""
+    data = data if isinstance(data, dict) else {}
+    breadth = data.get("breadth") or {}
+    parts = [str(data.get("market_regime") or data.get("marketRegime") or "Regime unbekannt")]
+    if breadth.get("above50") is not None:
+        parts.append(f"{breadth.get('above50')} % über SMA50")
+    if breadth.get("above200") is not None:
+        parts.append(f"{breadth.get('above200')} % über SMA200")
+    spy = (data.get("gexProxy") or {}).get("SPY") or {}
+    if spy.get("gammaFlipValid") and spy.get("gammaFlipApprox") is not None:
+        parts.append(f"SPY-Gamma-Flip ≈ {spy.get('gammaFlipApprox')}")
+    elif spy:
+        parts.append("SPY-Gamma-Flip ungültig")
+    if data.get("updated_at"):
+        parts.append(f"Stand {data.get('updated_at')}")
+    return "📍 Marktlage: " + " · ".join(parts)
+
+
+def _data_fresh(s, now=None):
+    last = str((s or {}).get("lastBarDate") or "")[:10]
+    if not last:
+        return False
+    try:
+        age = ((now or datetime.now(timezone.utc)).date()
+               - datetime.strptime(last, "%Y-%m-%d").date()).days
+    except Exception:
+        return False
+    return 0 <= age <= A_SETUP_MAX_DATA_AGE_DAYS
+
+
+def a_setup_gate(s, now=None):
+    """A-Setup (Trigger-Ready): confirmed breakout/reclaim, all gates green."""
+    s = s or {}
+    box = s.get("decisionBox") or {}
+    state = str(box.get("setupState") or s.get("setupState") or "")
+    crv = num(box.get("crvTarget1")) or num(box.get("crvTarget1Raw")) or num(s.get("crvTarget1")) or 0
+    catalyst = box.get("catalyst") or {}
+    negative_hard = bool(
+        (s.get("catalystAssessment") or {}).get("negativeHard")
+        or (catalyst.get("strength") == "hard" and catalyst.get("direction") == "negative")
+        or s.get("negativeHard"))
+    earnings_days = earn_delta(s)
+    reasons = []
+    if state not in A_SETUP_STATES:
+        reasons.append("Setup-Zustand")
+    if state == "extended" or s.get("extended") or s.get("extendedGeneral"):
+        reasons.append("Extended")
+    if crv < A_SETUP_MIN_CRV:
+        reasons.append("CRV")
+    if (num(s.get("dataQuality")) or 0) < A_SETUP_MIN_DATA_QUALITY:
+        reasons.append("Datenqualität")
+    if not _data_fresh(s, now=now):
+        reasons.append("Daten nicht frisch")
+    if earnings_days is not None and earnings_days <= A_SETUP_MIN_EARNINGS_DAYS:
+        reasons.append("Earnings")
+    if negative_hard:
+        reasons.append("negativer harter Katalysator")
+    return (not reasons, reasons)
+
+
+def b_digest_gate(s):
+    """B-Digest (Aufgeladen): tight buildup near pivot with OBV/CMF inflow."""
+    s = s or {}
+    if s.get("buildupLevel") != "Aufgeladen":
+        return False, ["kein Aufgeladen"]
+    dist = num(s.get("buildupDistPivotPct"))
+    reasons = []
+    if dist is None or dist > B_DIGEST_MAX_DIST_PIVOT_PCT:
+        reasons.append("Pivot-Abstand")
+    flow = " ".join(str(x) for x in (s.get("buildupReasons") or []))
+    if not ("OBV steigt" in flow or "CMF" in flow or "Geldzufluss" in flow):
+        reasons.append("kein OBV/CMF-Zufluss")
+    if not liquid(s):
+        reasons.append("Liquidität")
+    return (not reasons, reasons)
+
+
+def c_ideas_gate(s):
+    """C-Ideen-Radar: hard catalyst or volume anomaly at a 52W high."""
+    s = s or {}
+    box = s.get("decisionBox") or {}
+    catalyst = box.get("catalyst") or {}
+    hard = (
+        (str(s.get("catalystStrength") or "") == "hard"
+         or str(catalyst.get("strength") or "") == "hard")
+        and str(catalyst.get("direction") or s.get("catalystDirection") or "") != "negative"
+        and not (s.get("catalystAssessment") or {}).get("negativeHard"))
+    price, high52 = num(s.get("price")), num(s.get("high52w"))
+    near_high = bool(price and high52 and price >= high52 * 0.99)
+    anomaly_high = any("52W-Hoch" in str(x) for x in (s.get("anomalyReasons") or []))
+    volume_anomaly = bool((num(s.get("volRatio")) or 0) >= C_IDEAS_MIN_VOL_RATIO
+                          and (near_high or anomaly_high))
+    reasons = []
+    if not (hard or volume_anomaly):
+        reasons.append("kein harter Katalysator/Volumen-Anomalie")
+    if not liquid(s):
+        reasons.append("Liquidität")
+    if is_penny_stock(s):
+        reasons.append("Penny-Stock")
+    return (not reasons, reasons)
+
+
+def push_type_of(alert):
+    """sofort = A-Setup, abend = B-Digest, ideen = C-Ideen-Radar (else None)."""
+    stock = alert.get("stock") or {}
+    kind = str(alert.get("kind") or "")
+    if not stock:
+        return "ideen" if kind.startswith("generic") else None
+    if a_setup_gate(stock)[0]:
+        return "sofort"
+    if b_digest_gate(stock)[0]:
+        return "abend"
+    if c_ideas_gate(stock)[0]:
+        return "ideen"
+    return None
+
+
+def build_push_plan(signals, sent=None, market=""):
+    """Group signals into push messages, honouring caps, blocks and dedupe.
+
+    Returns message dicts {type, keys, alerts, text}; a message may only be
+    marked sent via its underlying alert keys in telegram_sent.json.
+    """
+    sent = sent if isinstance(sent, dict) else {}
+    groups = {"sofort": [], "abend": [], "ideen": []}
+    for alert in sorted(signals or [], key=lambda a: -a.get("prio", 0)):
+        if not alert.get("key") or alert["key"] in sent:
+            continue  # Doppel-Alarm-Schutz über telegram_sent.json
+        stock = alert.get("stock") or {}
+        if stock and (is_penny_stock(stock) or has_opinion_catalyst(stock)):
+            continue
+        push_type = push_type_of(alert)
+        if push_type:
+            groups[push_type].append(alert)
+    # A-Setups: highest CRV first, data quality as tie-break.
+    def a_rank(alert):
+        stock = alert.get("stock") or {}
+        crv = num((stock.get("decisionBox") or {}).get("crvTarget1")) or 0
+        return (-crv, -(num(stock.get("dataQuality")) or 0))
+    groups["sofort"].sort(key=a_rank)
+    plan = []
+    for alert in groups["sofort"][:INSTANT_ALERT_MAX]:
+        plan.append({"type": "sofort", "keys": [alert["key"]], "alerts": [alert],
+                     "text": join([market, alert["text"]])})
+    for push_type, cap, title in (("abend", EVENING_LIST_MAX, "🌙 <b>B-DIGEST (Aufgeladen)</b>"),
+                                  ("ideen", IDEAS_BLOCK_MAX, "💡 <b>C-IDEEN-RADAR</b>")):
+        chosen = groups[push_type][:cap]
+        if not chosen:
+            continue
+        if len(chosen) == 1:
+            plan.append({"type": push_type, "keys": [chosen[0]["key"]], "alerts": chosen,
+                         "text": join([market, chosen[0]["text"]])})
+        else:
+            body = "\n\n— — —\n\n".join(a["text"] for a in chosen)
+            plan.append({"type": push_type, "keys": [a["key"] for a in chosen],
+                         "alerts": chosen, "text": join([market, title, body])})
+    return plan
 
 
 def build_signals():
@@ -779,24 +977,34 @@ def main():
         sent = {}
     now = datetime.now(timezone.utc)
     sent = {k: v for k, v in sent.items() if age_days(v, now) <= KEEP_DAYS}
-    todo_all = [a for a in build_signals() if a["key"] not in sent]
-    todo = cap_signals(todo_all, MAX_PER_RUN)
-    print(f"Telegram: {len(todo_all)} neue Signale, sende höchstens {MAX_PER_RUN} (Kategorie-Caps aktiv)")
+    signals = build_signals()
+    data = load_json(DATA_FILE, {})
+    plan = build_push_plan(signals, sent, market=market_line(data))
+    counts = {t: sum(1 for m in plan if m["type"] == t) for t in ("sofort", "abend", "ideen")}
+    print(f"Telegram: {len(signals)} Signale · Push-Plan Sofort {counts['sofort']}/{INSTANT_ALERT_MAX}, "
+          f"Abend {counts['abend']}, Ideen {counts['ideen']} (Dedupe über {SENT_FILE})")
     ok = 0
-    for a in todo:
-        png = make_chart(a)
-        if png:
-            send_photo(png, plain(a["text"]).split("\n")[0] + " · " + plain(a["text"]).split("\n")[1])
-            time.sleep(0.6)
-        if send(a["text"] if len(a["text"]) <= 3900 else a["text"][:3900].rsplit("\n\n", 1)[0]):
-            if ANALYSIS and a.get("stock") and a.get("kind") and a.get("kind") != "decision":
-                try:
-                    import analyse_vorlage
-                    time.sleep(0.6)
-                    send(analyse_vorlage.build(a["stock"], a["kind"], REGIME, STAND))
-                except Exception as ex:
-                    print(f"Analyse übersprungen: {type(ex).__name__}: {str(ex)[:100]}")
-            sent[a["key"]] = now.isoformat()
+    for msg in plan:
+        alerts = msg["alerts"]
+        first = alerts[0]
+        if msg["type"] == "sofort":
+            png = make_chart(first)
+            if png:
+                lines = plain(first["text"]).split("\n")
+                send_photo(png, lines[0] + " · " + (lines[1] if len(lines) > 1 else ""))
+                time.sleep(0.6)
+        text = msg["text"]
+        if send(text if len(text) <= 3900 else text[:3900].rsplit("\n\n", 1)[0]):
+            for a in alerts:
+                if (ANALYSIS and msg["type"] == "sofort" and a.get("stock")
+                        and a.get("kind") and a.get("kind") != "decision"):
+                    try:
+                        import analyse_vorlage
+                        time.sleep(0.6)
+                        send(analyse_vorlage.build(a["stock"], a["kind"], REGIME, STAND))
+                    except Exception as ex:
+                        print(f"Analyse übersprungen: {type(ex).__name__}: {str(ex)[:100]}")
+                sent[a["key"]] = now.isoformat()
             ok += 1
         time.sleep(1.1)
     save(sent)
@@ -840,6 +1048,8 @@ def news_alerts():
         st = stocks.get(t)
         if not st:
             continue
+        if is_penny_stock(st) or has_opinion_catalyst(st):
+            continue
         why = "Watchlist" if t in watch else ("Fokus-Liste" if st.get("is_core") else ("Top-Pick" if st.get("topPick") else ""))
         if not why:
             continue
@@ -876,7 +1086,7 @@ def news_alerts():
         if is_neg(it):
             parts.append("⚠️ Der Titel enthält Stichwörter mit negativem Tenor (automatische Erkennung). Inhalt selbst prüfen.")
         parts.append(f"<i>Meldung aus dem Kanal, nicht geprüft · {e(FOOTER)}</i>")
-        out.append({"key": f"tgnews|{it['id']}|{t}", "prio": 90, "text": join(parts)})
+        out.append({"key": f"tgnews|{it['id']}|{t}", "prio": 90, "text": join(parts), "stock": st, "kind": "tgnews"})
     return out
 
 
@@ -898,9 +1108,11 @@ def main_news():
     sent = {k: v for k, v in sent.items() if age_days(v, now) <= KEEP_DAYS}
     todo = [a for a in news_alerts() if a["key"] not in sent]
     print(f"Eilmeldungen: {len(todo)} neue, sende höchstens {NEWS_ALERT_MAX}")
+    market = market_line(load_json(DATA_FILE, {}))
     ok = 0
     for a in todo[:NEWS_ALERT_MAX]:
-        if send(a["text"] if len(a["text"]) <= 3900 else a["text"][:3900].rsplit("\n\n", 1)[0]):
+        text = join([market, a["text"]])
+        if send(text if len(text) <= 3900 else text[:3900].rsplit("\n\n", 1)[0]):
             sent[a["key"]] = now.isoformat()
             ok += 1
         time.sleep(1.1)

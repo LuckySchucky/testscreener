@@ -219,9 +219,30 @@
     ((d && d.stocks) || []).forEach(function (s) { if (s && s.ticker) stockByTicker[String(s.ticker).toUpperCase()] = s; });
     renderMissedCandidates((d && d.stocks) || []);
   }).catch(function () {});
+  var missedStocks = [];
+  // Stable candidate identity across reloads/days: source + ticker + raw
+  // setup state (never the display label or the calendar date).
+  function missedKey(t) {
+    if (!t || t.source !== 'missed') return null;
+    return 'missed|' + String(t.ticker || '').toUpperCase() + '|' +
+      String(t.setupStateKey || t.setupState || '');
+  }
+  function stockMissedKey(s) {
+    return 'missed|' + String(s.ticker || '').toUpperCase() + '|' + String(s.setupState || '');
+  }
+  function candidateTaken(journal, s) {
+    // Legacy entries stored the display label without setupStateKey.
+    var labels = [s.setupState || '', s.setupStateLabel || ''];
+    return (journal || []).some(function (t) {
+      return t.source === 'missed' &&
+        String(t.ticker || '').toUpperCase() === String(s.ticker || '').toUpperCase() &&
+        labels.indexOf(String(t.setupStateKey || t.setupState || '')) >= 0;
+    });
+  }
   function renderMissedCandidates(stocks) {
     var box = $('tpMissed');
     if (!box) return;
+    missedStocks = stocks || [];
     // Default: only genuine setups (Long-/Short-Setup, actionable) are main
     // candidates; watch/extended states never slip in as journal candidates.
     var missed = stocks.filter(function (s) {
@@ -230,12 +251,15 @@
         (b.decision === 'Long-Setup' || b.decision === 'Short-Setup'));
     }).slice(0, 12);
     if (!missed.length) { box.innerHTML = ''; return; }
+    var journalNow = loadJournal();
     box.innerHTML = '<div class="bt-note"><b>Verpasste / nicht alertierte Setups:</b> als Journal-Kandidat übernehmen (Quelle: missed).</div>' +
       missed.map(function (s) {
         var b = s.decisionBox || {};
+        var taken = candidateTaken(journalNow, s);
         return '<div class="tp-row"><span><b>' + esc(s.ticker) + '</b> · ' + esc(s.setupStateLabel || s.setupState || '') +
           ' · ' + esc(b.decision || 'Beobachten') + '</span>' +
-          '<button class="btn-action tp-missed-add" type="button" data-ticker="' + esc(s.ticker) + '">Als Kandidat übernehmen</button></div>';
+          '<button class="btn-action tp-missed-add" type="button" data-ticker="' + esc(s.ticker) + '"' +
+          (taken ? ' disabled' : '') + '>' + (taken ? 'Bereits Kandidat' : 'Als Kandidat übernehmen') + '</button></div>';
       }).join('');
     box.querySelectorAll('.tp-missed-add').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -244,14 +268,13 @@
         var b = s.decisionBox || {}, targets = b.targets || [];
         var j = loadJournal();
         var today = new Date().toISOString().slice(0, 10);
-        var exists = j.some(function (t) {
-          return t.source === 'missed' && t.ticker === s.ticker &&
-            t.setupState === (s.setupStateLabel || s.setupState || '') && t.date === today;
-        });
-        if (exists) { btn.textContent = 'Bereits Kandidat'; return; }
+        if (candidateTaken(j, s)) {
+          btn.textContent = 'Bereits Kandidat'; btn.disabled = true; return;
+        }
         // Append only: existing journal entries are never rewritten.
         j.push({
           date: today, signalTime: new Date().toISOString(), ticker: s.ticker, source: 'missed',
+          candidateKey: stockMissedKey(s), setupStateKey: s.setupState || '',
           status: 'Kandidat', dir: b.direction === 'short' ? -1 : 1,
           entry: b.entryReference || null, stop: b.stop || null,
           target: targets[0] ? targets[0].price : null, target2: targets[1] ? targets[1].price : null,
@@ -264,7 +287,7 @@
           dataQuality: s.dataQuality == null ? null : s.dataQuality
         });
         saveJournal(j); renderJournal();
-        btn.textContent = 'Übernommen';
+        btn.textContent = 'Bereits Kandidat'; btn.disabled = true;
       });
     });
   }
@@ -364,8 +387,19 @@
         ' · Ziel ' + esc(t.target || '–') + (t.target2 ? ' / ' + esc(t.target2) : '') +
         ' · ' + esc(t.shares) + ' Stk. · Risiko ' + fmt(t.riskEur || 0, 0) + ' €' +
         (detail ? '<br><span class="bt-sub">' + esc(detail) + '</span>' : '') + '</span>' +
-        '<span>' + status + '</span></div>';
+        '<span>' + status +
+        ' <button class="btn-action tp-delete" data-idx="' + idx + '" type="button">Entfernen</button></span></div>';
     }).join('') + '</div>';
+    box.querySelectorAll('.tp-delete').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = parseInt(btn.dataset.idx, 10);
+        var j2 = loadJournal();
+        if (idx < 0 || idx >= j2.length) return;
+        j2.splice(idx, 1);
+        saveJournal(j2); renderJournal();
+        if (missedStocks.length) renderMissedCandidates(missedStocks);
+      });
+    });
     box.querySelectorAll('.tp-close').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var idx = parseInt(btn.dataset.idx, 10);

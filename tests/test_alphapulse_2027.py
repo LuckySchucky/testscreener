@@ -620,6 +620,138 @@ class P0RegressionTests(unittest.TestCase):
         self.assertIn("aboveAnalystHigh", modal)
 
 
+class FrontendRegressionTests(unittest.TestCase):
+    def test_journal_persistence_and_delete_contract(self):
+        extras = (ROOT / "extras.js").read_text(encoding="utf-8")
+        # Stable reload identity: source + ticker + raw setupStateKey, no date.
+        self.assertIn("candidateKey: stockMissedKey(s), setupStateKey: s.setupState || ''", extras)
+        self.assertIn("function candidateTaken(journal, s)", extras)
+        self.assertIn("candidateTaken(journalNow, s)", extras)  # marked on (re)render
+        self.assertIn("'Bereits Kandidat'", extras)
+        self.assertNotIn("t.date === today", extras)
+        # Delete button on every entry, persisted via the same journal save.
+        self.assertIn("tp-delete", extras)
+        self.assertIn(">Entfernen</button>", extras)
+        self.assertIn("j2.splice(idx, 1);\n        saveJournal(j2); renderJournal();", extras)
+        self.assertIn("renderMissedCandidates(missedStocks)", extras)  # candidate freed again
+
+    def test_ziele_single_source_of_truth_contract(self):
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        modal = (ROOT / "modal.js").read_text(encoding="utf-8")
+        self.assertIn("const hasBox = !!(s.decisionBox && typeof s.decisionBox === 'object');", app)
+        self.assertIn("if (ladder.length || hasBox)", app)
+        # Table (ZIELE via computeTargets) and detail (box.targets) share it.
+        self.assertIn("const targets = Array.isArray(box.targets) ? box.targets : [];", modal)
+        # CMRC shape: one box target (52W-Hoch, +6.8 %) must yield only
+        # Ziel 1 — no fabricated +1 % second target from legacy fields.
+        self.assertNotIn("t1 + 2 * atr", app.split("if (ladder.length || hasBox)")[1].split("const atr")[0])
+
+
+class TelegramPushTests(unittest.TestCase):
+    def alert(self, key, kind="decision", prio=50, price=50.0, actionable=False, **stock_over):
+        item = {"ticker": key.split("|")[-1], "price": price,
+                "decisionBox": {"actionable": actionable, "decision": "Long-Setup" if actionable else "Beobachten"}}
+        item.update(stock_over)
+        return {"key": key, "kind": kind, "prio": prio, "text": f"Text {key}", "stock": item}
+
+    def a_stock(self, **over):
+        today = datetime.now(timezone.utc).date().isoformat()
+        item = {"setupState": "ausbruch_bestaetigt", "dataQuality": 90,
+                "lastBarDate": today, "daysToEarnings": 30,
+                "avgVolume": 1_000_000,
+                "decisionBox": {"actionable": True, "decision": "Long-Setup",
+                                "setupState": "ausbruch_bestaetigt", "crvTarget1": 2.5,
+                                "catalyst": {"strength": "hard", "direction": "positive"}}}
+        item.update(over)
+        return item
+
+    def test_push_types_caps_and_separate_blocks(self):
+        signals = [self.alert(f"decision|A{i}", prio=90 - i, **self.a_stock()) for i in range(5)]
+        signals += [self.alert(f"charged|B{i}", kind="charged", prio=80 - i,
+                               buildupLevel="Aufgeladen", buildupDistPivotPct=1.0,
+                               buildupReasons=["OBV steigt bei flachem Kurs"],
+                               avgVolume=1_000_000) for i in range(7)]
+        signals += [self.alert(f"decision|C{i}", prio=70 - i, catalystStrength="hard",
+                               catalystDirection="positive", avgVolume=1_000_000) for i in range(4)]
+        plan = send_telegram.build_push_plan(signals, {}, market="📍 Marktlage: Test")
+        sofort = [m for m in plan if m["type"] == "sofort"]
+        abend = [m for m in plan if m["type"] == "abend"]
+        ideen = [m for m in plan if m["type"] == "ideen"]
+        self.assertLessEqual(len(sofort), send_telegram.INSTANT_ALERT_MAX)
+        self.assertEqual(len(sofort), 3)
+        self.assertEqual(len(abend), 1)  # B-Digest gebündelt statt Einzel-Pushes
+        self.assertLessEqual(len(abend[0]["keys"]), send_telegram.EVENING_LIST_MAX)
+        self.assertIn("B-DIGEST", abend[0]["text"])
+        self.assertEqual(len(ideen), 1)
+        self.assertIn("C-IDEEN-RADAR", ideen[0]["text"])
+        for msg in plan:
+            self.assertTrue(msg["text"].startswith("📍 Marktlage:"), msg["type"])
+
+    def test_gatekeepers_a_b_c(self):
+        ok, reasons = send_telegram.a_setup_gate(self.a_stock())
+        self.assertTrue(ok, reasons)
+        self.assertFalse(send_telegram.a_setup_gate(self.a_stock(setupState="extended", extended=True))[0])
+        low_crv = self.a_stock()
+        low_crv["decisionBox"] = dict(low_crv["decisionBox"], crvTarget1=1.5)
+        self.assertIn("CRV", send_telegram.a_setup_gate(low_crv)[1])
+        self.assertIn("Datenqualität", send_telegram.a_setup_gate(self.a_stock(dataQuality=70))[1])
+        self.assertIn("Earnings", send_telegram.a_setup_gate(self.a_stock(daysToEarnings=3))[1])
+        neg = self.a_stock(catalystAssessment={"negativeHard": True})
+        self.assertIn("negativer harter Katalysator", send_telegram.a_setup_gate(neg)[1])
+        self.assertTrue(send_telegram.b_digest_gate(
+            {"buildupLevel": "Aufgeladen", "buildupDistPivotPct": 2.0,
+             "buildupReasons": ["Geldzufluss (CMF 0.11)"], "avgVolume": 1_000_000, "price": 50})[0])
+        self.assertFalse(send_telegram.b_digest_gate(
+            {"buildupLevel": "Aufgeladen", "buildupDistPivotPct": 4.0,
+             "buildupReasons": ["OBV steigt"], "avgVolume": 1_000_000, "price": 50})[0])
+        self.assertTrue(send_telegram.c_ideas_gate(
+            {"volRatio": 2.5, "price": 99, "high52w": 100, "avgVolume": 1_000_000})[0])
+        self.assertFalse(send_telegram.c_ideas_gate(
+            {"volRatio": 2.5, "price": 3, "high52w": 3, "avgVolume": 1_000_000})[0])  # Penny
+
+    def test_penny_and_opinion_blocked_and_dedupe(self):
+        penny = self.alert("decision|PENNY", prio=99, price=2.5, **self.a_stock())
+        opinion = self.alert("decision|OPIN", prio=98, catalystStrength="opinion", **self.a_stock())
+        good = self.alert("decision|GOOD", prio=97, **self.a_stock())
+        already = self.alert("decision|OLD", prio=96, **self.a_stock())
+        sent = {"decision|OLD": "2026-12-30T00:00:00+00:00"}
+        plan = send_telegram.build_push_plan([penny, opinion, good, already], sent, market="M")
+        keys = [k for m in plan for k in m["keys"]]
+        self.assertEqual(keys, ["decision|GOOD"])
+        # Second run with the GOOD key in telegram_sent.json: no double alert.
+        sent["decision|GOOD"] = "2026-12-30T01:00:00+00:00"
+        self.assertEqual(send_telegram.build_push_plan([good], sent, market="M"), [])
+        self.assertTrue(send_telegram.is_penny_stock(penny["stock"]))
+        self.assertTrue(send_telegram.has_opinion_catalyst(opinion["stock"]))
+
+    def test_market_line_is_one_line(self):
+        line = send_telegram.market_line({"market_regime": "Erholung", "updated_at": "2026-12-30 18:09 UTC",
+                                          "breadth": {"above50": 50, "above200": 47},
+                                          "gexProxy": {"SPY": {"gammaFlipValid": True, "gammaFlipApprox": 675.0}}})
+        self.assertNotIn("\n", line)
+        self.assertIn("Erholung", line)
+        self.assertIn("SMA50", line)
+        self.assertIn("SPY-Gamma-Flip", line)
+
+    def test_decision_alert_uses_theme_effective(self):
+        item = stock("UUUU", 10, 1, name="Energy Fuels", avgVolume=1_000_000,
+                     themes=["Seltene Erden", "Uran", "Nuklear & Uran"],
+                     themePrimary="Seltene Erden", themeEffective="Seltene Erden")
+        item["setupState"] = "vor_huerde"
+        item["decisionBox"] = {
+            "actionable": False, "decision": "Beobachten – Trigger abwarten",
+            "setupState": "vor_huerde", "setupLabel": "Vor Hürde",
+            "confirmation": "fehlt", "entryZoneLow": 10.5, "entryZoneHigh": 10.5,
+            "trigger": "Schluss über 10,5", "invalidation": 9, "stop": 8.5,
+            "targets": [], "blockers": [], "warnings": [], "regime": "Selektiv",
+            "themes": item["themes"], "themePrimary": "Seltene Erden",
+        }
+        alert = send_telegram.decision_alert(item, "2026-W01")
+        self.assertIsNotNone(alert)
+        self.assertIn("Thema: Seltene Erden", alert["text"])
+        self.assertNotIn("Thema: Seltene Erden, Uran", alert["text"])
+
+
 class P1Tests(unittest.TestCase):
     def enrich(self, item, frame=None, now=NOW):
         return enrich_stock_decision(copy.deepcopy(item), frame, regime="Selektiv",
@@ -747,7 +879,7 @@ class P1Tests(unittest.TestCase):
         self.assertEqual(prices, sorted(prices))
         self.assertTrue(all(t["price"] > 4.39 for t in out["targetLadder"] if t["kind"] != "structure"))
         app = (ROOT / "app.js").read_text(encoding="utf-8")
-        self.assertIn("Array.isArray(s.decisionBox?.targets) ? s.decisionBox.targets", app)
+        self.assertIn("Array.isArray(s.decisionBox.targets) ? s.decisionBox.targets : []", app)
         self.assertNotIn("structure[1] || context[0]", app)  # context is never Ziel 2
 
     def test_journal_missed_candidates_frontend_contract(self):

@@ -128,11 +128,15 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       const p = Number(s.price);
       const empty = { t1: null, t2: null, t1Pct: null, t2Pct: null, t1Basis: '', t2Basis: '' };
       if (!(p > 0)) return empty;
-      // Targets come from decisionBox.targets; the stock-level targetLadder
-      // is only a legacy fallback, and analyst context is never a "Ziel 2".
-      const ladder = Array.isArray(s.decisionBox?.targets) ? s.decisionBox.targets
+      // Single source of truth: with a decisionBox, targets come only from
+      // decisionBox.targets (no legacy sellZone/targetHigh fallback, and
+      // analyst context is never a "Ziel 2"). Legacy fields apply only to
+      // stocks without a decisionBox at all.
+      const hasBox = !!(s.decisionBox && typeof s.decisionBox === 'object');
+      const ladder = hasBox
+        ? (Array.isArray(s.decisionBox.targets) ? s.decisionBox.targets : [])
         : (Array.isArray(s.targetLadder) ? s.targetLadder : []);
-      if (ladder.length) {
+      if (ladder.length || hasBox) {
         const structure = ladder.filter(t => t && t.kind === 'structure' && Number(t.price) > p);
         if (!structure.length) return empty;
         const first = structure[0];

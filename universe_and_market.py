@@ -251,6 +251,7 @@ def _extract_ticker_from_quote(entry: dict) -> str:
 def fetch_stocktwits_trending() -> dict[str, dict]:
     trending: dict[str, dict] = {}
     url = "https://api.stocktwits.com/api/2/trending/symbols.json"
+    blocked = False
     try:
         resp = requests.get(url, headers=HEADERS, timeout=15)
         if resp.status_code == 200:
@@ -268,10 +269,15 @@ def fetch_stocktwits_trending() -> dict[str, dict]:
                         "rank": rank,
                         "watchlistCount": int(item.get("watchlist_count") or 0),
                     }
+        elif resp.status_code in (403, 429):
+            blocked = True
+            print(f"Stocktwits-Trending übersprungen (HTTP {resp.status_code})")
+        else:
+            warn(f"Stocktwits-Trending HTTP {resp.status_code}")
     except Exception as e:
         warn(f"Stocktwits-Trending nicht ladbar: {e}")
 
-    if not trending:
+    if not trending and not blocked:
         warn("Stocktwits-Trending leer")
     print(f"Stocktwits Trending geladen: {len(trending)} Symbole")
     return trending

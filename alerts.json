@@ -1,15 +1,10 @@
 {
- "generated": "2026-12-30T21:34:08.782489+00:00",
+ "generated": "2026-12-31T08:22:57.236974+00:00",
  "alerts": [
   {
    "key": "pullback|APP|2026-W53",
    "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Applovin Corporation (APP) 495.14 USD · Zone 457.48 – 488.85 · Stopp 342.98"
-  },
-  {
-   "key": "pullback|DUOL|2026-W53",
-   "prio": 5,
-   "text": "Rücksetzer-Zone erreicht: Duolingo, Inc. (DUOL) 171.07 USD · Zone 157.71 – 170.44 · Stopp 140.19"
+   "text": "Rücksetzer-Zone erreicht: Applovin Corporation (APP) 495.14 USD · Zone 457.48 – 488.85 · Stopp 342.96"
   },
   {
    "key": "pullback|CDW|2026-W53",
@@ -22,24 +17,19 @@
    "text": "Rücksetzer-Zone erreicht: International Business Machines (IBM) 285.59 USD · Zone 259.53 – 281.38 · Stopp 237.87"
   },
   {
+   "key": "pullback|DUOL|2026-W53",
+   "prio": 5,
+   "text": "Rücksetzer-Zone erreicht: Duolingo, Inc. (DUOL) 171.07 USD · Zone 157.71 – 170.44 · Stopp 140.18"
+  },
+  {
    "key": "pullback|FOX|2026-W53",
    "prio": 5,
    "text": "Rücksetzer-Zone erreicht: Fox Corporation (FOX) 66.27 USD · Zone 61.27 – 66.26 · Stopp 56.78"
   },
   {
-   "key": "decision|ENR.DE|ausbruch_bestaetigt|2026-W53",
-   "prio": 5,
-   "text": "Long-Setup: Siemens Energy AG (ENR.DE) 139.96 EUR · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 136.92 · Stopp 135.66 (1.02 ATR) · Ziel1 151.0 · CRV1 2.57"
-  },
-  {
-   "key": "decision|RHM.DE|ausbruch_bestaetigt|2026-W53",
-   "prio": 5,
-   "text": "Long-Setup: RHEINMETALL AG                I (RHM.DE) 863.0 EUR · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 836.69 · Stopp 827.83 (1.19 ATR) · Ziel1 947.27 · CRV1 2.4"
-  },
-  {
    "key": "decision|SU.PA|rueckeroberung|2026-W53",
    "prio": 5,
-   "text": "Long-Setup: SCHNEIDER ELECTRIC SE (SU.PA) 237.55 EUR · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 231.42 · Stopp 228.97 (0.8 ATR) · Ziel1 257.4 · CRV1 4.0"
+   "text": "Long-Setup: SCHNEIDER ELECTRIC SE (SU.PA) 237.4 EUR · Bestätigung: vorhanden · Trigger: Reclaim hält über SMA50/200; Einstieg nur nahe der Rückeroberungs-/Pullback-Zone · Invalidierung 231.42 · Stopp 228.99 (0.8 ATR) · Ziel1 257.4 · CRV1 4.0"
   },
   {
    "key": "decision|APP|pullback_aktiv|2026-W53",
@@ -52,44 +42,54 @@
    "text": "Long-Setup: Airbnb, Inc. (ABNB) 181.71 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 178.22 · Stopp 176.85 (1.07 ATR) · Ziel1 191.56 · CRV1 2.03"
   },
   {
-   "key": "anomaly|DFLI|2026-12-30",
+   "key": "decision|PDD|ausbruch_bestaetigt|2026-W53",
+   "prio": 5,
+   "text": "Long-Setup: PDD Holdings Inc. (PDD) 86.02 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 83.39 · Stopp 82.66 (1.37 ATR) · Ziel1 93.03 · CRV1 2.08"
+  },
+  {
+   "key": "decision|BP|ausbruch_bestaetigt|2026-W53",
+   "prio": 5,
+   "text": "Long-Setup: BP p.l.c. (BP) 44.06 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 43.08 · Stopp 42.8 (1.35 ATR) · Ziel1 46.61 · CRV1 2.03"
+  },
+  {
+   "key": "anomaly|DFLI|2026-12-31",
    "prio": 4,
    "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 4.0 USD · Volumen 19.9x, 2T +174 %, Tag +174 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|AVPT|2026-12-30",
+   "key": "anomaly|AVPT|2026-12-31",
    "prio": 4,
    "text": "Alarm: AvePoint, Inc. (AVPT) 22.04 USD · Volumen 3.1x, 2T +16 %, Tag +13 %, neues 52W-Hoch, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|JLHL|2026-12-30",
+   "key": "anomaly|JLHL|2026-12-31",
    "prio": 4,
    "text": "Alarm: Julong Holding Limited (JLHL) 19.12 USD · Volumen 5.0x, 2T +80 %, Tag +77 %, Range > 2,5x ATR"
   },
   {
-   "key": "anomaly|BB|2026-12-30",
+   "key": "anomaly|BB|2026-12-31",
    "prio": 4,
-   "text": "Alarm: BlackBerry Limited (BB) 14.46 USD · Volumen 2.2x, 2T +11 %, Tag +12 %, neues 52W-Hoch"
+   "text": "Alarm: BlackBerry Limited (BB) 14.46 USD · Volumen 2.3x, 2T +11 %, Tag +12 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|RGC|2026-12-30",
+   "key": "anomaly|RGC|2026-12-31",
    "prio": 4,
    "text": "Alarm: Regencell Bioscience Holdings L (RGC) 5.34 USD · Volumen 3.9x, 2T +17 %, Tag +16 %"
   },
   {
-   "key": "anomaly|RBRK|2026-12-30",
+   "key": "anomaly|SNG.DE|2026-12-31",
    "prio": 4,
-   "text": "Alarm: Rubrik, Inc. (RBRK) 164.62 USD · 2T +15 %, Tag +10 %, neues 52W-Hoch"
+   "text": "Alarm: Singulus Technologies AG      I (SNG.DE) 58.0 EUR · 2T +19 %, Tag +12 %, neues 52W-Hoch"
   },
   {
-   "key": "anomaly|S|2026-12-30",
+   "key": "anomaly|CHG.DE|2026-12-31",
+   "prio": 4,
+   "text": "Alarm: CHAPTERS Group AG             I (CHG.DE) 59.5 EUR · Volumen 1.8x, 2T +9 %, Tag +5 %, neues 52W-Hoch"
+  },
+  {
+   "key": "anomaly|S|2026-12-31",
    "prio": 4,
    "text": "Alarm: SentinelOne, Inc. (S) 39.41 USD · Volumen 2.2x, 2T +13 %, Tag +8 %, neues 52W-Hoch"
-  },
-  {
-   "key": "anomaly|NTSK|2026-12-30",
-   "prio": 4,
-   "text": "Alarm: Netskope, Inc. (NTSK) 44.88 USD · 2T +11 %, Tag +8 %, neues 52W-Hoch"
   },
   {
    "key": "runner|DFLI|2026-W53",
@@ -127,11 +127,6 @@
    "text": "Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 271.84 USD · Hürde 274.0 – 278.56 (0.8 %, 4 Berührungen) · Trigger Tagesschluss > 278.56 · Invalidierung < 274.0 · Ziel1 274.75 · CRV1 0.35"
   },
   {
-   "key": "hurdle|AVGO|2026-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 393.69 USD · Hürde 402.68 – 413.12 (2.3 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 0.28"
-  },
-  {
    "key": "hurdle|ABT|2026-W53",
    "prio": 4,
    "text": "Vor Hürde (Beobachtung): Abbott Laboratories (ABT) 111.44 USD · Hürde 115.72 – 117.97 (3.8 %, 2 Berührungen) · Trigger Tagesschluss > 117.97 · Invalidierung < 115.72 · Ziel1 114.56 · CRV1 2.63"
@@ -142,14 +137,19 @@
    "text": "Vor Hürde (Beobachtung): Garmin Ltd. (GRMN) 287.82 USD · Hürde 293.1 – 299.39 (1.8 %, 4 Berührungen) · Trigger Tagesschluss > 299.39 · Invalidierung < 293.1 · Ziel1 296.07 · CRV1 1.05"
   },
   {
+   "key": "hurdle|AVGO|2026-W53",
+   "prio": 4,
+   "text": "Vor Hürde (Beobachtung): Broadcom Inc. (AVGO) 393.69 USD · Hürde 402.68 – 413.12 (2.3 %, 3 Berührungen) · Trigger Tagesschluss > 413.12 · Invalidierung < 402.68 · Ziel1 413.12 · CRV1 0.28"
+  },
+  {
    "key": "hurdle|LNG|2026-W53",
    "prio": 4,
    "text": "Vor Hürde (Beobachtung): Cheniere Energy, Inc. (LNG) 317.86 USD · Hürde 326.46 – 333.47 (2.7 %, 2 Berührungen) · Trigger Tagesschluss > 333.47 · Invalidierung < 326.46 · Ziel1 329.58 · CRV1 1.42"
   },
   {
-   "key": "focus|ADP|2026-12-30",
+   "key": "charged|DRW3.DE|2026-12-31",
    "prio": 3,
-   "text": "Neu in Fokus: Automatic Data Processing, Inc. (ADP) 321.51 USD · Score 84.4 · Zone 297.33 – 309.59 · CRV 1.41"
+   "text": "Aufgeladen nahe Pivot 128.6: DRAEGERWERK VZO O.N. (DRW3.DE) 124.8 EUR · seit 6 Tagen eng"
   }
  ]
 }

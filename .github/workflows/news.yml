@@ -33,6 +33,9 @@ jobs:
       - name: Abhängigkeit installieren
         run: pip install requests
 
+      - name: Telegram-Code Syntax (Pflicht, kein continue-on-error)
+        run: python -m py_compile send_telegram.py channel_news.py
+
       - name: Kanal-News einlesen
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

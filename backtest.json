@@ -1,12 +1,12 @@
 {
- "updated_at": "2027-01-01 21:06 UTC",
+ "updated_at": "2027-01-01 21:34 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 6794,
+ "entries": 6799,
  "signals": {
   "Kaufsignal": {
    "n": 1335,
@@ -132,7 +132,7 @@
    }
   },
   "Short-Kandidat": {
-   "n": 623,
+   "n": 624,
    "first": "2026-12-04",
    "last": "2026-12-31",
    "dir": -1,
@@ -663,7 +663,7 @@
    }
   },
   "Setup:ausbruch_bestaetigt": {
-   "n": 459,
+   "n": 460,
    "first": "2026-12-28",
    "last": "2026-12-31",
    "dir": 1,
@@ -723,7 +723,7 @@
    }
   },
   "Setup:retest_watch": {
-   "n": 53,
+   "n": 55,
    "first": "2026-12-28",
    "last": "2026-12-31",
    "dir": 1,
@@ -783,7 +783,7 @@
    }
   },
   "Setup:failed_reclaim_short": {
-   "n": 18,
+   "n": 19,
    "first": "2026-12-30",
    "last": "2026-12-31",
    "dir": -1,
@@ -850,7 +850,7 @@
  "breakdowns": {
   "setupState": {
    "ausbruch_bestaetigt": {
-    "n": 499,
+    "n": 500,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -976,7 +976,7 @@
     }
    },
    "failed_reclaim_short": {
-    "n": 26,
+    "n": 28,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1030,7 +1030,7 @@
     }
    },
    "retest_watch": {
-    "n": 57,
+    "n": 59,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1104,7 +1104,7 @@
   },
   "regime": {
    "Erholung": {
-    "n": 2644,
+    "n": 2649,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1522,7 +1522,7 @@
     }
    },
    "none": {
-    "n": 2770,
+    "n": 2775,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1596,7 +1596,7 @@
     }
    },
    "not_alerted": {
-    "n": 6672,
+    "n": 6677,
     "h5": {
      "n": 871,
      "minCellN": 30,
@@ -1621,7 +1621,7 @@
  },
  "walkForward": {
   "test": {
-   "n": 2041,
+   "n": 2046,
    "h5": {
     "n": 0,
     "minCellN": 30,

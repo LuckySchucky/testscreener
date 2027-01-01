@@ -214,7 +214,10 @@ class DecisionRegressionTests(unittest.TestCase):
         out = self.enrich(ysn)
         self.assertEqual(out["setupState"], "pullback_aktiv")
         self.assertEqual(out["targetLadder"][0]["price"], 304)
-        self.assertTrue(out["decisionBox"]["actionable"])
+        # P0 2027-01-01: Kurs 285 liegt ueber der Zone (bis 281,43) ->
+        # nicht mehr handelbar, sondern Warten/Limit in der Zone.
+        self.assertFalse(out["decisionBox"]["actionable"])
+        self.assertEqual(out["decisionBox"]["decision"], "Warten – Limit in der Zone")
 
         tsco = stock(
             "TSCO", 36.53, 1.4, reclaimSma50=True, strongClose=True,
@@ -894,6 +897,119 @@ class P1Tests(unittest.TestCase):
         self.assertIn("b.decision === 'Long-Setup' || b.decision === 'Short-Setup'", extras)
         self.assertIn("s.decisionBox?.decision === 'Long-Setup'", app)
         self.assertIn("boxCatalyst", app)  # table badge shares decisionBox source
+
+
+class P0Audit20270101Tests(unittest.TestCase):
+    """Claude-Audit 01.01.2027, P0-Punkte 1-5."""
+
+    def test_pullback_above_zone_not_actionable_crv_at_price(self):
+        item = stock("PBX", 100.7, 2.0, retestState="aktiv",
+                     pullbackZoneLow=95.0, pullbackZoneHigh=100.0,
+                     srZones=[{"type": "R", "low": 118, "high": 120, "touches": 3}])
+        out = enrich_stock_decision(copy.deepcopy(item), regime="Selektiv",
+                                    data_as_of="2026-12-30", now=NOW)
+        box = out["decisionBox"]
+        self.assertEqual(out["setupState"], "pullback_aktiv")
+        self.assertFalse(box["actionable"])  # Kurs 0,7 % ueber Zone
+        self.assertTrue(any("Limit in der Zone" in b for b in box["blockers"]), box["blockers"])
+        self.assertEqual(box["entryBasis"], "zone_mid")
+        targets = [x for x in box["targets"] if not x.get("isContextOnly")]
+        self.assertTrue(targets)
+        expected = (targets[0]["price"] - 100.7) / (100.7 - box["stop"])
+        self.assertAlmostEqual(box["crvTarget1AtPriceRaw"], round(expected, 2), places=2)
+        self.assertEqual(box["sharesPer100RiskAtPrice"], int(100 // abs(100.7 - box["stop"])))
+        # Stueckzahl mit schlechterem Einstieg (Kurs > Zonenmitte)
+        self.assertEqual(box["sharesPer100Risk"], box["sharesPer100RiskAtPrice"])
+
+    def test_a_gate_blocker_holiday_never_sofort(self):
+        today = datetime.now(timezone.utc).date().isoformat()
+        item = {"setupState": "ausbruch_bestaetigt", "dataQuality": 90,
+                "lastBarDate": today, "daysToEarnings": 30, "avgVolume": 1_000_000,
+                "decisionBox": {"actionable": False, "setupState": "ausbruch_bestaetigt",
+                                "crvTarget1": 2.5,
+                                "blockers": ["Heimatmarkt geschlossen (DE: Feiertag)"]}}
+        ok, reasons = send_telegram.a_setup_gate(item)
+        self.assertFalse(ok)
+        self.assertTrue(any("Blocker" in r for r in reasons), reasons)
+        alert = {"key": "decision|HOL", "kind": "decision", "prio": 99,
+                 "text": "x", "stock": dict(item, ticker="HOL", price=50.0)}
+        self.assertNotIn("sofort", [m["type"] for m in send_telegram.build_push_plan([alert], {}, market="M")])
+
+    def test_hurdle_alert_target_above_trigger_and_state_consistent(self):
+        bad = stock("BADH", 100, name="Bad", hurdleState="vor_huerde",
+                    hurdleLow=101, hurdleHigh=102, hurdleTrigger=102,
+                    hurdleInvalidation=101, hurdleDistPct=1.0, hurdleTouches=3)
+        bad["setupState"] = "ausbruch_bestaetigt"  # Legacy widerspricht Decision
+        bad["nearBreakoutZone"] = {"low": 101, "high": 102, "touches": 3}
+        bad["decisionBox"] = {"actionable": False, "decision": "Beobachten",
+                              "confirmation": "vorhanden", "trigger": "x",
+                              "invalidation": 101, "stop": 99, "stopDistAtr": 1.0,
+                              "targets": [{"label": "Struktur", "price": 100.5}],
+                              "crvTarget1": 0.5}
+        good = stock("GOODH", 100, name="Good")
+        good["setupState"] = "vor_huerde"
+        good["nearBreakoutZone"] = {"low": 101, "high": 102, "touches": 3}
+        good["decisionBox"] = {"actionable": False, "decision": "Beobachten – Trigger abwarten",
+                               "confirmation": "fehlt", "trigger": "Tagesschluss über 102",
+                               "invalidation": 101, "stop": 99, "stopDistAtr": 1.0,
+                               "targets": [{"label": "Struktur", "price": 112}],
+                               "crvTarget1": 2.0}
+        alerts = build_alerts([bad, good], None, "Selektiv", {"above50": 50, "above200": 50})
+        hurdle = [a for a in alerts if a["key"].startswith("hurdle|")]
+        self.assertEqual([a["key"].split("|")[1] for a in hurdle], ["GOODH"])
+        self.assertIn("Ziel1 112", hurdle[0]["text"])
+        # hurdleState aus Decision: ausbruch_bestaetigt -> ausbruch
+        item = stock("HSX", 103, srZones=[{"type": "R", "low": 101, "high": 102, "touches": 3}],
+                     hurdleState="vor_huerde")
+        out = enrich_stock_decision(copy.deepcopy(item), regime="Selektiv",
+                                    data_as_of="2026-12-30", now=NOW)
+        if out["setupState"] in ("ausbruch_bestaetigt", "ausbruch_unbestaetigt"):
+            self.assertEqual(out["hurdleState"], "ausbruch")
+        self.assertEqual(out.get("hurdleStateLegacy"), "vor_huerde")
+
+    def test_pullback_alert_stop_from_box_only_in_zone(self):
+        in_zone = stock("PBIN", 98, name="In", extended=True, stopLoss=80.0,
+                        pullbackZoneLow=95, pullbackZoneHigh=100)
+        in_zone["setupState"] = "extended"
+        in_zone["decisionBox"] = {"actionable": False, "decision": "Kein Trade – Extended",
+                                  "entryZoneLow": 95, "entryZoneHigh": 100, "stop": 93.5,
+                                  "confirmation": "fehlt", "trigger": "x", "invalidation": 95,
+                                  "stopDistAtr": 1.0, "targets": [], "crvTarget1": None}
+        above = stock("PBAB", 101.5, name="Above", extended=True, stopLoss=80.0,
+                      pullbackZoneLow=95, pullbackZoneHigh=100)
+        above["setupState"] = "extended"
+        above["decisionBox"] = dict(in_zone["decisionBox"])
+        alerts = build_alerts([in_zone, above], None, "Selektiv", {"above50": 50, "above200": 50})
+        pull = [a for a in alerts if a["key"].startswith("pullback|")]
+        self.assertEqual([a["key"].split("|")[1] for a in pull], ["PBIN"])
+        self.assertIn("Stopp 93.5", pull[0]["text"])
+        self.assertNotIn("80", pull[0]["text"])
+
+    def test_telegram_smoke_build_signals_push_plan_dry_run(self):
+        import os, tempfile
+        fixture = {"updated_at": "2027-01-01 10:00 UTC", "market_regime": "Selektiv",
+                   "stocks": [stock("SMK", 100, name="Smoke", avgVolume=1_000_000)]}
+        with tempfile.TemporaryDirectory() as tmp:
+            data_path = Path(tmp) / "data.json"
+            alerts_path = Path(tmp) / "alerts.json"
+            data_path.write_text(json.dumps(fixture), encoding="utf-8")
+            alerts_path.write_text(json.dumps({"alerts": []}), encoding="utf-8")
+            old_data, old_alerts = send_telegram.DATA_FILE, send_telegram.ALERTS_FILE
+            old_env = os.environ.get("TELEGRAM_DRY_RUN")
+            os.environ["TELEGRAM_DRY_RUN"] = "1"
+            send_telegram.DATA_FILE, send_telegram.ALERTS_FILE = str(data_path), str(alerts_path)
+            try:
+                signals = send_telegram.build_signals()
+                plan = send_telegram.build_push_plan(signals, {}, market="M")
+            finally:
+                send_telegram.DATA_FILE, send_telegram.ALERTS_FILE = old_data, old_alerts
+                if old_env is None:
+                    os.environ.pop("TELEGRAM_DRY_RUN", None)
+                else:
+                    os.environ["TELEGRAM_DRY_RUN"] = old_env
+        self.assertIsInstance(signals, list)
+        self.assertIsInstance(plan, list)
+
 
 
 if __name__ == "__main__":

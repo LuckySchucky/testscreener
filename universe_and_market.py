@@ -856,28 +856,49 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
     # e) Extended: Rücksetzer-Zone erreicht, max. PULLBACK_MAX_PER_DAY,
     # staerkste Conviction zuerst. Ohne Limit fluteten 38 Treffer alle
     # 30 Alert-Plaetze (Live-Lauf 19.12.2026).
+    # P0: Ruecksetzer-Alert nur aus der DecisionBox, "erreicht" nur in der
+    # Zone (low <= Kurs <= high), Stopp = decisionBox.stop, kein Legacy-Stopp.
     pullback_hits = []
     for r in results:
-        lo, hi = r.get("pullbackZoneLow"), r.get("pullbackZoneHigh")
-        if r.get("extended") and lo and hi and lo <= r["price"] <= hi * (1.0 + PULLBACK_ZONE_TOLERANCE_PCT / 100.0):
+        box = r.get("decisionBox") or {}
+        lo, hi = box.get("entryZoneLow"), box.get("entryZoneHigh")
+        if (r.get("extended") and lo and hi and lo < hi and lo <= r["price"] <= hi
+                and box.get("stop") is not None):
             if (hi / lo - 1.0) * 100.0 <= PULLBACK_MAX_ZONE_WIDTH_PCT:
                 pullback_hits.append(r)
     pullback_hits.sort(key=lambda r: -(r.get("conviction_score") or 0))
     for r in pullback_hits[:PULLBACK_MAX_PER_DAY]:
-        lo, hi = r["pullbackZoneLow"], r["pullbackZoneHigh"]
+        box = r.get("decisionBox") or {}
+        lo, hi = box.get("entryZoneLow"), box.get("entryZoneHigh")
         alerts.append({
             "key": f"pullback|{r['ticker']}|{week}", "prio": 5,
-            "text": f"Rücksetzer-Zone erreicht: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {lo} – {hi} · Stopp {r.get('stopLoss')}",
+            "text": f"Rücksetzer-Zone erreicht: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {lo} – {hi} · Stopp {box.get('stop')}",
         })
 
-    hurdles = [r for r in results if r.get("hurdleState") == "vor_huerde" and not r.get("shortHistory")]
-    hurdles.sort(key=lambda r: (-(r.get("conviction_score") or 0), r.get("hurdleDistPct") or 99))
+    # P0: Huerden-Alert nur aus decisionBox/nearBreakoutZone (eine Engine).
+    # Ziel1 muss ueber dem Trigger liegen, sonst kein Alert mit Ziel unter Trigger.
+    hurdles = []
+    for r in results:
+        box = r.get("decisionBox") or {}
+        zone = r.get("nearBreakoutZone") or {}
+        if (r.get("setupState") in ("vor_huerde", "basis_aufbau", "box_ausbruch_watch")
+                and zone.get("low") is not None and zone.get("high") is not None
+                and not r.get("shortHistory")):
+            hurdles.append(r)
+    hurdles.sort(key=lambda r: (-(r.get("conviction_score") or 0),
+                                ((r.get("nearBreakoutZone") or {}).get("low") or 1e18)))
     for r in hurdles[:HURDLE_MAX_PER_DAY]:
-        ladder = r.get("targetLadder") or []
-        target = ladder[0]["price"] if ladder else r.get("sellZoneMid")
+        box = r.get("decisionBox") or {}
+        zone = r.get("nearBreakoutZone") or {}
+        trigger = zone.get("high")
+        targets = [x for x in (box.get("targets") or []) if not x.get("isContextOnly")]
+        target = targets[0]["price"] if targets else None
+        if target is not None and trigger is not None and target <= trigger:
+            continue  # Ziel1 unter Trigger waere widerspruechlich
+        dist = round((zone["low"] / r["price"] - 1.0) * 100.0, 1) if r.get("price") else None
         alerts.append({
             "key": f"hurdle|{r['ticker']}|{week}", "prio": 4,
-            "text": f"Vor Hürde (Beobachtung): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Hürde {r.get('hurdleLow')} – {r.get('hurdleHigh')} ({r.get('hurdleDistPct')} %, {r.get('hurdleTouches')} Berührungen) · Trigger Tagesschluss > {r.get('hurdleTrigger')} · Invalidierung < {r.get('hurdleInvalidation')} · Ziel1 {target} · CRV1 {r.get('crvTarget1')}",
+            "text": f"Vor Hürde (Beobachtung): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Hürde {zone.get('low')} – {zone.get('high')} ({dist} %, {zone.get('touches')} Berührungen) · Trigger Tagesschluss > {trigger} · Invalidierung < {zone.get('low')} · Ziel1 {target} · CRV1 {box.get('crvTarget1')}",
         })
 
     decision_alerts = []

@@ -50,6 +50,9 @@ CATALYST_OPINION_EXPIRY_DAYS = 2
 REGIME_ROUND_STEP_FRACTION = 0.01
 GEX_MIN_OPEN_INTEREST = 100
 TARGET_MAX_DIST_PCT = 60.0
+# P0 2027-01-01: Pullback/Rueckeroberung nur in der Zone handelbar (kein
+# versteckter Zonenmitte-Einstieg), CRV/Stueckzahl auch ab aktuellem Kurs.
+ENTRY_ZONE_ACTIONABLE_STATES = ("pullback_aktiv", "rueckeroberung")
 # P0 (2027): hurdle selection. Structure beats gaps/EMA confluence, a wide
 # zone is never the leading hurdle, and a just-broken structure zone stays
 # the confirmation hurdle instead of a far untouched resistance.
@@ -1113,6 +1116,18 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     structure_targets = [x for x in ladder if not x["isContextOnly"]]
     crv1_raw = _crv(entry_ref, stop, structure_targets[0]["price"], direction) if structure_targets else None
     crv2_raw = _crv(entry_ref, stop, structure_targets[1]["price"], direction) if len(structure_targets) > 1 else None
+    # P0: ehrliche Werte ab aktuellem Kurs + benannte Einstiegsbasis.
+    crv1_at_price_raw = _crv(price, stop, structure_targets[0]["price"], direction) if structure_targets else None
+    entry_basis = "zone_mid" if (entry_low and entry_high and entry_high > entry_low
+                                 and entry_ref is not None
+                                 and abs(entry_ref - (entry_low + entry_high) / 2) < 1e-9) else "price"
+    # Stueckzahl mit dem schlechteren Einstieg (Zonenmitte vs. Kurs):
+    # Long = hoeherer Einstieg, Short = niedrigerer Einstieg.
+    worse_entry = None
+    if entry_ref and price:
+        worse_entry = max(entry_ref, price) if direction > 0 else min(entry_ref, price)
+    shares_worse = int(100 // abs(worse_entry - stop)) if worse_entry and stop and abs(worse_entry - stop) > 0 else None
+    shares_at_price = int(100 // abs(price - stop)) if price and stop and abs(price - stop) > 0 else None
     stop_dist_atr = abs(entry_ref - stop) / atr if entry_ref and stop and atr else None
     stop_dist_pct = abs(entry_ref - stop) / entry_ref * 100 if entry_ref and stop else None
 
@@ -1157,8 +1172,11 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         warnings.append("Kurs ist kurzfristig extended: Trigger/Pullback statt Markt Kauf")
     if confirmation.startswith("fehlt"):
         blockers.append(confirmation)
-    if state in ("pullback_aktiv", "rueckeroberung") and entry_high and price > entry_high * 1.02:
-        blockers.append("Kurs bereits über Einstiegszone: Pullback abwarten")
+    if state in ENTRY_ZONE_ACTIONABLE_STATES and entry_low and entry_high:
+        if price > entry_high:
+            blockers.append("Kurs über Einstiegszone: warten, Limit in der Zone")
+        elif price < entry_low:
+            blockers.append("Kurs unter Einstiegszone: warten, Limit in der Zone")
     if state == "ausbruch_bestaetigt" and hurdle and price > hurdle["high"] + 1.5 * atr:
         blockers.append("Ausbruch bereits zu weit gelaufen: Pullback abwarten")
     stale_buy_zone = bool(_num(stock.get("buyZone1High")) and price > _num(stock["buyZone1High"]) * 1.15)
@@ -1185,6 +1203,8 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         decision = "Kein Trade – Extended, Pullback abwarten"
     elif state in ("vor_huerde", "basis_aufbau", "box_ausbruch_watch"):
         decision = "Beobachten – Trigger abwarten"
+    elif state in ENTRY_ZONE_ACTIONABLE_STATES and any("Limit in der Zone" in b for b in blockers):
+        decision = "Warten – Limit in der Zone"
     elif state == "fehlausbruch":
         decision = "Kein Trade – Fehlausbruch"
     else:
@@ -1202,6 +1222,10 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     stock["targetLadder"] = ladder
     stock["crvTarget1Raw"] = _round(crv1_raw, 2)
     stock["crvTarget1"] = _round(min(crv1_raw, CRV_DISPLAY_CAP), 2) if crv1_raw is not None else None
+    stock["crvTarget1AtPriceRaw"] = _round(crv1_at_price_raw, 2)
+    stock["crvTarget1AtPrice"] = _round(min(crv1_at_price_raw, CRV_DISPLAY_CAP), 2) if crv1_at_price_raw is not None else None
+    stock["sharesPer100RiskAtPrice"] = shares_at_price
+    stock["entryBasis"] = entry_basis
     stock["crvTarget2Raw"] = _round(crv2_raw, 2)
     stock["crvTarget2"] = _round(min(crv2_raw, CRV_DISPLAY_CAP), 2) if crv2_raw is not None else None
     stock["decisionBox"] = {
@@ -1227,7 +1251,11 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         "crvTarget2": stock["crvTarget2"],
         "crvTarget2Raw": stock["crvTarget2Raw"],
         "riskPctDepot": 1.0,
-        "sharesPer100Risk": int(100 // abs(entry_ref - stop)) if entry_ref and stop and abs(entry_ref - stop) > 0 else None,
+        "sharesPer100Risk": shares_worse,
+        "sharesPer100RiskAtPrice": shares_at_price,
+        "crvTarget1AtPrice": stock["crvTarget1AtPrice"],
+        "crvTarget1AtPriceRaw": stock["crvTarget1AtPriceRaw"],
+        "entryBasis": entry_basis,
         "horizon": "Swing 5–20 Handelstage",
         "catalyst": {k: catalyst.get(k) for k in ("category", "strength", "direction", "source", "date", "reason", "expired")},
         "themes": stock.get("themes") or [],
@@ -1244,6 +1272,24 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         "legacyBuyZoneStale": stale_buy_zone,
         "note": "Paper-/Beobachtungslogik, kein bewiesener Edge und kein Anlagerat.",
     }
+    # P0: Legacy-Huerdenfelder aus der Decision-Engine fuellen/markieren,
+    # damit hurdleState nie dem setupState widerspricht.
+    stock["hurdleStateLegacy"] = stock.get("hurdleState")
+    if state in ("vor_huerde", "basis_aufbau", "box_ausbruch_watch"):
+        stock["hurdleState"] = "vor_huerde"
+    elif state in ("ausbruch_bestaetigt", "ausbruch_unbestaetigt"):
+        stock["hurdleState"] = "ausbruch"
+    elif state == "fehlausbruch":
+        stock["hurdleState"] = "fehlausbruch"
+    else:
+        stock["hurdleState"] = None
+    if hurdle:
+        stock["hurdleLow"] = _round(hurdle.get("low"))
+        stock["hurdleHigh"] = _round(hurdle.get("high"))
+        stock["hurdleTrigger"] = _round(hurdle.get("high"))
+        stock["hurdleInvalidation"] = _round(hurdle.get("low"))
+        stock["hurdleDistPct"] = _round((hurdle["low"] / price - 1.0) * 100.0, 1) if price and hurdle.get("low") else None
+        stock["hurdleTouches"] = hurdle.get("touches")
     stock["alertEligible"] = bool(actionable or state in ("vor_huerde", "basis_aufbau", "extended", "pullback_aktiv", "ausbruch_bestaetigt"))
     stock["alertBlockReason"] = None if stock["alertEligible"] else (blockers[0] if blockers else "Kein alertfähiger Setup-Zustand")
     return stock

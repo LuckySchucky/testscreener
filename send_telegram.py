@@ -333,7 +333,7 @@ def surge_alert(s, today):
     if not q.ok():
         return None
 
-bits = []
+    bits = []
     if dr is not None:
         bits.append(f"Tag +{de(dr, 0)} %")
     if r5 is not None:
@@ -757,6 +757,11 @@ def a_setup_gate(s, now=None):
         or s.get("negativeHard"))
     earnings_days = earn_delta(s)
     reasons = []
+    # P0: Sofort-Push nur fuer wirklich handelbare Boxen ohne Blocker.
+    if not box.get("actionable"):
+        reasons.append("nicht handelbar")
+    if box.get("blockers"):
+        reasons.append("Blocker: " + "; ".join(str(b) for b in box.get("blockers") or []))
     if state not in A_SETUP_STATES:
         reasons.append("Setup-Zustand")
     if state == "extended" or s.get("extended") or s.get("extendedGeneral"):

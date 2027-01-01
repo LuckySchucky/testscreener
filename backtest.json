@@ -1,12 +1,12 @@
 {
- "updated_at": "2026-12-31 22:00 UTC",
+ "updated_at": "2027-01-01 15:58 UTC",
  "since": "2026-12-04",
  "horizons": [
   5,
   10,
   20
  ],
- "entries": 6774,
+ "entries": 6785,
  "signals": {
   "Kaufsignal": {
    "n": 1335,
@@ -342,7 +342,7 @@
    }
   },
   "WSB-Trend": {
-   "n": 409,
+   "n": 413,
    "first": "2026-12-04",
    "last": "2026-12-31",
    "dir": 1,
@@ -513,7 +513,7 @@
    }
   },
   "Setup:vor_huerde": {
-   "n": 566,
+   "n": 567,
    "first": "2026-12-28",
    "last": "2026-12-31",
    "dir": 1,
@@ -543,7 +543,7 @@
    }
   },
   "Setup:ausbruch_unbestaetigt": {
-   "n": 690,
+   "n": 691,
    "first": "2026-12-28",
    "last": "2026-12-31",
    "dir": 1,
@@ -573,7 +573,7 @@
    }
   },
   "Setup:fehlausbruch": {
-   "n": 362,
+   "n": 366,
    "first": "2026-12-28",
    "last": "2026-12-31",
    "dir": 1,
@@ -663,7 +663,7 @@
    }
   },
   "Setup:ausbruch_bestaetigt": {
-   "n": 456,
+   "n": 457,
    "first": "2026-12-28",
    "last": "2026-12-31",
    "dir": 1,
@@ -850,7 +850,7 @@
  "breakdowns": {
   "setupState": {
    "ausbruch_bestaetigt": {
-    "n": 494,
+    "n": 497,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -868,7 +868,7 @@
     }
    },
    "ausbruch_unbestaetigt": {
-    "n": 757,
+    "n": 758,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -904,7 +904,7 @@
     }
    },
    "beobachtung": {
-    "n": 11,
+    "n": 12,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -994,7 +994,7 @@
     }
    },
    "fehlausbruch": {
-    "n": 381,
+    "n": 385,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1048,7 +1048,7 @@
     }
    },
    "rueckeroberung": {
-    "n": 288,
+    "n": 289,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1084,7 +1084,7 @@
     }
    },
    "vor_huerde": {
-    "n": 619,
+    "n": 620,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1104,7 +1104,7 @@
   },
   "regime": {
    "Erholung": {
-    "n": 2624,
+    "n": 2635,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1522,7 +1522,7 @@
     }
    },
    "none": {
-    "n": 2757,
+    "n": 2764,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1540,7 +1540,7 @@
     }
    },
    "opinion": {
-    "n": 148,
+    "n": 151,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1558,7 +1558,7 @@
     }
    },
    "soft": {
-    "n": 210,
+    "n": 211,
     "h5": {
      "n": 0,
      "minCellN": 30,
@@ -1596,7 +1596,7 @@
     }
    },
    "not_alerted": {
-    "n": 6652,
+    "n": 6663,
     "h5": {
      "n": 871,
      "minCellN": 30,
@@ -1621,7 +1621,7 @@
  },
  "walkForward": {
   "test": {
-   "n": 3073,
+   "n": 3084,
    "h5": {
     "n": 0,
     "minCellN": 30,

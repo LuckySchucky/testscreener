@@ -213,7 +213,6 @@
     '<div class="tp-actions"><button class="btn-action" id="tpLoadDecision" type="button">Entscheidungsbox laden</button>' +
     '<button class="btn-action" id="tpSave" type="button">Trade ins Journal übernehmen</button>' +
     '<button class="btn-action" id="tpExport" type="button">Journal CSV Export</button></div>' +
-    '<div id="tpMissed"></div>' +
     '<div id="tpJournal"></div>';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -224,80 +223,7 @@
   var stockByTicker = {};
   fetch('data.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
     ((d && d.stocks) || []).forEach(function (s) { if (s && s.ticker) stockByTicker[String(s.ticker).toUpperCase()] = s; });
-    renderMissedCandidates((d && d.stocks) || []);
   }).catch(function () {});
-  var missedStocks = [];
-  // Stable candidate identity across reloads/days: source + ticker + raw
-  // setup state (never the display label or the calendar date).
-  function missedKey(t) {
-    if (!t || t.source !== 'missed') return null;
-    return 'missed|' + String(t.ticker || '').toUpperCase() + '|' +
-      String(t.setupStateKey || t.setupState || '');
-  }
-  function stockMissedKey(s) {
-    return 'missed|' + String(s.ticker || '').toUpperCase() + '|' + String(s.setupState || '');
-  }
-  function candidateTaken(journal, s) {
-    // Legacy entries stored the display label without setupStateKey.
-    var labels = [s.setupState || '', s.setupStateLabel || ''];
-    return (journal || []).some(function (t) {
-      return t.source === 'missed' &&
-        String(t.ticker || '').toUpperCase() === String(s.ticker || '').toUpperCase() &&
-        labels.indexOf(String(t.setupStateKey || t.setupState || '')) >= 0;
-    });
-  }
-  function renderMissedCandidates(stocks) {
-    var box = $('tpMissed');
-    if (!box) return;
-    missedStocks = stocks || [];
-    // Default: only genuine setups (Long-/Short-Setup, actionable) are main
-    // candidates; watch/extended states never slip in as journal candidates.
-    var missed = stocks.filter(function (s) {
-      var b = s && s.decisionBox;
-      return !!(s && !s.alerted && b && b.actionable &&
-        (b.decision === 'Long-Setup' || b.decision === 'Short-Setup'));
-    }).slice(0, 12);
-    if (!missed.length) { box.innerHTML = ''; return; }
-    var journalNow = loadJournal();
-    box.innerHTML = '<div class="bt-note"><b>Verpasste / nicht alertierte Setups:</b> als Journal-Kandidat übernehmen (Quelle: missed).</div>' +
-      missed.map(function (s) {
-        var b = s.decisionBox || {};
-        var taken = candidateTaken(journalNow, s);
-        return '<div class="tp-row"><span><b>' + esc(s.ticker) + '</b> · ' + esc(s.setupStateLabel || s.setupState || '') +
-          ' · ' + esc(b.decision || 'Beobachten') + '</span>' +
-          '<button class="btn-action tp-missed-add" type="button" data-ticker="' + esc(s.ticker) + '"' +
-          (taken ? ' disabled' : '') + '>' + (taken ? 'Bereits Kandidat' : 'Als Kandidat übernehmen') + '</button></div>';
-      }).join('');
-    box.querySelectorAll('.tp-missed-add').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var s = stockByTicker[btn.dataset.ticker];
-        if (!s) return;
-        var b = s.decisionBox || {}, targets = b.targets || [];
-        var j = loadJournal();
-        var today = new Date().toISOString().slice(0, 10);
-        if (candidateTaken(j, s)) {
-          btn.textContent = 'Bereits Kandidat'; btn.disabled = true; return;
-        }
-        // Append only: existing journal entries are never rewritten.
-        j.push({
-          date: today, signalTime: new Date().toISOString(), ticker: s.ticker, source: 'missed',
-          candidateKey: stockMissedKey(s), setupStateKey: s.setupState || '',
-          status: 'Kandidat', dir: b.direction === 'short' ? -1 : 1,
-          entry: b.entryReference || null, stop: b.stop || null,
-          target: targets[0] ? targets[0].price : null, target2: targets[1] ? targets[1].price : null,
-          shares: null, riskEur: null, checks: 0,
-          setupState: s.setupStateLabel || s.setupState || '', decision: b.decision || '',
-          confirmation: b.confirmation || '', trigger: b.trigger || '',
-          invalidation: b.invalidation || null, crvTarget1: b.crvTarget1 || null,
-          catalyst: s.catalystStrength ? s.catalystStrength + '/' + (s.catalystCategory || '') : '',
-          theme: (b.themes || s.themes || []).join(', '), regime: b.regime || '',
-          dataQuality: s.dataQuality == null ? null : s.dataQuality
-        });
-        saveJournal(j); renderJournal();
-        btn.textContent = 'Bereits Kandidat'; btn.disabled = true;
-      });
-    });
-  }
   function loadDecision() {
     var ticker = $('tpTicker').value.trim().toUpperCase();
     var s = stockByTicker[ticker];
@@ -357,8 +283,18 @@
     return { shares: shares, riskEur: riskEur, rTarget: rTarget, checked: checked };
   }
 
+  function isAutoMissedCandidate(t) {
+    return !!t && t.source === 'missed' && t.status === 'Kandidat' &&
+      t.actualFill == null && t.exit == null && typeof t.r !== 'number' &&
+      !(t.shares > 0) && !(t.riskEur > 0);
+  }
   function loadJournal() {
-    try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; }
+    var j;
+    try { j = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; }
+    if (!Array.isArray(j)) return [];
+    var clean = j.filter(function (t) { return !isAutoMissedCandidate(t); });
+    if (clean.length !== j.length) saveJournal(clean);
+    return clean;
   }
   function saveJournal(j) { try { localStorage.setItem(KEY, JSON.stringify(j)); } catch (e) {} }
 
@@ -392,7 +328,8 @@
       return '<div class="tp-row"><span>' + esc(t.date) + ' · <b>' + esc(t.ticker) + '</b> ' +
         (t.dir > 0 ? 'Long' : 'Short') + ' · Einstieg ' + esc(t.entry) + ' · Stop ' + esc(t.stop) +
         ' · Ziel ' + esc(t.target || '–') + (t.target2 ? ' / ' + esc(t.target2) : '') +
-        ' · ' + esc(t.shares) + ' Stk. · Risiko ' + fmt(t.riskEur || 0, 0) + ' €' +
+        ' · ' + (t.shares > 0 ? esc(t.shares) + ' Stk.' : 'Stück –') +
+        ' · Risiko ' + (t.riskEur > 0 ? fmt(t.riskEur, 0) + ' €' : '– (kein Fill)') +
         (detail ? '<br><span class="bt-sub">' + esc(detail) + '</span>' : '') + '</span>' +
         '<span>' + status +
         ' <button class="btn-action tp-delete" data-idx="' + idx + '" type="button">Entfernen</button></span></div>';
@@ -404,7 +341,6 @@
         if (idx < 0 || idx >= j2.length) return;
         j2.splice(idx, 1);
         saveJournal(j2); renderJournal();
-        if (missedStocks.length) renderMissedCandidates(missedStocks);
       });
     });
     box.querySelectorAll('.tp-close').forEach(function (btn) {
@@ -452,7 +388,7 @@
     saveJournal(j); renderJournal();
   });
   $('tpExport').addEventListener('click', function () {
-    var j = loadJournal();
+    var j = loadJournal().filter(function (t) { return t.status !== 'Kandidat' && t.source !== 'missed'; });
     var cell = function (v) { return '"' + String(v == null ? '' : v).replaceAll('"', '""') + '"'; };
     var headers = ['Datum','Signalzeit','Ticker','Richtung','Setup','Entscheidung','Bestaetigung','Trigger','Einstieg','GeplanterFill','TatsaechlicherFill','SpreadPct','SlippagePct','Stop','Invalidierung','Ziel1','Ziel2','CRVZiel1','Stueck','RisikoEUR','Katalysator','Thema','Regime','Datenqualitaet','ExitDatum','Exit','R','MAEPct','MFEPct','Fehlerklasse','Checks'];
     var csv = headers.join(';') + '\n' + j.map(function (t) {

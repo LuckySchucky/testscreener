@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AlphaPulse Slim — Aktien-Scanner</title>
   <link rel="manifest" href="./manifest.json" />
@@ -172,7 +173,7 @@
             <span class="slider-val" id="volLabel">alle</span>
           </div>
           <div class="slider-desc">Liquiditätsfilter gegen weite Spreads – für Hebel-/Short-Setups idealerweise ab 500 Tsd.–1 Mio.</div>
-          <input type="range" id="volMin" min="0" max="5000000" step="100000" value="0" />
+          <input type="range" id="volMin" min="0" max="5000000" step="100000" value="500000" />
         </div>
 
         <div class="slider-box">
@@ -181,7 +182,7 @@
             <span class="slider-val" id="turnLabel">alle</span>
           </div>
           <div class="slider-desc">Kurs × Volumen in Euro – aussagekräftiger als die Stückzahl. Für Small-Caps ab ca. 5 Mio. €.</div>
-          <input type="range" id="turnMin" min="0" max="200" step="1" value="0" />
+          <input type="range" id="turnMin" min="0" max="200" step="1" value="2" />
         </div>
       </div>
     </section>

@@ -14,6 +14,15 @@ from decision_engine import assign_themes, assess_stock_catalyst, classify_catal
 DATA_FILE = "data.json"
 INBOX_FILE = "news_inbox.json"
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+
+
+def redact_secrets(text):
+    raw = str(text or "")
+    if TOKEN:
+        raw = raw.replace(TOKEN, "[redacted]")
+    return re.sub(r"bot[0-9]+:[A-Za-z0-9_-]+", "bot[redacted]", raw)
+
+
 KEEP_DAYS = int(os.environ.get("NEWS_KEEP_DAYS", "14") or 14)
 SHOW_DAYS = int(os.environ.get("NEWS_SHOW_DAYS", "5") or 5)
 
@@ -237,7 +246,7 @@ def main():
             data = r.json() if r.status_code == 200 else {}
             ups = data.get("result") or []
             if r.status_code != 200:
-                print(f"Kanal-News: getUpdates HTTP {r.status_code} {r.text[:100]}")
+                print(f"Kanal-News: getUpdates HTTP {r.status_code} {redact_secrets(r.text[:100])}")
             if ups:
                 why = {}
                 new = process(ups, inbox, tick, names, why)
@@ -248,7 +257,7 @@ def main():
                     print(f"  {'Treffer ' + ','.join(i['tickers'][:4]) if i['tickers'] else 'ohne Ticker'}: {(i.get('title') or '')[:80]}")
                 offset = max(u.get("update_id", 0) for u in ups) + 1
         except Exception as e:
-            print(f"Kanal-News: Abruf fehlgeschlagen ({type(e).__name__}: {str(e)[:80]})")
+            print(f"Kanal-News: Abruf fehlgeschlagen ({type(e).__name__})")
     else:
         print("Kanal-News: TELEGRAM_BOT_TOKEN fehlt, nutze nur gespeicherte Meldungen")
     for i in inbox:
@@ -284,5 +293,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as e:
-        print(f"Kanal-News übersprungen: {e!r}")
+        print(f"Kanal-News übersprungen: {type(e).__name__}")
     sys.exit(0)

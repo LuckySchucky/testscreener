@@ -106,7 +106,7 @@ def main():
             break
         try:
             resp = requests.get("https://finnhub.io/api/v1/stock/earnings",
-                                params={"symbol": sym, "limit": 4, "token": KEY}, timeout=15)
+                                params={"symbol": sym, "limit": 4, "token": KEY}, timeout=15)  # https, token not logged
             calls += 1
             if resp.status_code == 429:
                 print("Earnings-Surprise: HTTP 429, Abruf gestoppt")
@@ -149,5 +149,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as ex:
-        print(f"Earnings-Surprise uebersprungen: {ex!r}")
+        print(f"Earnings-Surprise uebersprungen: {type(ex).__name__}")
     sys.exit(0)

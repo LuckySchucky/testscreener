@@ -1,0 +1,9 @@
+# Pinned for CI. Versions verified in this environment on 2027-01-02.
+# matplotlib is installed by update.yml for chart cards; this environment had no
+# verified matplotlib build, so that one package stays unpinned.
+yfinance==1.9.0
+pandas==3.1.2
+numpy==2.6.0
+requests==2.34.2
+lxml==6.2.1
+beautifulsoup4==4.15.0

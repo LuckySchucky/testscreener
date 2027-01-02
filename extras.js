@@ -78,6 +78,7 @@
   }, 250);
 
   /* ---------- Backtest-Box ---------- */
+  var BACKTEST_MIN_GROSS_N = 15;
   var box = document.getElementById('backtestBox');
   if (!box) return;
   fetch('./backtest.json', { cache: 'no-cache' })
@@ -86,19 +87,25 @@
       if (!bt || !bt.signals) return;
       var rows = Object.keys(bt.signals).map(function (name) {
         var s = bt.signals[name], h = s.h5 || {};
-        return { name: name, n: h.n || 0, meanEx: h.meanEx, medianEx: h.medianEx, trimmedMeanEx: h.trimmedMeanEx, hitEx: h.hitEx, dir: s.dir, tStat: h.tStat, note: h.note };
-      }).filter(function (r) { return r.n >= 15 && typeof r.meanEx === 'number'; })
+        return { name: name, n: h.n || 0, nGross: h.nGross || 0, nLegacy: h.nLegacy || 0, meanEx: h.meanEx, medianEx: h.medianEx, trimmedMeanEx: h.trimmedMeanEx, hitEx: h.hitEx, dir: s.dir, tStat: h.tStat, note: h.note };
+      }).filter(function (r) { return r.nGross > 0 && r.n >= BACKTEST_MIN_GROSS_N && typeof r.meanEx === 'number'; })
         .sort(function (a, b) { return b.meanEx - a.meanEx; });
       if (!rows.length && !bt.breakdowns) return;
       var fmt = function (v) {
         return (v > 0 ? '+' : '') + v.toFixed(2).replace('.', ',') + ' %';
       };
+      var escName = function (v) {
+        return String(v == null ? '' : v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+      };
       var html = '<div class="bt-head"><span class="bt-title">BACKTEST · SIGNALE NACH 5 HANDELSTAGEN</span>' +
         '<span class="bt-sub">seit ' + (bt.since || '') + ' · ' + (bt.entries || 0) +
-        ' Signale · Überschussrendite vs. Markt (Excess)</span></div><div class="bt-grid">';
+        ' Signale · Überschussrendite vs. Markt (Excess), nur Fälle mit Brutto und Kosten</span></div><div class="bt-grid">';
+      if (!rows.length) {
+        html += '<div class="bt-note">Aktuelle Methode ohne Fälle mit Brutto und Kosten. Legacy-Rechnung wird nicht als aktuelle Rendite gezeigt.</div>';
+      }
       rows.forEach(function (r) {
         var cls = r.meanEx >= 0 ? 'bt-pos' : 'bt-neg';
-        html += '<div class="bt-item"><div class="bt-name">' + r.name + '</div>' +
+        html += '<div class="bt-item"><div class="bt-name">' + escName(r.name) + '</div>' +
           '<div class="bt-val ' + cls + '">' + fmt(r.meanEx) + '</div>' +
           '<div class="bt-meta">Trefferquote ' + String(r.hitEx).replace('.', ',') +
           ' % · n=' + r.n + (typeof r.tStat === 'number' ?
@@ -294,7 +301,7 @@
   function loadDecision() {
     var ticker = $('tpTicker').value.trim().toUpperCase();
     var s = stockByTicker[ticker];
-    if (!s || !s.decisionBox) { $('tpResult').innerHTML = '<b class="bt-neg">Keine Entscheidungsbox für ' + esc(ticker || 'Ticker') + ' gefunden.</b>'; return; }
+    if (!s || !s.decisionBox) { $('tpResult').innerHTML = '<b class="bt-neg">Legacy, kein Plan: keine Entscheidungsbox für ' + esc(ticker || 'Ticker') + '.</b>'; return; }
     var b = s.decisionBox, targets = b.targets || [];
     $('tpDir').value = b.direction === 'short' ? '-1' : '1';
     $('tpEntry').value = b.entryReference || b.entryZoneHigh || '';
@@ -470,6 +477,7 @@
 /* ---------- Datenqualitäts-Badge + Filter ---------- */
 (function () {
   'use strict';
+  var DQ_STALE_CALENDAR_DAYS = 5;
   var quality = {};
   var qualityInfo = {};
   var qualityWatch = {};
@@ -500,7 +508,13 @@
         var cell = tr.children[1] || tr.children[0];
         if (cell) cell.appendChild(badge);
       }
-      if ((onlyGood && typeof q === 'number' && q < 80) ||
+      var lastBar = (qualityInfo[btn.dataset.ticker] || {}).lastBarDate;
+      var fresh = false;
+      if (lastBar) {
+        var age = (Date.now() - Date.parse(String(lastBar).slice(0, 10) + 'T00:00:00Z')) / 86400000;
+        fresh = isFinite(age) && age >= 0 && age <= DQ_STALE_CALENDAR_DAYS;
+      }
+      if ((onlyGood && ((typeof q === 'number' && q < 80) || !fresh)) ||
           (onlyWatch && !qualityWatch[btn.dataset.ticker])) {
         tr.style.display = 'none'; hidden++;
       } else if (tr.style.display === 'none' && !onlyGood && !onlyWatch) {

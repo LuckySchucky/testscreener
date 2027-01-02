@@ -43,8 +43,15 @@ def _marks(s, kind, cur):
     """Liefert (Zonen, Linien, Kacheln, Hinweis) je Signalart."""
     p = _n(s.get("price"))
     zones, lines, tiles, hint = [], [], [], ""
+    box = s.get("decisionBox") if isinstance(s.get("decisionBox"), dict) else None
     if kind == "swing":
-        lo, hi, stop, tgt = _n(s.get("buyZone1Low")), _n(s.get("buyZone1High")), _n(s.get("stopLoss")), _n(s.get("sellZoneMid"))
+        if not box or str(box.get("direction") or "long") == "short":
+            tiles = [("KURS", _fmt(p, cur)), ("PLAN", "Legacy, kein Plan")]
+            hint = "Ohne Long-Entscheidungsbox gibt es keinen Plan. Alte Kaufzonen sind nur Beobachtung."
+            return zones, lines, tiles, hint
+        lo, hi, stop = _n(box.get("entryZoneLow")), _n(box.get("entryZoneHigh")), _n(box.get("stop"))
+        targets = [t for t in (box.get("targets") or []) if isinstance(t, dict) and _n(t.get("price")) is not None]
+        tgt = _n(targets[0].get("price")) if targets else None
         if lo and hi:
             zones.append((lo, hi, GREEN, "Kaufzone"))
         if stop:
@@ -52,7 +59,7 @@ def _marks(s, kind, cur):
         if tgt:
             lines.append((tgt, BLUE, "Ziel"))
         tiles = [("KURS", _fmt(p, cur)), ("EINSTIEG", f"{_fmt(lo)}–{_fmt(hi)}"), ("STOPP", _fmt(stop, cur)), ("ZIEL", _fmt(tgt, cur))]
-        hint = "Rücksetzer in die Kaufzone, Trend intakt. Stopp unter der Zone beachten."
+        hint = "Plan nur aus der Entscheidungsbox. Stopp unter der Zone beachten."
     elif kind == "charged":
         piv, stop = _n(s.get("buildupPivot")), None
         atr = _n(s.get("atr14")) or 0.0
@@ -64,7 +71,13 @@ def _marks(s, kind, cur):
         tiles = [("KURS", _fmt(p, cur)), ("AUSBRUCH ÜBER", _fmt(piv, cur)), ("STOPP", _fmt(stop, cur)), ("TAGE ENG", str(s.get("buildupDays") or "-"))]
         hint = "Enge Spanne. Erst der Schlusskurs über der Marke mit Volumen zählt."
     elif kind == "short":
-        lo, hi, stop, tgt = _n(s.get("shortZone1Low")), _n(s.get("shortZone1High")), _n(s.get("shortStop")), _n(s.get("shortTargetMid"))
+        if not box or str(box.get("direction") or "") != "short":
+            tiles = [("KURS", _fmt(p, cur)), ("PLAN", "Legacy, kein Plan")]
+            hint = "Ohne Short-Entscheidungsbox gibt es keinen Plan. Alte Short-Zonen sind nur Beobachtung."
+            return zones, lines, tiles, hint
+        lo, hi, stop = _n(box.get("entryZoneLow")), _n(box.get("entryZoneHigh")), _n(box.get("stop"))
+        targets = [t for t in (box.get("targets") or []) if isinstance(t, dict) and _n(t.get("price")) is not None]
+        tgt = _n(targets[0].get("price")) if targets else None
         if lo and hi:
             zones.append((lo, hi, RED, "Short-Zone"))
         if stop:
@@ -72,7 +85,7 @@ def _marks(s, kind, cur):
         if tgt:
             lines.append((tgt, BLUE, "Ziel"))
         tiles = [("KURS", _fmt(p, cur)), ("EINSTIEG", f"{_fmt(lo)}–{_fmt(hi)}"), ("STOPP", _fmt(stop, cur)), ("ZIEL", _fmt(tgt, cur))]
-        hint = "Schwacher Trend. Nur in die Zone hinein, nie in einen Anstieg hinein."
+        hint = "Plan nur aus der Entscheidungsbox. Nur in die Zone hinein, nie in einen Anstieg hinein."
     else:
         atr = _n(s.get("atr14")) or 0.0
         sup = p - atr if (p and atr) else None

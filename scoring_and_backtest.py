@@ -59,13 +59,23 @@ SIGNAL_KEEP_DAYS = 400
 # werden abgezogen. Shorts zahlen zusätzlich Leihgebühr-Schätzung.
 BACKTEST_COST_PCT = 0.20
 BACKTEST_SHORT_COST_PCT = 0.10
-BACKTEST_SCHEMA_VERSION = 4
+BACKTEST_SCHEMA_VERSION = 5
+# Roundtrip cost by price class and liquidity. Named, not fitted.
+BACKTEST_PRICE_CLASS_LOW = 5.0
+BACKTEST_PRICE_CLASS_HIGH = 50.0
+BACKTEST_COST_LOW_PRICE_PCT = 0.40
+BACKTEST_COST_MID_PRICE_PCT = 0.20
+BACKTEST_COST_HIGH_PRICE_PCT = 0.12
+BACKTEST_ILLIQUID_EXTRA_PCT = 0.25
+BACKTEST_LIQUID_MIN_AVG_VOL = 500_000
 BACKTEST_MIN_CELL_N = 30
 BACKTEST_TRIM_FRACTION = 0.10
 BACKTEST_WALK_FORWARD_TEST_FRACTION = 0.30
 SHORT_HISTORY_TECH_DISPLAY_CAP = 49
 # P1 (2027): move already run before the next-day entry counts as "too late".
 BACKTEST_LATE_MOVE_PCT = 1.0
+# P2: current-method returns need gross and cost. Legacy r{h} stays in meanLegacy only.
+BACKTEST_REQUIRE_GROSS_COST = True
 
 
 def _signal_types(r: dict) -> list[str]:
@@ -130,6 +140,118 @@ def _clean_close(df) -> pd.Series:
     return _clean_series(df, "Close")
 
 
+def backtest_cost_pct(price, avg_volume, is_short=False) -> float:
+    px = float(price) if isinstance(price, (int, float)) and price > 0 else BACKTEST_PRICE_CLASS_LOW
+    if px < BACKTEST_PRICE_CLASS_LOW:
+        cost = BACKTEST_COST_LOW_PRICE_PCT
+    elif px < BACKTEST_PRICE_CLASS_HIGH:
+        cost = BACKTEST_COST_MID_PRICE_PCT
+    else:
+        cost = BACKTEST_COST_HIGH_PRICE_PCT
+    if not isinstance(avg_volume, (int, float)) or avg_volume < BACKTEST_LIQUID_MIN_AVG_VOL:
+        cost += BACKTEST_ILLIQUID_EXTRA_PCT
+    if is_short:
+        cost += BACKTEST_SHORT_COST_PCT
+    return cost
+
+
+def _completed_slice(series, today):
+    if series is None or getattr(series, "empty", True):
+        return series
+    return series[series.index < today]
+
+
+def evaluate_plan_trade(entry: dict, history_map: dict, today) -> None:
+    """Fill only after the trigger trades. Stop hit is -1R before costs.
+    Uses completed daily bars only; today's partial candle is ignored."""
+    plan = entry.get("plan") or {}
+    stop = plan.get("stop")
+    target = plan.get("target1")
+    trigger = plan.get("trigger")
+    if not isinstance(trigger, (int, float)):
+        trigger = plan.get("entryZoneHigh") if entry.get("dir", 1) > 0 else plan.get("entryZoneLow")
+    entry["entryFilled"] = False
+    entry["rMultiple"] = None
+    entry["planGrossR"] = None
+    entry["planCostR"] = None
+    entry["planNetR"] = None
+    if not isinstance(stop, (int, float)) or not isinstance(trigger, (int, float)):
+        entry["planOutcome"] = "kein_plan"
+        return
+    df = history_map.get(entry.get("ticker"))
+    close = _completed_slice(_clean_series(df, "Close") if df is not None else None, today)
+    high = _completed_slice(_clean_series(df, "High") if df is not None else None, today)
+    low = _completed_slice(_clean_series(df, "Low") if df is not None else None, today)
+    volume = _completed_slice(_clean_series(df, "Volume") if df is not None else None, today)
+    if close is None or close.empty or high is None or low is None:
+        entry["planOutcome"] = "keine_historie"
+        return
+    d0 = pd.Timestamp(entry["date"])
+    pos = int(close.index.get_indexer([d0])[0])
+    if pos < 0:
+        entry["planOutcome"] = "signaltag_fehlt"
+        return
+    direction = entry.get("dir", 1)
+    fill_idx = None
+    for i in range(pos + 1, len(close)):
+        day_high = float(high.iloc[i]) if i < len(high) else float(close.iloc[i])
+        day_low = float(low.iloc[i]) if i < len(low) else float(close.iloc[i])
+        touched = day_high >= float(trigger) if direction > 0 else day_low <= float(trigger)
+        if touched:
+            fill_idx = i
+            break
+    if fill_idx is None:
+        entry["entryFilled"] = False
+        entry["planOutcome"] = "nicht_ausgefuellt"
+        return
+    fill_price = float(trigger)
+    risk = abs(fill_price - float(stop))
+    entry["entryFilled"] = True
+    entry["entryFillPrice"] = round(fill_price, 4)
+    if risk <= 0:
+        entry["planOutcome"] = "risiko_ungueltig"
+        return
+    outcome = "offen"
+    exit_price = None
+    for i in range(fill_idx, len(close)):
+        day_high = float(high.iloc[i]) if i < len(high) else float(close.iloc[i])
+        day_low = float(low.iloc[i]) if i < len(low) else float(close.iloc[i])
+        hit_stop = day_low <= float(stop) if direction > 0 else day_high >= float(stop)
+        hit_target = isinstance(target, (int, float)) and (
+            day_high >= float(target) if direction > 0 else day_low <= float(target)
+        )
+        if hit_stop and hit_target:
+            outcome = "unklar_gleicher_tag"
+            exit_price = float(stop)
+            break
+        if hit_stop:
+            outcome = "stopp_vor_ziel1"
+            exit_price = float(stop)
+            break
+        if hit_target:
+            outcome = "ziel1_vor_stopp"
+            exit_price = float(target)
+            break
+    if exit_price is None:
+        exit_price = float(close.iloc[-1])
+        outcome = "offen"
+    avg_vol = entry.get("avgVolume")
+    if avg_vol is None and volume is not None and len(volume) >= 20:
+        avg_vol = float(volume.iloc[max(0, pos - 19):pos + 1].mean())
+    cost_pct = backtest_cost_pct(fill_price, avg_vol, is_short=direction < 0)
+    gross_r = ((exit_price - fill_price) / risk) * direction
+    cost_r = (cost_pct / 100.0) * fill_price / risk
+    entry["planOutcome"] = outcome
+    entry["planGrossR"] = round(gross_r, 4)
+    entry["planCostR"] = round(cost_r, 4)
+    entry["planCostPct"] = round(cost_pct, 4)
+    entry["rMultiple"] = round(gross_r - cost_r, 4)
+    entry["planNetR"] = entry["rMultiple"]
+    entry["planGrossPct"] = round(((exit_price / fill_price) - 1.0) * 100.0 * direction, 4)
+    entry["planCostAbsPct"] = round(cost_pct, 4)
+    entry["planNetPct"] = round(entry["planGrossPct"] - cost_pct, 4)
+
+
 def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
     """v2: Einstieg zum Open des Handelstages NACH dem Signal, Ausstieg zum
     Schlusskurs h Handelstage nach dem Signaltag. Kosten werden abgezogen.
@@ -146,7 +268,7 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
         return cache[k]
 
     for e in entries:
-        if e.get("v3") == BACKTEST_SCHEMA_VERSION and all(f"r{h}Gross" in e for h in BACKTEST_HORIZONS):
+        if e.get("v3") == BACKTEST_SCHEMA_VERSION and all(f"r{h}Gross" in e for h in BACKTEST_HORIZONS) and "entryFilled" in e:
             continue
         c = series(e.get("ticker"))
         o = series(e.get("ticker"), "Open")
@@ -166,7 +288,7 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
         if signal_close > 0:
             e["latePct"] = round((entry / signal_close - 1.0) * 100.0 * e.get("dir", 1), 2)
             e["isLate"] = bool(e["latePct"] > BACKTEST_LATE_MOVE_PCT)
-        cost = BACKTEST_COST_PCT + (BACKTEST_SHORT_COST_PCT if e.get("dir", 1) < 0 else 0.0)
+        cost = backtest_cost_pct(entry, e.get("avgVolume"), is_short=e.get("dir", 1) < 0)
         bc = series(e.get("bench"))
         b_entry = None
         if bc is not None and not bc.empty:
@@ -218,8 +340,31 @@ def evaluate_signal_log(entries: list[dict], history_map: dict) -> None:
                     bench_ret = (float(v1) / b_entry - 1.0) * 100.0
                     e[f"x{h}"] = round(ret - bench_ret, 2)
                     e[f"x{h}Gross"] = round(gross - bench_ret, 2)
+        evaluate_plan_trade(e, history_map, today)
         e["v2"] = 1
         e["v3"] = BACKTEST_SCHEMA_VERSION
+
+
+def _nonoverlap_directed(entries, horizon):
+    chosen = []
+    last = {}
+    for entry in sorted(entries, key=lambda item: str(item.get("date") or "")):
+        value = _directed_net(entry, horizon)
+        if value is None:
+            continue
+        ticker = entry.get("ticker")
+        date = str(entry.get("date") or "")
+        prev = last.get(ticker)
+        if prev and date:
+            try:
+                gap = (pd.Timestamp(date) - pd.Timestamp(prev)).days
+            except Exception:
+                gap = horizon
+            if gap < horizon:
+                continue
+        last[ticker] = date
+        chosen.append(value)
+    return chosen
 
 
 def _directed_net(e: dict, h: int) -> float | None:
@@ -231,6 +376,8 @@ def _directed_net(e: dict, h: int) -> float | None:
             return float(e[f"r{h}Gross"]) * d - float(e[f"r{h}Cost"])
         except Exception:
             return None
+    if BACKTEST_REQUIRE_GROSS_COST:
+        return None
     if f"r{h}" in e:
         try:
             return float(e[f"r{h}"]) * d
@@ -246,6 +393,8 @@ def _directed_excess(e: dict, h: int) -> float | None:
             return float(e[f"x{h}Gross"]) * d - float(e[f"r{h}Cost"])
         except Exception:
             return None
+    if BACKTEST_REQUIRE_GROSS_COST:
+        return None
     if f"x{h}" in e:
         try:
             return float(e[f"x{h}"]) * d
@@ -318,7 +467,10 @@ def build_backtest(entries: list[dict]) -> dict:
             n_gross = sum(1 for e in es if f"r{h}Gross" in e)
             cell = {"n": len(rets), "nGross": n_gross, "nLegacy": len(legacy)}
             cell["minCellN"] = BACKTEST_MIN_CELL_N
-            cell["note"] = None if len(rets) >= BACKTEST_MIN_CELL_N else "zu wenig Daten"
+            if len(rets) == 0 and legacy:
+                cell["note"] = "nur Legacy-Rechnung, aktuelle Methode ohne Fälle"
+            else:
+                cell["note"] = None if len(rets) >= BACKTEST_MIN_CELL_N else "zu wenig Daten"
             if rets:
                 cell["mean"] = round(sum(rets) / len(rets), 2)
                 cell["median"] = round(statistics.median(rets), 2)
@@ -331,12 +483,20 @@ def build_backtest(entries: list[dict]) -> dict:
             if legacy:
                 cell["meanLegacy"] = round(sum(legacy) / len(legacy), 2)
                 cell["hitLegacy"] = round(100.0 * sum(1 for x in legacy if x > 0) / len(legacy), 1)
-            if len(rets) >= 10:
-                sd = statistics.pstdev(rets)
+            independent = _nonoverlap_directed(es, h)
+            cell["tStatN"] = len(independent)
+            cell["tStatOverlap"] = "ein Fall je Ticker und Horizont, überlappende Signale zählen nicht doppelt"
+            if len(independent) >= 10:
+                sd = statistics.pstdev(independent)
                 cell["std"] = round(sd, 2)
-                # t-Statistik: |t| > 2 gilt grob als statistisch belastbar
-                cell["tStat"] = round((sum(rets) / len(rets)) / (sd / math.sqrt(len(rets))), 2) if sd > 0 else None
-                cell["worst10"] = round(sorted(rets)[max(0, int(len(rets) * 0.1) - 1)], 2)
+                # t-Statistik nur auf nicht überlappenden Fällen
+                cell["tStat"] = round((sum(independent) / len(independent)) / (sd / math.sqrt(len(independent))), 2) if sd > 0 else None
+                cell["worst10"] = round(sorted(independent)[max(0, int(len(independent) * 0.1) - 1)], 2)
+            filled = [e for e in es if e.get("entryFilled") is True and isinstance(e.get("rMultiple"), (int, float))]
+            cell["nFilled"] = len(filled)
+            cell["nUnfilled"] = sum(1 for e in es if e.get("entryFilled") is False)
+            if filled:
+                cell["meanR"] = round(sum(e["rMultiple"] for e in filled) / len(filled), 4)
             row[f"h{h}"] = cell
         signals[sig] = row
     return {
@@ -358,15 +518,17 @@ def build_backtest(entries: list[dict]) -> dict:
             lambda e: "test" if e.get("date", "") >= sorted(x.get("date", "") for x in entries)[int(len(entries) * (1 - BACKTEST_WALK_FORWARD_TEST_FRACTION))] else "train"
         ) if len(entries) >= 10 else {},
         "limitations": [
-            "Survivorship Bias durch heutige Indexlisten bleibt möglich.",
+            "Survivorship: die Auswertung nutzt die heutige Liste. Delistete Namen fehlen und können das Ergebnis schönen.",
             "Alert-Caps erzeugen Auswahlbias; alerted/not_alerted getrennt ausweisen.",
-            "Bid/Ask, Spread, Slippage, Halt und Borrow sind nicht vollständig gemessen.",
+            "Kosten folgen Preisklasse und Liquidität, sind aber keine gemessenen Spreads.",
+            "t-Statistik nur auf nicht überlappenden Fällen je Ticker und Horizont.",
             "Zellen unter 30 Fällen sind nur Beobachtung.",
+            "Keine neuen Score-Gewichte ohne eigene Evidenz.",
         ],
-        "methodik": "Einstieg Open Folgetag, Ausstieg Schluss h Tage nach Signal, "
-                    f"Kosten {BACKTEST_COST_PCT:.2f}% Roundtrip (+{BACKTEST_SHORT_COST_PCT:.2f}% Short), "
-                    "Cooldown 14 Tage je Ticker+Signal. v3: Richtung*Brutto-Kosten (Short-Fix); "
-                    "meanLegacy zeigt die alte Rechnung zum Vergleich.",
+        "methodik": "Horizontrechnung: Einstieg Open Folgetag, Ausstieg Schluss h Tage nach Signal, "
+                    "Kosten nach Preisklasse und Liquidität. Planrechnung: entryFilled nur nach Trigger-Berührung, "
+                    "Stopp-Treffer = -1R vor Kosten, Brutto/Kosten/Netto getrennt, nur abgeschlossene Tageskerzen. "
+                    "Cooldown 14 Tage je Ticker+Signal. meanLegacy zeigt die alte Rechnung zum Vergleich.",
     }
 
 
@@ -460,8 +622,12 @@ def update_signal_log(results: list[dict], history_map: dict, path: str = SIGNAL
                 "alerted": bool(r.get("alerted")),
                 "alertCategories": r.get("alertCategories") or [],
                 "dataAsOf": box.get("dataAsOf") or r.get("lastBarDate"),
+                "avgVolume": r.get("avgVolume"),
                 "plan": {
                     "entryReference": box.get("entryReference"),
+                    "entryZoneLow": box.get("entryZoneLow"),
+                    "entryZoneHigh": box.get("entryZoneHigh"),
+                    "trigger": box.get("entryZoneHigh") if box.get("direction") != "short" else box.get("entryZoneLow"),
                     "stop": box.get("stop"),
                     "invalidation": box.get("invalidation"),
                     "target1": targets[0]["price"] if targets else None,
@@ -854,8 +1020,8 @@ def build_investment_thesis(item: dict) -> list[str]:
     tech = int(item.get("tech_score") or 0)
     funda = int(item.get("funda_score") or 0)
     price = float(item.get("price") or 0.0)
-    sma50 = float(item.get("sma50") or price)
-    sma200 = float(item.get("sma200") or sma50)
+    sma50 = item.get("sma50") if isinstance(item.get("sma50"), (int, float)) else None
+    sma200 = item.get("sma200") if isinstance(item.get("sma200"), (int, float)) else None
     sma50_rising = bool(item.get("sma50Rising", True))
     rs_3m = item.get("rs3m")
 
@@ -865,11 +1031,11 @@ def build_investment_thesis(item: dict) -> list[str]:
         if funda < 55:
             thesis.append(f"Schwächere Fundamentaldaten (Funda {funda}) stützen die Abwärtsseite")
     else:
-        if tech >= 80 and price > sma50 and price > sma200 and sma50_rising:
+        if tech >= 80 and sma50 is not None and sma200 is not None and price > sma50 and price > sma200 and sma50_rising:
             thesis.append("Starker technischer Trend über steigendem SMA 50/200")
-        elif tech >= 65 and price > sma50:
+        elif tech >= 65 and sma50 is not None and price > sma50:
             thesis.append("Intakter Aufwärtstrend über SMA 50")
-        elif item.get("status") == "Gesunder Rücksetzer" and price > sma200:
+        elif item.get("status") == "Gesunder Rücksetzer" and sma200 is not None and price > sma200:
             thesis.append("Gesunder Rücksetzer im übergeordneten Aufwärtstrend (über SMA 200)")
         elif item.get("status") == "Boden-Check":
             thesis.append("Bodenbildung im Fokus – Bestätigung abwarten")
@@ -928,8 +1094,8 @@ def compute_conviction_score(item: dict, breakdown: dict | None = None) -> int:
 
 def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
     price = float(item.get("price") or 0.0)
-    sma50 = float(item.get("sma50") or price)
-    sma200 = float(item.get("sma200") or sma50)
+    sma50 = item.get("sma50") if isinstance(item.get("sma50"), (int, float)) else None
+    sma200 = item.get("sma200") if isinstance(item.get("sma200"), (int, float)) else None
     sma50_rising = bool(item.get("sma50Rising", True))
     dist_52w = float(item.get("distHighPct") if item.get("distHighPct") is not None else -20.0)
     rs_3m = float(item.get("rs3m") if item.get("rs3m") is not None else 0.0)
@@ -942,11 +1108,11 @@ def compute_score_breakdown(item: dict) -> tuple[dict, list[str]]:
 
     # 1. Trend (0-100)
     trend = 15
-    if price > sma50:
+    if sma50 is not None and price > sma50:
         trend += 28
-    if price > sma200:
+    if sma200 is not None and price > sma200:
         trend += 28
-    if sma50 > sma200:
+    if sma50 is not None and sma200 is not None and sma50 > sma200:
         trend += 12
     if sma50_rising:
         trend += 9

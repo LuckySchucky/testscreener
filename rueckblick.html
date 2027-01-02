@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>AlphaPulse · Rückblick-Test</title>
 <style>
@@ -38,9 +39,11 @@ thead th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spaci
     <h2>So liest du die Tabelle</h2>
     <ul>
       <li>Jede Zeile ist ein Signal. Beim ersten Auftreten wird der Wert mit Datum gespeichert. Die gleiche Aktie zählt für dasselbe Signal erst nach 14 Tagen erneut.</li>
-      <li>Danach wird gemessen, wie sich der Schlusskurs nach 5, 10 und 20 Handelstagen entwickelt hat. <strong>Ø</strong> ist die mittlere Rendite, <strong>Treffer</strong> der Anteil mit Plus, <strong>Über Markt</strong> die mittlere Rendite abzüglich des Vergleichsindex.</li>
+      <li>Danach wird gemessen, wie sich der Schlusskurs nach 5, 10 und 20 Handelstagen entwickelt hat. Einstieg ist das Open des Folgetags. <strong>Ø</strong> ist die mittlere Netto-Rendite nach Kosten, <strong>Treffer</strong> der Anteil mit Plus, <strong>Über Markt</strong> die mittlere Rendite abzüglich des Vergleichsindex.</li>
+      <li>Die Planrechnung setzt <strong>entryFilled</strong> nur, wenn der Trigger an einer abgeschlossenen Tageskerze berührt wurde. Ein Stopp-Treffer ist −1R vor Kosten. Brutto, Kosten und Netto bleiben getrennt.</li>
       <li>Bei „Short-Kandidat“ ist das Vorzeichen gedreht: ein Plus bedeutet, dass der Kurs gefallen ist.</li>
-      <li>Weniger als 30 ausgewertete Fälle sind blass dargestellt. Das sind Zufallsschwankungen, kein Beleg.</li>
+      <li>Weniger als 30 ausgewertete Fälle sind blass dargestellt. Das sind Zufallsschwankungen, kein Beleg. Die t-Statistik zählt überlappende Signale desselben Tickers nicht doppelt.</li>
+      <li>Fehlt die aktuelle Brutto-Rechnung, steht in der Zelle <strong>nur Legacy</strong>.</li>
     </ul>
   </div>
 
@@ -51,7 +54,9 @@ thead th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spaci
     <ul>
       <li>Es zählen nur Signale ab dem Start der Aufzeichnung. Vorherige Zeiträume fehlen.</li>
       <li>Die Signale überlappen sich (zum Beispiel ist fast jede Aufgeladen-Aktie auch ein Kaufsignal), und alle fallen in dieselbe Marktphase. Verlass dich nicht auf einzelne Zeilen.</li>
-      <li>Kosten, Spreads und Steuern sind nicht eingerechnet. Das ist eine Auswertung der Kurse, keine Anlageempfehlung.</li>
+      <li>Kosten sind nach Preisklasse und Liquidität abgezogen. Spreads, Steuern und echte Ausführungen bleiben unvollständig gemessen.</li>
+      <li>Survivorship: ausgewertet wird die heutige Liste. Delistete Namen fehlen.</li>
+      <li>Das ist eine Auswertung der Kurse, keine Anlageempfehlung. Neue Score-Gewichte gibt es ohne eigene Evidenz nicht.</li>
     </ul>
   </div>
 </div>
@@ -70,6 +75,10 @@ function cls(v) {
   return v > 0 ? 'pos' : (v < 0 ? 'neg' : '');
 }
 
+function escapeHtml(v) {
+  return String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
 function render(bt) {
   const hs = bt.horizons || [5, 10, 20];
   const sigs = bt.signals || {};
@@ -86,13 +95,17 @@ function render(bt) {
     const r = sigs[n];
     let cells = hs.map(h => {
       const c = r['h' + h] || {};
-      const low = !c.n || c.n < MIN_N ? ' low' : '';
-      return `<td class="${low.trim()}">${c.n || 0}</td>` +
-        `<td class="${cls(c.mean)}${low}">${pct(c.mean, true)}</td>` +
-        `<td class="${low.trim()}">${c.hit !== undefined ? pct(c.hit) : '—'}</td>` +
-        `<td class="${cls(c.meanEx)}${low}">${pct(c.meanEx, true)}</td>`;
+      const legacyOnly = (!c.nGross || c.nGross === 0) && (c.nLegacy || 0) > 0;
+      const low = legacyOnly || !c.n || c.n < MIN_N ? ' low' : '';
+      const meanText = legacyOnly ? 'nur Legacy' : pct(c.mean, true);
+      const hitText = legacyOnly ? '—' : (c.hit !== undefined ? pct(c.hit) : '—');
+      const exText = legacyOnly ? '—' : pct(c.meanEx, true);
+      return `<td class="${low.trim()}">${legacyOnly ? 0 : (c.n || 0)}</td>` +
+        `<td class="${legacyOnly ? '' : cls(c.mean)}${low}">${meanText}</td>` +
+        `<td class="${low.trim()}">${hitText}</td>` +
+        `<td class="${legacyOnly ? '' : cls(c.meanEx)}${low}">${exText}</td>`;
     }).join('');
-    const label = n === 'Short-Kandidat' ? n + '<span class="small">Vorzeichen gedreht</span>' : n;
+    const label = n === 'Short-Kandidat' ? escapeHtml(n) + '<span class="small">Vorzeichen gedreht</span>' : escapeHtml(n);
     return `<tr><td>${label}</td><td>${r.n}</td>${cells}</tr>`;
   }).join('');
   document.getElementById('tableBox').innerHTML = `<table><thead>${head1}${head2}</thead><tbody>${rows}</tbody></table>`;

@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from io import StringIO
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 
 import numpy as np
 import pandas as pd
@@ -31,6 +31,16 @@ NAME_OVERRIDES = {
     "ANT": "Anthropic, PBC",
 }
 MAX_TICKERS = 1200
+# P2: SMA only when the window is complete. Never substitute price or SMA50.
+SMA50_MIN_BARS = 50
+SMA200_MIN_BARS = 200
+# Daily history download. period="3y" is a 3-year high, not an all-time high.
+HISTORY_DOWNLOAD_PERIOD = "3y"
+# auto_adjust=True: Yahoo OHLC already includes split and dividend adjustment.
+HISTORY_AUTO_ADJUST = True
+# Same floors as send_telegram.MIN_AVG_VOL / MIN_TURNOVER.
+LIQUIDITY_MIN_AVG_VOL = 500_000
+LIQUIDITY_MIN_TURNOVER = 2_000_000.0
 MOMENTUM_RET20D = 15.0
 MOMENTUM_RET5D = 8.0
 RECOVERY_MIN_RET10D = 3.0
@@ -85,6 +95,10 @@ FAILED_RECLAIM_LOOKBACK_BARS = 10
 # P1: volume of a running daily candle is scaled by elapsed cash-session time.
 VOLUME_SESSION_MIN_PROGRESS = 0.05
 PULLBACK_HALTEN_MIN_DIST_ZONE_PCT = EXTENDED_MIN_DIST_ZONE_PCT
+# P2: dataQuality is field completeness. Stale last bars reduce it and are named.
+DATA_QUALITY_STALE_CALENDAR_DAYS = 5
+DATA_QUALITY_STALE_PENALTY = 20
+COVERAGE_STALE_AFTER_DAYS = DATA_QUALITY_STALE_CALENDAR_DAYS
 STRONG_TREND_MIN_ATR_ABOVE_SMA = 0.5
 HURDLE_MAX_DIST_PCT = 6.0
 HURDLE_MIN_TOUCHES = 2
@@ -147,7 +161,7 @@ SEED_UNIVERSE = [
 NON_EQUITY_SYMBOLS = {
     "BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "SHIB",
     "GLD", "SLV", "USO", "UNG", "UUP", "TLT", "HYG", "LQD", "SPY", "QQQ",
-    "IWM", "DIA", "VOO", "VTI", "XBI", "XLF", "XLE", "XLK", "XLV", "XLI",
+    "IWM", "DIA", "VOO", "VTI", "XBI", "REMX", "LIT", "XLF", "XLE", "XLK", "XLV", "XLI",
     "XLP", "XLY", "XLB", "XLU", "XLRE", "ARKK", "SQQQ", "TQQQ", "UVXY", "VXX",
     "MACRO"
 }
@@ -155,6 +169,26 @@ NON_EQUITY_SYMBOLS = {
 KNOWN_SUFFIXES = (".DE", ".PA", ".AS", ".KS", ".L", ".SW", ".TO", ".HK", ".MI", ".MC", ".ST")
 
 WARNINGS: list[str] = []
+# Source endpoints must stay https. Article links are filtered in modal.js.
+SOURCE_URL_FINNHUB = "https://finnhub.io/api/v1/company-news"
+SOURCE_URL_GOOGLE_NEWS = "https://news.google.com/rss/search"
+SOURCE_URL_GDELT = "https://api.gdeltproject.org/api/v2/doc/doc"
+SOURCE_URL_YAHOO_QUOTE = "https://finance.yahoo.com/quote/"
+SOURCE_URL_TELEGRAM = "https://api.telegram.org"
+SOURCE_HTTPS_HOSTS = (
+    "finnhub.io", "news.google.com", "api.gdeltproject.org",
+    "finance.yahoo.com", "api.telegram.org",
+)
+
+
+def require_https_source_url(url: str) -> str:
+    parsed = urlparse(str(url or ""))
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not host:
+        raise ValueError("Quellen-URL muss https sein")
+    if not any(host == allowed or host.endswith("." + allowed) for allowed in SOURCE_HTTPS_HOSTS):
+        raise ValueError("Quellen-Host nicht freigegeben")
+    return url
 
 
 def warn(msg: str) -> None:
@@ -668,7 +702,13 @@ def select_active_smallcaps(candidates: list[str], history_map: dict, signal_met
         scored.append((activity, sym))
 
     scored.sort(reverse=True)
-    return [s for _, s in scored[:MAX_SMALLCAP_KEEP]]
+    kept = [s for _, s in scored[:MAX_SMALLCAP_KEEP]]
+    if len(scored) > MAX_SMALLCAP_KEEP:
+        warn(
+            f"Small-Cap-Kandidaten-Cap {MAX_SMALLCAP_KEEP}: {len(scored)} aktiv, "
+            f"{len(scored) - MAX_SMALLCAP_KEEP} nicht übernommen"
+        )
+    return kept
 
 
 def compute_breadth(results: list[dict]) -> dict:
@@ -719,9 +759,26 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
 
     for r in results:
         if r.get("newInFocus"):
+            from decision_engine import trade_action
+            action = trade_action(r)
+            box = r.get("decisionBox") if isinstance(r.get("decisionBox"), dict) else None
+            if not box:
+                text = (
+                    f"{action.get('label')}: Neu in Fokus: {r['name']} ({r['ticker']}) "
+                    f"{r['price']} {r['currency']} · Legacy, kein Plan"
+                )
+            else:
+                lo, hi = box.get("entryZoneLow"), box.get("entryZoneHigh")
+                zone = f"{lo} – {hi}" if lo is not None and hi is not None else "keine Einstiegszone"
+                crv = box.get("crvTarget1")
+                crv_txt = f"CRV1 {crv}" if crv is not None else "CRV1 fehlt"
+                text = (
+                    f"{action.get('label')}: Neu in Fokus: {r['name']} ({r['ticker']}) "
+                    f"{r['price']} {r['currency']} · Score {r['total_score']} · Zone {zone} · {crv_txt}"
+                )
             alerts.append({
                 "key": f"focus|{r['ticker']}|{today}", "prio": 3,
-                "text": f"Neu in Fokus: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Score {r['total_score']} · Zone {r['buyZone1']} · CRV {r['rrRatio']}",
+                "text": text,
             })
 
     watch = _load_watchlist()
@@ -731,9 +788,16 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
                 continue
             dist = r.get("distBuyZone1Pct")
             if r.get("rating") == "kaufen" and isinstance(dist, (int, float)) and -8.0 <= dist <= 1.0:
+                from decision_engine import trade_action
+                action = trade_action(r)
+                box = r.get("decisionBox") if isinstance(r.get("decisionBox"), dict) else None
+                if not box:
+                    plan = "Legacy, kein Plan"
+                else:
+                    plan = f"Zone {box.get('entryZoneLow')} – {box.get('entryZoneHigh')} · Stopp {box.get('stop')}"
                 alerts.append({
                     "key": f"zone|{r['ticker']}|{today}", "prio": 4,
-                    "text": f"Watchlist in Kaufzone: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {r['buyZone1']} · Stopp {r['stopLoss']}",
+                    "text": f"{action.get('label')}: Watchlist in Kaufzone: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · {plan}",
                 })
             d = r.get("daysToEarnings")
             if isinstance(d, int) and 0 <= d <= 3:
@@ -742,9 +806,16 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
                     "text": f"Earnings in {d} Tag(en): {r['name']} ({r['ticker']})",
                 })
             if r.get("isShortCandidate"):
+                from decision_engine import trade_action
+                action = trade_action(r)
+                box = r.get("decisionBox") if isinstance(r.get("decisionBox"), dict) else None
+                if not box or str(box.get("direction") or "") != "short":
+                    plan = "Legacy, kein Plan" if not box else "kein Short-Plan in der Entscheidungsbox"
+                else:
+                    plan = f"Zone {box.get('entryZoneLow')} – {box.get('entryZoneHigh')} · Stopp {box.get('stop')}"
                 alerts.append({
                     "key": f"short|{r['ticker']}|{today}", "prio": 2,
-                    "text": f"Short-Kandidat (Watchlist): {r['name']} ({r['ticker']}) {r.get('shortSetup') or ''} · Zone {r['shortZone1']} · Stopp {r['shortStop']}",
+                    "text": f"{action.get('label')}: Short-Kandidat (Watchlist): {r['name']} ({r['ticker']}) {r.get('shortSetup') or ''} · {plan}",
                 })
 
     anomalies = [r for r in results if r.get("anomalyLevel") in ("Alarm", "Früh")]
@@ -975,16 +1046,13 @@ def load_extra_tickers(path: str = "extra_tickers.txt") -> list[str]:
 
 
 def load_theme_tickers(path: str = "themes.json") -> list[str]:
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except Exception:
-        return []
+    from decision_engine import THEME_ETF_SYMBOLS, THEME_REMOVED_SYMBOLS, load_theme_definitions
+    blocked = set(THEME_ETF_SYMBOLS) | set(THEME_REMOVED_SYMBOLS) | set(NON_EQUITY_SYMBOLS)
     out = []
-    for th in data.get("themes", []):
-        for sym in th.get("tickers", []):
+    for theme in load_theme_definitions(path):
+        for sym in theme.get("tickers", []):
             sym = str(sym).strip().upper()
-            if sym:
+            if sym and sym not in blocked:
                 out.append(sym)
     return list(dict.fromkeys(out))
 
@@ -1001,7 +1069,7 @@ COVERAGE_REASON_PRESENT = "vorhanden"
 def build_per_ticker_coverage(requested, history_tickers, results,
                               smallcap_candidates=None, smallcap_chosen=None,
                               extra_tickers=None, theme_tickers=None,
-                              stale_after_days: int = 5, today=None) -> dict:
+                              stale_after_days: int = COVERAGE_STALE_AFTER_DAYS, today=None) -> dict:
     """Per-ticker coverage diagnosis (additive, no schema break).
 
     Every known ticker gets one entry with a concrete reason instead of
@@ -1037,6 +1105,11 @@ def build_per_ticker_coverage(requested, history_tickers, results,
                 except Exception:
                     stale = False
             blockers = item.get("setupBlockers") or []
+            present_reason = None
+            if stale:
+                present_reason = COVERAGE_REASON_STALE
+            elif item.get("shortHistory"):
+                present_reason = "kurze Historie"
             if item.get("alerted"):
                 alert_reason = None
             elif stale:
@@ -1047,7 +1120,7 @@ def build_per_ticker_coverage(requested, history_tickers, results,
                 alert_reason = item.get("alertBlockReason") or "kein Alert (Cap oder kein alertfähiger Zustand)"
             per_ticker[ticker] = {
                 "status": COVERAGE_REASON_PRESENT,
-                "reason": None,
+                "reason": present_reason,
                 "alerted": bool(item.get("alerted")),
                 "alertReason": alert_reason,
                 "setupState": item.get("setupState"),
@@ -1071,33 +1144,101 @@ def build_per_ticker_coverage(requested, history_tickers, results,
     return per_ticker
 
 
-def build_ticker_universe() -> tuple[list[str], dict[str, dict]]:
-    sp500 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
-    nasdaq100 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")
-    dax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/DAX", suffix=".DE")
-    mdax = extract_symbols_from_tables("https://en.wikipedia.org/wiki/MDAX", suffix=".DE")
-    sdax = resolve_index_by_names(SDAX_URL, "SDAX")
-    cac40 = extract_symbols_from_tables("https://en.wikipedia.org/wiki/CAC_40", suffix=".PA")
+def build_ticker_universe(
+    source_lists: dict[str, list[str]] | None = None,
+    max_tickers: int | None = None,
+    max_discovered: int | None = None,
+    discover: bool = True,
+) -> tuple[list[str], dict[str, dict]]:
+    """Build the scan universe. Extra and theme tickers are kept first.
+    Every SDAX name stays. Cap cuts are warned with counts per source."""
+    cap = MAX_TICKERS if max_tickers is None else int(max_tickers)
+    discovered_cap = MAX_DISCOVERED_TICKERS if max_discovered is None else int(max_discovered)
+    if source_lists is None:
+        source_lists = {
+            "extra": load_extra_tickers(),
+            "theme": load_theme_tickers(),
+            "seed": list(SEED_UNIVERSE),
+            "sp500": extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"),
+            "nasdaq100": extract_symbols_from_tables("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies"),
+            "dax": extract_symbols_from_tables("https://en.wikipedia.org/wiki/DAX", suffix=".DE"),
+            "mdax": extract_symbols_from_tables("https://en.wikipedia.org/wiki/MDAX", suffix=".DE"),
+            "sdax": resolve_index_by_names(SDAX_URL, "SDAX"),
+            "cac40": extract_symbols_from_tables("https://en.wikipedia.org/wiki/CAC_40", suffix=".PA"),
+            "de_small": _yahoo_german_screen(),
+        }
 
-    base_combined = []
+    protected = ("extra", "theme", "sdax")
+    fill_order = ("seed", "sp500", "nasdaq100", "dax", "mdax", "cac40", "de_small")
+    source_counts = {name: 0 for name in list(protected) + list(fill_order)}
+    dropped = {name: 0 for name in source_counts}
+
+    def _clean(symbols):
+        out = []
+        seen_local = set()
+        for raw in symbols or []:
+            sym = str(raw or "").strip().upper()
+            if not sym or sym in BLOCKED_TICKERS or sym in seen_local:
+                continue
+            seen_local.add(sym)
+            out.append(sym)
+        return out
+
+    cleaned = {name: _clean(source_lists.get(name)) for name in source_counts}
+    for name, symbols in cleaned.items():
+        source_counts[name] = len(symbols)
+
+    base_limit = max(100, cap - discovered_cap)
+    selected = []
     seen = set()
 
-    de_small = _yahoo_german_screen()
-    for sym in SEED_UNIVERSE + load_extra_tickers() + load_theme_tickers() + sp500 + nasdaq100 + dax + mdax + sdax + cac40 + de_small:
-        if sym and sym not in seen and sym not in BLOCKED_TICKERS:
-            seen.add(sym)
-            base_combined.append(sym)
+    def _take(sym, source, force=False):
+        if sym in seen:
+            return
+        if not force and len(selected) >= base_limit:
+            dropped[source] += 1
+            return
+        seen.add(sym)
+        selected.append(sym)
 
-    base_limit = max(100, MAX_TICKERS - MAX_DISCOVERED_TICKERS)
-    base_pool = base_combined[:base_limit]
-    signal_meta, new_symbols = discover_dynamic_signals(base_pool, max_new=MAX_DISCOVERED_TICKERS)
+    for source in protected:
+        for sym in cleaned.get(source, []):
+            _take(sym, source, force=True)
+    for source in fill_order:
+        for sym in cleaned.get(source, []):
+            _take(sym, source, force=False)
 
-    final_pool = list(base_pool)
+    truncated = {name: n for name, n in dropped.items() if n}
+    if truncated or len(selected) > base_limit:
+        parts = [
+            f"{name} {source_counts[name]} geladen, {dropped[name]} abgeschnitten"
+            for name in list(protected) + list(fill_order)
+        ]
+        warn(
+            f"Basislisten-Cap {base_limit} (MAX_TICKERS {cap} minus Entdeckung {discovered_cap}): "
+            f"{len(selected)} behalten. " + "; ".join(parts)
+        )
+
+    signal_meta, new_symbols = ({}, [])
+    if discover:
+        signal_meta, new_symbols = discover_dynamic_signals(selected, max_new=discovered_cap)
+
+    final_pool = list(selected)
     final_seen = set(final_pool)
+    discovered_dropped = 0
     for sym in new_symbols:
-        if sym not in final_seen and len(final_pool) < MAX_TICKERS:
-            final_seen.add(sym)
-            final_pool.append(sym)
+        if sym in final_seen:
+            continue
+        if len(final_pool) >= cap:
+            discovered_dropped += 1
+            continue
+        final_seen.add(sym)
+        final_pool.append(sym)
+    if discovered_dropped:
+        warn(
+            f"Entdeckungs-Cap {cap}: {len(new_symbols)} neue Signale, "
+            f"{discovered_dropped} nicht übernommen"
+        )
 
     print(f"Gesamtpool aktiv: {len(final_pool)} eindeutige Ticker")
     return final_pool, signal_meta
@@ -1176,7 +1317,8 @@ def detect_anomaly(price, close, high, low, volume, avg_vol_20, vol_ratio, atr14
         quiet_build = bool(
             vol3_ratio >= 2.0
             and abs(ret3d) <= 6.0
-            and price > sma50
+            and sma_above(price, sma50)
+            and sma_ready(sma200)
             and price > sma200 * 0.9
         )
         if quiet_build:
@@ -1294,7 +1436,7 @@ def detect_buildup(price, close, high, low, volume, up_down_vol_ratio, sma50):
         out["distPivotPct"] = round(((pivot / price) - 1.0) * 100.0, 1)
         out["days"] = days
 
-        uptrend_ok = price > sma50 and dist60 >= -15.0
+        uptrend_ok = sma_above(price, sma50) and dist60 >= -15.0
         explosive_ok = avg_range_pct >= 2.5
         if ret10 > BUILDUP_RET10_CHARGED_MAX_PCT:
             reasons.append("10T bereits stark gelaufen: kein Aufgeladen")
@@ -1393,10 +1535,10 @@ def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
         try:
             df = yf.download(
                 chunk,
-                period="3y",
+                period=HISTORY_DOWNLOAD_PERIOD,
                 interval="1d",
                 group_by="ticker",
-                auto_adjust=True,
+                auto_adjust=HISTORY_AUTO_ADJUST,
                 threads=True,
                 progress=False,
             )
@@ -1584,7 +1726,7 @@ def _cached_stock_to_info_like(old: dict) -> dict:
     if isinstance(old.get("shortFloatPct"), (int, float)):
         info["shortPercentOfFloat"] = old["shortFloatPct"] / 100.0
     info["_earningsDate"] = old.get("earningsDate")
-    info["_daysToEarnings"] = old.get("daysToEarnings")
+    info["_daysToEarnings"] = days_until_earnings(old.get("earningsDate"))
     info["_cachedCashBurn"] = bool(old.get("cashBurn"))
     return info
 
@@ -1615,23 +1757,61 @@ def compute_atr14(close: pd.Series, high: pd.Series, low: pd.Series, period: int
     return float(val) if pd.notna(val) and val > 0 else float(close.iloc[-1] * 0.025)
 
 
+def rolling_sma_last(series: pd.Series, window: int):
+    """Last SMA only if the full window exists. Never fall back to price."""
+    if series is None or len(series) < window:
+        return None
+    value = series.rolling(window).mean().iloc[-1]
+    if pd.isna(value):
+        return None
+    return float(value)
+
+
+def sma_ready(sma) -> bool:
+    return isinstance(sma, (int, float)) and not isinstance(sma, bool) and math.isfinite(float(sma))
+
+
+def sma_above(price, sma) -> bool:
+    return sma_ready(sma) and price > sma
+
+
+def sma_below(price, sma) -> bool:
+    return sma_ready(sma) and price < sma
+
+
+def sma_at_or_below(price, sma) -> bool:
+    return sma_ready(sma) and price <= sma
+
+
+def days_until_earnings(earnings_date, now=None):
+    """Calendar days to a stored earnings date. Recalculated on every cache hit."""
+    if not earnings_date:
+        return None
+    moment = now or datetime.now(timezone.utc)
+    try:
+        target = datetime.strptime(str(earnings_date)[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+    today = moment.date() if hasattr(moment, "date") else datetime.now(timezone.utc).date()
+    return (target - today).days
+
+
 def evaluate_market_regime(sp500_hist: pd.DataFrame | None) -> dict:
     if sp500_hist is None or len(sp500_hist["Close"]) < 50:
         return {"regime": "Neutral", "mom3m": 0.0, "aboveSma50": True, "aboveSma200": True}
 
     c = sp500_hist["Close"].dropna()
     price = float(c.iloc[-1])
-    sma20_s = c.rolling(20).mean()
-    sma50_s = c.rolling(50).mean()
-    sma20 = float(sma20_s.iloc[-1]) if pd.notna(sma20_s.iloc[-1]) else price
-    sma50 = float(sma50_s.iloc[-1]) if pd.notna(sma50_s.iloc[-1]) else price
-    sma200 = float(c.rolling(200).mean().iloc[-1]) if len(c) >= 200 and pd.notna(c.rolling(200).mean().iloc[-1]) else sma50
+    sma20 = rolling_sma_last(c, 20)
+    sma50 = rolling_sma_last(c, SMA50_MIN_BARS)
+    sma200 = rolling_sma_last(c, SMA200_MIN_BARS)
+    sma20 = sma20 if sma_ready(sma20) else price
     mom3m = ((price - float(c.iloc[-63])) / float(c.iloc[-63])) * 100.0 if len(c) >= 63 else 0.0
     ret10d = ((price - float(c.iloc[-11])) / float(c.iloc[-11])) * 100.0 if len(c) >= 11 else 0.0
 
     above20 = price > sma20
-    above50 = price > sma50
-    above200 = price > sma200
+    above50 = sma_above(price, sma50)
+    above200 = sma_above(price, sma200) if sma_ready(sma200) else False
 
     if above50 and above200 and mom3m >= 0:
         regime = "Risk-On"
@@ -1701,7 +1881,7 @@ def fetch_intraday_layer(results: list[dict], max_candidates: int = INTRADAY_MAX
         return 0
     try:
         df = yf.download([r["ticker"] for r in cands], period="5d", interval="1h",
-                         group_by="ticker", auto_adjust=True, threads=True, progress=False)
+                         group_by="ticker", auto_adjust=HISTORY_AUTO_ADJUST, threads=True, progress=False)
     except Exception as e:
         warn(f"Intraday-Layer fehlgeschlagen: {e}")
         return 0
@@ -1864,7 +2044,7 @@ def fetch_confirm_layer(results: list[dict], max_candidates: int = INTRADAY_CONF
         r["retestSession"] = SESSION_TZ_EU if "." in r["ticker"] else SESSION_TZ_US
     try:
         df = yf.download([r["ticker"] for r in cands], period="5d", interval="15m",
-                         group_by="ticker", auto_adjust=True, threads=True, progress=False)
+                         group_by="ticker", auto_adjust=HISTORY_AUTO_ADJUST, threads=True, progress=False)
     except Exception as e:
         warn(f"Confirm-Layer fehlgeschlagen: {e}")
         return 0
@@ -2120,11 +2300,13 @@ def score_stock(
     sma200_s = close.rolling(200).mean()
 
     sma20 = float(sma20_s.iloc[-1]) if pd.notna(sma20_s.iloc[-1]) else price
-    sma50 = float(sma50_s.iloc[-1]) if pd.notna(sma50_s.iloc[-1]) else price
-    sma200 = float(sma200_s.iloc[-1]) if (len(close) >= 200 and pd.notna(sma200_s.iloc[-1])) else sma50
+    sma50 = rolling_sma_last(close, SMA50_MIN_BARS)
+    sma200 = rolling_sma_last(close, SMA200_MIN_BARS)
 
-    sma50_10d_ago = float(sma50_s.iloc[-11]) if (len(sma50_s) >= 11 and pd.notna(sma50_s.iloc[-11])) else sma50
-    sma50_rising = sma50 >= sma50_10d_ago
+    sma50_10d_ago = None
+    if sma_ready(sma50) and len(sma50_s) >= 11 and pd.notna(sma50_s.iloc[-11]):
+        sma50_10d_ago = float(sma50_s.iloc[-11])
+    sma50_rising = bool(sma_ready(sma50) and sma_ready(sma50_10d_ago) and sma50 >= sma50_10d_ago)
 
     last_h = float(high.iloc[-1])
     last_l = float(low.iloc[-1])
@@ -2176,11 +2358,11 @@ def score_stock(
         vol_ratio_completed = vol_ratio_raw
 
     tech_score = 0
-    if price > sma50:
+    if sma_above(price, sma50):
         tech_score += 22
-    if price > sma200:
+    if sma_above(price, sma200):
         tech_score += 22
-    if sma50 > sma200:
+    if sma_ready(sma50) and sma_ready(sma200) and sma50 > sma200:
         tech_score += 8
     if sma50_rising:
         tech_score += 6
@@ -2240,7 +2422,11 @@ def score_stock(
     target_low = info.get("targetLowPrice") if info else None
     rec_key = (info.get("recommendationKey") or info.get("recommendationMean")) if info else None
     earnings_date = info.get("_earningsDate") if info else None
-    days_to_earnings = info.get("_daysToEarnings") if info else None
+    days_to_earnings = days_until_earnings(earnings_date, now=now) if earnings_date else (
+        info.get("_daysToEarnings") if info else None
+    )
+    if earnings_date and days_to_earnings is not None and days_to_earnings < 0:
+        days_to_earnings = None
 
     # Plausibilität: Yahoo-Ausreißer verwerfen statt in Scores laufen lassen
     plausibility_issues = []
@@ -2314,21 +2500,22 @@ def score_stock(
 
     total_score = round(tech_score * 0.6 + funda_score * 0.4, 1)
 
-    if (price >= sma50 + STRONG_TREND_MIN_ATR_ABOVE_SMA * atr14
+    if (sma_ready(sma50) and sma_ready(sma200)
+            and price >= sma50 + STRONG_TREND_MIN_ATR_ABOVE_SMA * atr14
             and price >= sma200 + STRONG_TREND_MIN_ATR_ABOVE_SMA * atr14
             and rs_3m > 5 and rsi <= 72):
         status = "Starker Aufwärtstrend"
-    elif price > sma50 and price <= sma200:
+    elif sma_above(price, sma50) and sma_at_or_below(price, sma200):
         status = "Erster Ausbruch"
-    elif price <= sma50 and price > sma200 and rsi < 45:
+    elif sma_at_or_below(price, sma50) and sma_above(price, sma200) and rsi < 45:
         status = "Gesunder Rücksetzer"
-    elif price <= sma50 and price > sma200:
+    elif sma_at_or_below(price, sma50) and sma_above(price, sma200):
         status = "Trend-Abkühlung"
-    elif price < sma200 and dist_52w < -25 and rsi >= 42 and price > sma20:
+    elif sma_below(price, sma200) and dist_52w < -25 and rsi >= 42 and price > sma20:
         status = "Boden-Check"
-    elif price < sma50 and price < sma200 and dist_52w < -20:
+    elif sma_below(price, sma50) and sma_below(price, sma200) and dist_52w < -20:
         status = "Korrektur / Abwärtstrend"
-    elif price < sma200 and rs_3m < -10:
+    elif sma_below(price, sma200) and rs_3m < -10:
         status = "Klarer Abwärtstrend"
     else:
         status = "Seitwärts / Schwach"
@@ -2358,7 +2545,7 @@ def score_stock(
     swing_mult_rr = 2.0
     if (
         price > prior_high20 > 0
-        and price > sma50
+        and sma_above(price, sma50)
         and vol_ratio >= 1.5
         and atr_pct >= 2.0
         and rsi < 80
@@ -2368,7 +2555,7 @@ def score_stock(
         swing_days = "5–15 Tage"
         swing_mult_stop = 2.0
     elif (
-        price > sma50
+        sma_above(price, sma50)
         and sma50_rising
         and abs(dist_sma20_pct) <= 3.0
         and 40.0 <= rsi <= 55.0
@@ -2377,7 +2564,7 @@ def score_stock(
         swing_setup = "Pullback"
         swing_days = "3–10 Tage"
         swing_mult_stop = 1.5
-    elif momentum and price < sma50 and ret5d >= MOMENTUM_RET5D:
+    elif momentum and sma_below(price, sma50) and ret5d >= MOMENTUM_RET5D:
         swing_setup = "Rebound"
         swing_days = "2–5 Tage"
         swing_mult_stop = 1.2
@@ -2399,7 +2586,7 @@ def score_stock(
 
     is_trend_buy = (
         total_score >= min_score_trend
-        and price > sma50
+        and sma_above(price, sma50)
         and sma50_rising
         and strong_close
         and status == "Starker Aufwärtstrend"
@@ -2407,14 +2594,14 @@ def score_stock(
     )
     is_breakout_buy = (
         total_score >= min_score_breakout
-        and price > sma50
+        and sma_above(price, sma50)
         and strong_close
         and status == "Erster Ausbruch"
         and (rs_3m > (2 if is_risk_off else -3) or vol_spike)
     )
     is_pullback_buy = (
         status == "Gesunder Rücksetzer"
-        and price > sma200
+        and sma_above(price, sma200)
         and strong_close
         and funda_score >= min_funda_pullback
         and rsi >= 32
@@ -2462,7 +2649,10 @@ def score_stock(
         setup_label = "Beobachten"
 
     # Long-Zonen
-    ref_buy1 = min(price, sma20, sma50) if price > sma50 else min(sma20, sma50)
+    if sma_ready(sma50):
+        ref_buy1 = min(price, sma20, sma50) if price > sma50 else min(sma20, sma50)
+    else:
+        ref_buy1 = min(price, sma20)
     buy_zone_1_low = round(ref_buy1 * 0.97, 2)
     buy_zone_1_high = round(ref_buy1 * 1.01, 2)
     buy_zone_1_mid = round((buy_zone_1_low + buy_zone_1_high) / 2.0, 2)
@@ -2470,7 +2660,7 @@ def score_stock(
     # Extended: Läufer weit über Kaufzone -> Rücksetzer-Zone statt nur Abwarten
     intact_trend = bool(
         status in ("Starker Aufwärtstrend", "Gesunder Rücksetzer", "Erster Ausbruch")
-        or (price > sma50 and sma50_rising and price > sma200)
+        or (sma_above(price, sma50) and sma50_rising and sma_above(price, sma200))
     )
     extended = bool(rating == "kaufen" and dist_bz1_pct >= EXTENDED_MIN_DIST_ZONE_PCT)
     # P1: Pullback-Zone auch bei rating halten in intaktem Trend, nicht nur kaufen+extended.
@@ -2493,7 +2683,7 @@ def score_stock(
             # Zonen bis 63 % Breite (Live-Lauf 19.12.2026).
             pullback_zone_low = round(near[0], 2) if len(near) > 1 else round(pullback_zone_high * 0.97, 2)
 
-    ref_buy2 = min(sma200, low_60d * 1.03) if sma200 > 0 else low_60d
+    ref_buy2 = min(sma200, low_60d * 1.03) if sma_ready(sma200) and sma200 > 0 else low_60d
     if ref_buy2 >= buy_zone_1_low:
         ref_buy2 = round(buy_zone_1_low * 0.92, 2)
     buy_zone_2_low = round(ref_buy2 * 0.96, 2)
@@ -2522,7 +2712,10 @@ def score_stock(
     is_st_trending = bool(sig_meta.get("stocktwits") and avg_vol_20 >= 250_000)
     st_rank = sig_meta.get("stRank") if is_st_trending else None
 
-    ref_short1 = max(price, sma20, sma50) if price < sma50 else max(sma20, sma50)
+    if sma_ready(sma50):
+        ref_short1 = max(price, sma20, sma50) if price < sma50 else max(sma20, sma50)
+    else:
+        ref_short1 = max(price, sma20)
     short_zone_1_low = round(ref_short1 * 0.99, 2)
     short_zone_1_high = round(ref_short1 * 1.03, 2)
     short_zone_1_mid = round((short_zone_1_low + short_zone_1_high) / 2.0, 2)
@@ -2544,8 +2737,8 @@ def score_stock(
     earnings_block = (days_to_earnings is not None and days_to_earnings <= 5)
 
     is_rebound_short = (
-        price < sma50
-        and price < sma200
+        sma_below(price, sma50)
+        and sma_below(price, sma200)
         and (not sma50_rising)
         and rs_3m < (-10.0 if is_risk_on else -6.0)
         and 42 <= rsi <= 64
@@ -2556,8 +2749,8 @@ def score_stock(
         and not earnings_block
     )
     is_breakdown_short = (
-        price < sma50
-        and price < sma200
+        sma_below(price, sma50)
+        and sma_below(price, sma200)
         and (not sma50_rising)
         and rs_3m < (-12.0 if is_risk_on else -8.0)
         and weak_close
@@ -2579,8 +2772,8 @@ def score_stock(
             attempted_reclaim = bool((recent_close > recent_sma50).any())
             is_failed_reclaim_short = bool(
                 attempted_reclaim
-                and price < sma50
-                and price < sma200
+                and sma_below(price, sma50)
+                and sma_below(price, sma200)
                 and weak_close
                 and up_down_vol_ratio <= 1.0
                 and rs_3m < -3.0
@@ -2660,9 +2853,13 @@ def score_stock(
     except Exception:
         prev_high_252 = high_52w
     try:
-        ath_price = float(high.max())
+        high_3y = float(high.max())
     except Exception:
-        ath_price = high_52w
+        high_3y = high_52w
+    # period=3y cannot prove an all-time high. athPrice stays empty unless
+    # a later source marks athAvailable.
+    ath_price = None
+    ath_available = False
     def _overlaps(lo1, hi1, lo2, hi2) -> bool:
         try:
             return max(lo1, lo2) <= min(hi1, hi2)
@@ -2739,6 +2936,16 @@ def score_stock(
     data_quality = round(100.0 * sum(1 for ok, _ in dq_checks if ok) / len(dq_checks))
     data_quality = max(0, data_quality - 5 * len(plausibility_issues))
     data_issues = [label for ok, label in dq_checks if not ok] + plausibility_issues
+    last_bar_age = None
+    if last_bar_date:
+        try:
+            last_bar_age = (datetime.now(timezone.utc).date() - datetime.strptime(str(last_bar_date)[:10], "%Y-%m-%d").date()).days
+        except Exception:
+            last_bar_age = None
+            data_issues.append("Datenstand der letzten Kerze nicht prüfbar")
+    if last_bar_age is None or last_bar_age > DATA_QUALITY_STALE_CALENDAR_DAYS:
+        data_quality = max(0, data_quality - DATA_QUALITY_STALE_PENALTY)
+        data_issues.append("letzte Kerze veraltet oder ohne Datum")
 
     return {
         "ticker": sym,
@@ -2772,8 +2979,10 @@ def score_stock(
         "industry": industry,
         "currency": currency,
         "price": round(price, 2),
-        "sma50": round(sma50, 2),
-        "sma200": round(sma200, 2),
+        "sma50": round(sma50, 2) if sma_ready(sma50) else None,
+        "sma200": round(sma200, 2) if sma_ready(sma200) else None,
+        "sma50Available": sma_ready(sma50),
+        "sma200Available": sma_ready(sma200),
         "sma50Rising": sma50_rising,
         "strongClose": strong_close,
         "volRatio": vol_ratio,
@@ -2866,7 +3075,11 @@ def score_stock(
         "sellZoneStructureOverlap": sell_zone_structure_overlap,
         "shortZoneStructureOverlap": short_zone_structure_overlap,
         "prevHigh252": round(prev_high_252, 2),
-        "athPrice": round(ath_price, 2),
+        "high3yPrice": round(high_3y, 2),
+        "athPrice": None,
+        "athAvailable": ath_available,
+        "historyPeriod": HISTORY_DOWNLOAD_PERIOD,
+        "historyAutoAdjust": HISTORY_AUTO_ADJUST,
         "historyBars": history_bars,
         "shortHistory": short_history,
         "retestState": retest_state,
@@ -2883,11 +3096,16 @@ def score_stock(
         "volRatioCompleted": vol_ratio_completed,
         "strongCloseCompleted": bool(strong_close_completed),
         "historyStartDate": str(close.index[0])[:10] if len(close) else None,
-        "fundamentalAvailable": bool(info),
+        "fundamentalAvailable": any(isinstance(v, (int, float)) for v in (
+            rev_growth, profit_margin, roe, fwd_pe, target_mean
+        )),
         "missingFundamentals": [label for label, value in (
             ("Umsatzwachstum", rev_growth), ("Marge", profit_margin), ("ROE", roe),
             ("Forward-KGV", fwd_pe), ("Analystenziel", target_mean),
         ) if not isinstance(value, (int, float))],
+        "liquid": bool(avg_vol_20 >= LIQUIDITY_MIN_AVG_VOL and price * avg_vol_20 >= LIQUIDITY_MIN_TURNOVER),
+        "liquidityMinAvgVol": LIQUIDITY_MIN_AVG_VOL,
+        "liquidityMinTurnover": LIQUIDITY_MIN_TURNOVER,
         "coverageStatus": "kurze Historie" if short_history else "vorhanden",
         **bullexpert,
         "intradayOpenGapPct": None,
@@ -3028,7 +3246,7 @@ GNEWS_EDITIONS = {
     ".DE": {"hl": "de", "gl": "DE", "ceid": "DE:de", "word": "Aktie"},
     ".PA": {"hl": "fr", "gl": "FR", "ceid": "FR:fr", "word": "action"},
 }
-GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+GDELT_URL = SOURCE_URL_GDELT
 GDELT_MAX_CALLS = 0
 GDELT_PER_STOCK = 3
 GDELT_PAUSE_S = 5.5
@@ -3113,7 +3331,7 @@ def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
         data = None
         for attempt in range(2):
             try:
-                resp = requests.get("https://finnhub.io/api/v1/company-news", params=params, timeout=15)
+                resp = requests.get(require_https_source_url(SOURCE_URL_FINNHUB), params=params, timeout=15)
                 calls += 1
                 if resp.status_code == 429:
                     time.sleep(12)
@@ -3125,7 +3343,7 @@ def fetch_finnhub_news(symbols: list[str]) -> dict[str, list[dict]]:
                 data = resp.json()
                 break
             except Exception as e:
-                print(f"Finnhub {sym}: {e}")
+                print(f"Finnhub {sym}: {type(e).__name__}")
                 break
         time.sleep(1.1)
         if not isinstance(data, list):
@@ -3228,7 +3446,7 @@ def fetch_edgar_events(symbols: list[str]) -> dict[str, list[dict]]:
 
 def _gnews_query_url(name: str, ed: dict) -> str:
     q = f'"{name}" {ed["word"]} when:7d'
-    return f"https://news.google.com/rss/search?q={quote_plus(q)}&hl={ed['hl']}&gl={ed['gl']}&ceid={ed['ceid']}"
+    return f"{require_https_source_url(SOURCE_URL_GOOGLE_NEWS)}?q={quote_plus(q)}&hl={ed['hl']}&gl={ed['gl']}&ceid={ed['ceid']}"
 
 
 def _parse_gnews_rss(xml_text: str, name: str) -> list[dict]:

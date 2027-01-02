@@ -310,8 +310,18 @@ def main():
         "missingHistory": sorted(t for t in tickers if t not in history_map),
         "historyButNotScored": sorted(t for t in tickers if t in history_map and t not in result_tickers),
         "missingFundamentals": sorted(r["ticker"] for r in results if not r.get("fundamentalAvailable")),
-        "extraTickers": {t: ("vorhanden" if t in result_tickers else "fehlend: keine Historie oder nicht bewertet") for t in load_extra_tickers()},
+        "extraTickers": {
+            t: (
+                "vorhanden" if t in result_tickers
+                else "fehlend: keine Historie oder nicht bewertet"
+            )
+            for t in load_extra_tickers()
+        },
         "themeTickersMissing": sorted(t for t in load_theme_tickers() if t not in result_tickers),
+        "themeTickersMissingReason": {
+            t: "fehlend: keine Historie oder nicht bewertet"
+            for t in load_theme_tickers() if t not in result_tickers
+        },
         # Additive per-ticker diagnosis: why a ticker is missing or did not
         # alert (universe / cap / history / stale / setup / alert cap).
         "perTicker": build_per_ticker_coverage(
@@ -344,15 +354,17 @@ def main():
     # independent of earlier enrichment passes or reused GEX snapshots.
     data_freshness_by_market = build_data_freshness_by_market(results, now=run_now)
     for r in results:
+        home_market = home_market_for_stock(r)
+        status = market_status(home_market, now=run_now)
+        r["homeMarket"] = home_market
+        r["marketOpen"] = status["open"]
+        r["calendarFallback"] = bool(status.get("calendarFallback"))
         box = r.get("decisionBox")
-        if isinstance(box, dict) and "marketOpen" not in box:
-            home_market = r.get("homeMarket") or home_market_for_stock(r)
-            status = market_status(home_market, now=run_now)
+        if isinstance(box, dict):
             box["homeMarket"] = home_market
             box["marketOpen"] = status["open"]
             box["marketStatus"] = status
-            r.setdefault("homeMarket", home_market)
-            r.setdefault("marketOpen", status["open"])
+            box["calendarFallback"] = bool(status.get("calendarFallback"))
     if isinstance(gex_proxy, dict):
         gex_proxy = {k: validate_gex_proxy(v) if isinstance(v, dict) else v
                      for k, v in gex_proxy.items()}

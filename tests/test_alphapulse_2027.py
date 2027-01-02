@@ -12,6 +12,7 @@ import channel_news
 import send_telegram
 from decision_engine import (
     GEX_FLIP_MAX_DIST_PCT,
+    MARKET_HOLIDAYS,
     assign_themes,
     assess_stock_catalyst,
     build_data_freshness_by_market,
@@ -23,6 +24,7 @@ from decision_engine import (
     home_market_for_stock,
     load_theme_definitions,
     market_status,
+    trade_action,
     parse_group_message,
     validate_gex_proxy,
 )
@@ -568,7 +570,9 @@ class P0RegressionTests(unittest.TestCase):
         frame = hist(closes, [c + 1 for c in closes], [c - 1 for c in closes])
         out = self.enrich(stock("BODEN", closes[-1], 2, history=closes[-60:]), frame)
         self.assertTrue(out["weeklyBottom"]["higherLows"])
-        self.assertIn(out["setupState"], ("bodenbildung", "ausbruch_unbestaetigt", "ausbruch_bestaetigt", "rueckeroberung"))
+        # W-FRI can leave the weekly trigger open; a nearer daily hurdle then
+        # stays vor_huerde instead of a 5-bar block that confirmed too early.
+        self.assertIn(out["setupState"], ("bodenbildung", "ausbruch_unbestaetigt", "ausbruch_bestaetigt", "rueckeroberung", "vor_huerde"))
 
     def test_retest_watch_from_waiting_state(self):
         item = stock("WATCH", 110, 2, retestState="wartend",
@@ -1010,6 +1014,238 @@ class P0Audit20270101Tests(unittest.TestCase):
         self.assertIsInstance(signals, list)
         self.assertIsInstance(plan, list)
 
+
+
+class P1Package2027Tests(unittest.TestCase):
+    """P1-Paket: Formatter, Surge-Gate, Stop, Ausbruch, Teilkerze, Setup, FX, Kalender."""
+
+    def enrich(self, item, frame=None, now=NOW):
+        return enrich_stock_decision(copy.deepcopy(item), frame, regime="Selektiv",
+                                     data_as_of="2026-12-30T00:00:00+00:00", now=now)
+
+    def test_formatter_action_is_single_source(self):
+        legacy = trade_action({"ticker": "LEG", "price": 10})
+        self.assertEqual(legacy["label"], "Legacy, kein Plan")
+        self.assertFalse(legacy["green"])
+        item = stock("ACT", 100, 2, retestState="aktiv", strongClose=True,
+                     pullbackZoneLow=98, pullbackZoneHigh=102,
+                     srZones=[{"type": "R", "low": 118, "high": 120, "touches": 3}])
+        out = self.enrich(item)
+        action = trade_action(out)
+        self.assertIn(action["action"], ("handeln", "warten", "kein Trade"))
+        alert = send_telegram.decision_alert(out, "2026-W53")
+        if alert:
+            first = alert["text"].splitlines()[0]
+            self.assertTrue(first.startswith("🟢") or first.startswith("🟡") or first.startswith("🔴"), first)
+            self.assertIn(action["label"], first)
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        modal = (ROOT / "modal.js").read_text(encoding="utf-8")
+        self.assertIn("function tradeAction(s)", app)
+        self.assertIn("Legacy, kein Plan", app)
+        self.assertIn("ACTION_GREEN_MAX_ATR_ABOVE_ZONE = 0.25", app)
+        self.assertIn("box.entryZoneLow", modal)
+        self.assertIn("Legacy, kein Plan", modal)
+        self.assertNotIn("const p1 = zones.b1Mid;", modal)
+        self.assertIn("box.stop", modal)
+        self.assertIn("tradeAction(s).green ? 'act-go'", app)
+
+    def test_surge_numeric_data_quality_blocks_plan(self):
+        today = datetime.now(timezone.utc).date().isoformat()
+        item = stock(
+            "SURG", 50, 2, anomalyLevel="Alarm", anomalyReasons=["Tag +6"],
+            volRatio=3.2, ret5d=12, avgVolume=2_000_000, dataQuality=40,
+            lastBarDate=today, rsi=55, sma50=45, rs3m=8,
+            setupState="ausbruch_bestaetigt",
+            decisionBox={"actionable": True, "decision": "Long-Setup", "setupState": "ausbruch_bestaetigt",
+                         "direction": "long", "entryZoneLow": 49, "entryZoneHigh": 51,
+                         "stop": 46, "targets": [{"price": 60, "kind": "structure"}], "blockers": []},
+        )
+        alert = send_telegram.surge_alert(item, today)
+        if alert is None:
+            # Quality points can suppress the whole surge card; the plan gate
+            # itself must still treat numeric 40 as too low.
+            self.assertLess(40, send_telegram.SURGE_PLAN_MIN_DATA_QUALITY)
+        else:
+            self.assertFalse(alert.get("actionable"))
+            self.assertNotIn("Plan aus Entscheidungsbox", alert["text"])
+            self.assertNotIn("Plan bei Rücksetzer", alert["text"])
+        fresh = send_telegram._data_fresh({"lastBarDate": "2020-01-01"})
+        self.assertFalse(fresh)
+
+    def test_long_stop_below_invalidation_for_long_boxes(self):
+        cases = [
+            stock("STP1", 100, 2, reclaimSma50=True, strongClose=True,
+                  buyZone1Low=96, buyZone1High=99, swingStructStop=98.5,
+                  srZones=[{"type": "R", "low": 112, "high": 114, "touches": 2}]),
+            stock("STP2", 98, 2, retestState="aktiv", strongClose=True,
+                  pullbackZoneLow=95, pullbackZoneHigh=100, swingStructStop=97.2,
+                  srZones=[{"type": "R", "low": 118, "high": 120, "touches": 3}]),
+            stock("STP3", 103, 2, volRatio=2.0, swingStructStop=101.5,
+                  srZones=[{"type": "R", "low": 100, "high": 102, "touches": 3}]),
+        ]
+        for item in cases:
+            out = self.enrich(item)
+            box = out["decisionBox"]
+            if box.get("direction") != "long":
+                continue
+            stop, inv, lo = box.get("stop"), box.get("invalidation"), box.get("entryZoneLow")
+            self.assertIsNotNone(stop, item["ticker"])
+            self.assertIsNotNone(inv, item["ticker"])
+            self.assertIsNotNone(lo, item["ticker"])
+            self.assertLess(stop, inv, (item["ticker"], stop, inv, lo))
+            self.assertLessEqual(inv, lo, (item["ticker"], inv, lo))
+        stored = json.loads((ROOT / "data.json").read_text(encoding="utf-8"))
+        violations = []
+        checked = 0
+        for raw in stored.get("stocks") or []:
+            out = self.enrich(raw)
+            box = out.get("decisionBox") or {}
+            if box.get("direction") != "long":
+                continue
+            checked += 1
+            stop, inv, lo = box.get("stop"), box.get("invalidation"), box.get("entryZoneLow")
+            if stop is None or inv is None or lo is None or not (stop < inv <= lo):
+                violations.append((raw.get("ticker"), stop, inv, lo))
+        self.assertGreater(checked, 0)
+        self.assertEqual(violations, [])
+
+    def test_confirmed_breakout_one_atr_above_hurdle_waits(self):
+        # Price 1 ATR above hurdle high 102 with ATR 2 => 104, retest band ends at 103.
+        closes = [100.0] * 40 + [101.0, 103.0, 104.0]
+        item = stock("BRK", 104, 2, volRatio=2.2, history=closes,
+                     srZones=[{"type": "R", "low": 100, "high": 102, "touches": 3}])
+        out = self.enrich(item, hist(closes))
+        self.assertEqual(out["setupState"], "ausbruch_bestaetigt")
+        box = out["decisionBox"]
+        self.assertAlmostEqual(box["entryZoneLow"], 102.0, places=2)
+        self.assertAlmostEqual(box["entryZoneHigh"], 103.0, places=2)
+        self.assertFalse(box["actionable"])
+        self.assertEqual(trade_action(out)["action"], "warten")
+        self.assertTrue(any("Limit in der Zone" in b for b in box["blockers"]), box["blockers"])
+
+    def test_partial_candle_is_not_confirmed(self):
+        session_now = datetime(2026, 12, 30, 16, 0, tzinfo=timezone.utc)  # 11:00 New York
+        closes = [100.0] * 30 + [101.5, 103.0]
+        item = stock("PART", 103, 2, volRatio=3.0, lastBarDate="2026-12-30",
+                     lastBarIncomplete=True, strongClose=True,
+                     srZones=[{"type": "R", "low": 100, "high": 102, "touches": 3}])
+        out = self.enrich(item, hist(closes, start="2026-11-16"), now=session_now)
+        self.assertTrue(out["lastBarIncomplete"])
+        self.assertNotEqual(out["setupState"], "ausbruch_bestaetigt")
+        self.assertNotEqual(out["decisionBox"]["confirmation"], "vorhanden")
+        self.assertFalse(out["decisionBox"]["actionable"])
+
+    def test_amzn_structure_halten_pullback_and_thursday_week(self):
+        # Snapshot from stored data.json AMZN, not invented prices.
+        amzn = stock(
+            "AMZN", 270.02, 5.36, rating="halten", status="Starker Aufwärtstrend",
+            sma50=258.9, sma200=252.12, sma50Rising=True, volRatio=0.7, strongClose=False,
+            lastBarDate="2026-12-31",
+            srZones=[
+                {"type": "R", "low": 274.0, "high": 278.56, "touches": 4, "age": 28},
+                {"type": "S", "low": 263.77, "high": 269.13, "touches": 3, "age": 20},
+            ],
+            weeklyZones=[{"type": "R", "price": 274.75}],
+        )
+        out = self.enrich(amzn, now=datetime(2027, 1, 1, tzinfo=timezone.utc))
+        zone = out.get("nearBreakoutZone") or {}
+        self.assertGreaterEqual(int(zone.get("touches") or 0), 2)
+        self.assertGreater(zone.get("low") or 0, 270.02)
+        self.assertNotEqual(out["setupState"], "ausbruch_bestaetigt")
+
+        pull = stock(
+            "HOLD", 100, 2, rating="halten", status="Starker Aufwärtstrend",
+            sma50=96, sma200=90, sma50Rising=True, strongClose=True,
+            pullbackZoneLow=98, pullbackZoneHigh=101,
+            srZones=[{"type": "R", "low": 112, "high": 114, "touches": 2}],
+        )
+        pulled = self.enrich(pull)
+        self.assertIn(pulled["setupState"], ("pullback_aktiv", "retest_watch"))
+
+        # Series ends on Thursday 2026-12-31. W-FRI keeps Mon-Thu together.
+        closes = [100 + i * 0.1 for i in range(130)]
+        frame = hist(closes, start="2026-07-01")
+        self.assertEqual(str(frame.index[-1])[:10], "2026-12-29")  # Tuesday? check below if needed
+        # Force a Thursday end by building an explicit index.
+        idx = pd.bdate_range("2026-06-01", "2026-12-31")
+        self.assertEqual(idx[-1].weekday(), 3)  # Thursday
+        vals = [100 + i * 0.05 for i in range(len(idx))]
+        thursday = pd.DataFrame(
+            {"Open": vals, "High": [v + 1 for v in vals], "Low": [v - 1 for v in vals],
+             "Close": vals, "Volume": [1_000_000] * len(vals)},
+            index=idx,
+        )
+        marked = self.enrich(stock("WEEK", vals[-1], 2, history=vals[-60:]), thursday)
+        self.assertEqual(marked.get("weeklyBasis") or (marked.get("decisionBox") or {}).get("weeklyBasis"), "W-FRI")
+        from decision_engine import _calendar_weekly_bars, _index_dates, _series
+        weekly_close, _, _ = _calendar_weekly_bars(_index_dates(thursday), _series(thursday, "Close"),
+                                                   _series(thursday, "High"), _series(thursday, "Low"))
+        # Last calendar week is Mon 2026-12-28 .. Thu 2026-12-31: 4 sessions, not a 5-bar block from series start.
+        self.assertEqual(len(weekly_close) >= 1, True)
+        last_week = thursday[thursday.index >= "2026-12-28"]
+        self.assertEqual(len(last_week), 4)
+        self.assertAlmostEqual(weekly_close[-1], float(last_week["Close"].iloc[-1]))
+
+    def test_unknown_currency_blocks_share_count(self):
+        item = stock("FXU", 100, 2, currency="JPY", reclaimSma50=True, strongClose=True,
+                     buyZone1Low=96, buyZone1High=99,
+                     srZones=[{"type": "R", "low": 112, "high": 114, "touches": 2}])
+        out = self.enrich(item)
+        self.assertIsNone(out["decisionBox"]["sharesPer100Risk"])
+        self.assertEqual(out["decisionBox"]["sharesBlockReason"], "Stückzahl nicht berechenbar")
+        krw = stock("FXK", 100, 2, currency="KRW", fxBlocked=True, fxToEur=None,
+                    reclaimSma50=True, strongClose=True, buyZone1Low=96, buyZone1High=99,
+                    srZones=[{"type": "R", "low": 112, "high": 114, "touches": 2}])
+        blocked = self.enrich(krw)
+        self.assertIsNone(blocked["decisionBox"]["sharesPer100Risk"])
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("return null;", app)
+        self.assertNotIn("return 1.0;\n    }", app.split("function currencyToEurFactor")[1][:500])
+
+    def test_exchange_calendars_2026_2027_fixed_list(self):
+        expected = {
+            "US": {
+                "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19",
+                "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+                "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18",
+                "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+            },
+            "KR": {
+                "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-03-02", "2026-05-01",
+                "2026-05-05", "2026-05-25", "2026-06-03", "2026-07-17", "2026-08-17", "2026-09-24",
+                "2026-09-25", "2026-10-05", "2026-10-09", "2026-12-25", "2026-12-31",
+                "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-03", "2027-05-05",
+                "2027-05-13", "2027-07-19", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16",
+                "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31",
+            },
+            "AU": {
+                "2026-01-01", "2026-01-26", "2026-04-03", "2026-04-06", "2026-06-08", "2026-12-25",
+                "2026-12-28",
+                "2027-01-01", "2027-01-26", "2027-03-26", "2027-03-29", "2027-06-14", "2027-12-27",
+                "2027-12-28",
+            },
+            "HK": {
+                "2026-01-01", "2026-02-17", "2026-02-18", "2026-02-19", "2026-04-03", "2026-04-06",
+                "2026-04-07", "2026-05-01", "2026-05-25", "2026-06-19", "2026-07-01", "2026-10-01",
+                "2026-10-19", "2026-12-25",
+                "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-26", "2027-03-29", "2027-04-05",
+                "2027-05-13", "2027-06-09", "2027-07-01", "2027-09-16", "2027-10-01", "2027-10-08",
+                "2027-12-27",
+            },
+        }
+        for market, days in expected.items():
+            self.assertEqual(MARKET_HOLIDAYS[market], days, market)
+        self.assertNotIn("2027-04-02", MARKET_HOLIDAYS["US"])
+        self.assertIn("2027-03-26", MARKET_HOLIDAYS["US"])
+        self.assertIn("2027-07-05", MARKET_HOLIDAYS["US"])
+        self.assertEqual(home_market_for_stock({"ticker": "005930.KS", "currency": "KRW"}), "KR")
+        self.assertEqual(home_market_for_stock({"ticker": "BHP.AX", "currency": "AUD"}), "AU")
+        self.assertEqual(home_market_for_stock({"ticker": "0700.HK", "currency": "HKD"}), "HK")
+        self.assertFalse(market_status("US", now=datetime(2027, 3, 26, tzinfo=timezone.utc))["open"])
+        self.assertFalse(market_status("US", now=datetime(2027, 7, 5, tzinfo=timezone.utc))["open"])
+        unknown = market_status("UNKNOWN", now=datetime(2026, 12, 30, tzinfo=timezone.utc))
+        self.assertTrue(unknown["calendarFallback"])
+        self.assertFalse(unknown["open"])
 
 
 if __name__ == "__main__":

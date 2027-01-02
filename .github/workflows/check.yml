@@ -11,19 +11,24 @@ on:
       - 'tests/**'
       - 'themes.json'
       - 'extra_tickers.txt'
+      - 'requirements-ci.txt'
       - '.github/workflows/*.yml'
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Test-Abhängigkeiten installieren
-        run: pip install requests pandas numpy yfinance
+        run: pip install -r requirements-ci.txt
       - name: Python Syntax (alle Module)
         run: python -m compileall -q .
       - name: Regressionstests
@@ -35,7 +40,7 @@ jobs:
           rc = 0
           for path in sorted(glob.glob('*.js')):
               rc |= subprocess.call(['node', '--check', path])
-          for html_path in ('index.html', 'slim.html'):
+          for html_path in ('index.html', 'slim.html', 'rueckblick.html'):
               html = open(html_path, encoding='utf-8').read()
               scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S)
               for i, script in enumerate(scripts):

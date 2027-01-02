@@ -11,9 +11,10 @@ on:
 permissions:
   contents: write
 
-# Gleiche Gruppe wie der Haupt-Workflow: beide laufen nie gleichzeitig und überschreiben sich nicht
+# Separate group: a news run must not cancel a waiting screener run.
+# Both still rebase before push so data.json writes do not silently drop.
 concurrency:
-  group: screener-update
+  group: screener-news
   cancel-in-progress: false
 
 jobs:
@@ -31,7 +32,7 @@ jobs:
           python-version: '3.11'
 
       - name: Abhängigkeit installieren
-        run: pip install requests
+        run: pip install requests==2.34.2
 
       - name: Telegram-Code Syntax (Pflicht, kein continue-on-error)
         run: python -m py_compile send_telegram.py channel_news.py

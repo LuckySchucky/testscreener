@@ -13,7 +13,8 @@ import math
 import os
 import re
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 # --- Named thresholds (all new decision thresholds live here) ---
 DECISION_SCHEMA_VERSION = 1
@@ -62,6 +63,15 @@ PIVOT_CLUSTER_TOL_PCT = 1.0
 # P1 (2027): home-market calendar/freshness and GEX flip validation.
 GEX_FLIP_MAX_DIST_PCT = 10
 MARKET_FRESH_MAX_CALENDAR_DAYS = DATA_STALE_CALENDAR_DAYS
+# P1 package: one action vocabulary, entry tolerance, breakout retest, stops.
+ACTION_GREEN_MAX_ATR_ABOVE_ZONE = 0.25
+BREAKOUT_RETEST_ATR = 0.5
+MULTI_TOUCH_RESISTANCE_MIN_TOUCHES = 2
+BARELY_BROKEN_PIVOT_MAX_ATR = 0.5
+VOLUME_SESSION_MIN_PROGRESS = 0.05
+FX_MAX_AGE_CALENDAR_DAYS = 5
+SHARE_CURRENCIES = ("EUR", "USD", "HKD", "KRW", "SEK")
+PULLBACK_HALTEN_MAX_DIST_PCT = 8.0
 MARKET_HOLIDAYS = {
     "DE": {"2026-01-01", "2026-04-03", "2026-04-06", "2026-05-01", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-31",
            "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-01", "2027-12-24", "2027-12-25", "2027-12-26", "2027-12-31"},
@@ -69,13 +79,39 @@ MARKET_HOLIDAYS = {
            "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-01", "2027-12-25", "2027-12-26"},
     "US": {"2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03",
            "2026-09-07", "2026-11-26", "2026-12-25",
-           "2027-01-01", "2027-01-18", "2027-02-15", "2027-04-02", "2027-05-31", "2027-06-18",
-           "2027-09-06", "2027-11-25", "2027-12-24"},
+           "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18",
+           "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"},
+    # KRX cash-market full closes 2026/2027. 2027-01-04 opens late; it is not a full close.
+    "KR": {"2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-03-02", "2026-05-01", "2026-05-05",
+           "2026-05-25", "2026-06-03", "2026-07-17", "2026-08-17", "2026-09-24", "2026-09-25", "2026-10-05",
+           "2026-10-09", "2026-12-25", "2026-12-31",
+           "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-03", "2027-05-05", "2027-05-13",
+           "2027-07-19", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-04", "2027-10-11",
+           "2027-12-27", "2027-12-31"},
+    # ASX cash-market full closes. Early closes stay trading days.
+    "AU": {"2026-01-01", "2026-01-26", "2026-04-03", "2026-04-06", "2026-06-08", "2026-12-25", "2026-12-28",
+           "2027-01-01", "2027-01-26", "2027-03-26", "2027-03-29", "2027-06-14", "2027-12-27", "2027-12-28"},
+    # HKEX securities-market full closes. Half days stay trading days.
+    "HK": {"2026-01-01", "2026-02-17", "2026-02-18", "2026-02-19", "2026-04-03", "2026-04-06", "2026-04-07",
+           "2026-05-01", "2026-05-25", "2026-06-19", "2026-07-01", "2026-10-01", "2026-10-19", "2026-12-25",
+           "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-26", "2027-03-29", "2027-04-05", "2027-05-13",
+           "2027-06-09", "2027-07-01", "2027-09-16", "2027-10-01", "2027-10-08", "2027-12-27"},
 }
 MARKET_SUFFIXES = {
     "DE": "DE", "F": "DE", "PA": "EU", "AS": "EU", "MI": "EU", "MC": "EU", "BR": "EU",
     "ST": "EU", "CO": "EU", "HE": "EU", "OL": "EU", "WA": "EU", "L": "EU", "IR": "EU",
     "LS": "EU", "VI": "EU", "SW": "EU", "PR": "EU",
+    "KS": "KR", "KQ": "KR", "AX": "AU", "HK": "HK",
+}
+# Local cash session used only to mark a running daily candle. Calendar `open`
+# stays the trading-day flag used by existing gates.
+MARKET_SESSIONS = {
+    "US": ("America/New_York", 9, 30, 16, 0),
+    "DE": ("Europe/Berlin", 9, 0, 17, 30),
+    "EU": ("Europe/Berlin", 9, 0, 17, 30),
+    "KR": ("Asia/Seoul", 9, 0, 15, 30),
+    "AU": ("Australia/Sydney", 10, 0, 16, 0),
+    "HK": ("Asia/Hong_Kong", 9, 30, 16, 0),
 }
 
 SETUP_LABELS = {
@@ -632,8 +668,28 @@ def _candidate_hurdles(stock, hist, ema_info):
             and zone.get("sourceRank", 9) <= 1
         )
 
+    def _barely_broken_pivot(zone):
+        return bool(
+            atr and str(zone.get("source") or "").startswith("Pivot")
+            and zone["high"] < price
+            and (price - zone["high"]) <= BARELY_BROKEN_PIVOT_MAX_ATR * atr
+        )
+
+    # P1: an unbroken resistance with several touches beats a pivot that
+    # price has only barely cleared. A farther just-broken pivot can still
+    # stay the confirmation hurdle when no such resistance sits above price.
+    multi_touch_above = [
+        z for z in candidates
+        if z.get("low") is not None and z["low"] > price
+        and int(z.get("touches") or 0) >= MULTI_TOUCH_RESISTANCE_MIN_TOUCHES
+        and z.get("sourceRank", 9) == 0
+    ]
+    barely_broken_pivot = any(_barely_broken_pivot(z) for z in candidates)
+    prefer_unbroken_resistance = bool(multi_touch_above and barely_broken_pivot)
+
     candidates.sort(key=lambda z: (
-        0 if _just_broken(z) else 1,
+        0 if (prefer_unbroken_resistance and z in multi_touch_above) else 1,
+        0 if _just_broken(z) and not prefer_unbroken_resistance else 1,
         z.get("sourceRank", 9), 0 if z["high"] > price else 1,
         abs(z["low"] - price), -z["touches"],
         z["widthAtr"] if z["widthAtr"] is not None else 99,
@@ -685,6 +741,69 @@ def _support_candidates(stock, hist, ema_info):
     return deduped[:6]
 
 
+def _parse_day(value):
+    try:
+        return datetime.strptime(str(value)[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+
+
+def _week_friday(day):
+    return day + timedelta(days=(4 - day.weekday()) % 7)
+
+
+def _calendar_weekly_bars(dates, closes, highs, lows):
+    """Group daily bars into calendar weeks ending Friday."""
+    if not dates or len(dates) != len(closes):
+        return [], [], []
+    buckets = []
+    current_key = None
+    bucket = []
+    for idx, raw in enumerate(dates):
+        day = _parse_day(raw)
+        if day is None or idx >= len(closes):
+            continue
+        key = _week_friday(day)
+        high = highs[idx] if idx < len(highs) else closes[idx]
+        low = lows[idx] if idx < len(lows) else closes[idx]
+        if current_key is None:
+            current_key = key
+        if key != current_key:
+            buckets.append(bucket)
+            bucket = []
+            current_key = key
+        bucket.append((closes[idx], high, low))
+    if bucket:
+        buckets.append(bucket)
+    weekly_close = [item[-1][0] for item in buckets if item]
+    weekly_high = [max(row[1] for row in item) for item in buckets if item]
+    weekly_low = [min(row[2] for row in item) for item in buckets if item]
+    return weekly_close, weekly_high, weekly_low
+
+
+def _calendar_monthly_closes(dates, closes):
+    if not dates or len(dates) != len(closes):
+        return []
+    buckets = []
+    current_key = None
+    last = None
+    for idx, raw in enumerate(dates):
+        day = _parse_day(raw)
+        if day is None:
+            continue
+        key = (day.year, day.month)
+        if current_key is None:
+            current_key = key
+        if key != current_key:
+            if last is not None:
+                buckets.append(last)
+            current_key = key
+        last = closes[idx]
+    if last is not None:
+        buckets.append(last)
+    return buckets
+
+
 def _weekly_monthly_marks(stock, hist):
     price = _num(stock.get("price")) or 0
     closes, highs, lows = _series(hist, "Close"), _series(hist, "High"), _series(hist, "Low")
@@ -695,14 +814,12 @@ def _weekly_monthly_marks(stock, hist):
         result["longTermMarks"] = [{"type": z.get("type"), "price": z.get("price"),
                                     "distPct": z.get("distPct"), "source": "Wochenzone"} for z in weekly]
         return result
-    # Five trading days approximate one week; 21 approximate one month.  This
-    # avoids a pandas dependency in the pure decision layer.
-    def resample(values, block, fn):
-        return [fn(values[i:i + block]) for i in range(0, len(values), block) if values[i:i + block]]
-    weekly_close = resample(closes, 5, lambda x: x[-1])
-    weekly_high = resample(highs or closes, 5, max)
-    weekly_low = resample(lows or closes, 5, min)
-    monthly_close = resample(closes, 21, lambda x: x[-1])
+    # Calendar weeks end on Friday (W-FRI). Five-bar blocks from series start
+    # are not weeks: a Thursday-ending series would mix Friday and Monday.
+    dates = _index_dates(hist)
+    weekly_close, weekly_high, weekly_low = _calendar_weekly_bars(dates, closes, highs or closes, lows or closes)
+    result["weeklyBasis"] = "W-FRI" if weekly_close else None
+    monthly_close = _calendar_monthly_closes(dates, closes)
     if len(weekly_close) >= 30:
         recent_lows = weekly_low[-12:]
         higher_lows = len(recent_lows) >= 8 and min(recent_lows[-4:]) > min(recent_lows[:4])
@@ -845,19 +962,31 @@ def _crv(entry, stop, target, direction=1):
 
 
 def home_market_for_stock(stock):
-    """Home market (DE/EU/US) from explicit market, ticker suffix or currency."""
+    """Home market from explicit market, ticker suffix or currency.
+
+    .KS/.KQ, .AX and .HK use their own calendars. Other non-mapped suffixes
+    are marked UNKNOWN instead of silently using the US calendar.
+    """
     explicit = str(stock.get("homeMarket") or stock.get("market") or "").upper()
-    if explicit in ("DE", "EU", "US"):
+    if explicit in MARKET_HOLIDAYS or explicit == "UNKNOWN":
         return explicit
     ticker = str(stock.get("ticker") or "").upper()
     if "." in ticker:
         suffix = ticker.rsplit(".", 1)[-1]
         if suffix in MARKET_SUFFIXES:
             return MARKET_SUFFIXES[suffix]
-        if suffix in ("HK", "T", "KS", "KQ", "AX", "TO", "V"):
-            return "US"  # non-European listing: US calendar is the fallback gate
+        if suffix in ("T", "TO", "V"):
+            return "UNKNOWN"
     currency = str(stock.get("currency") or "").upper()
     if currency == "EUR":
+        return "EU"
+    if currency == "KRW":
+        return "KR"
+    if currency == "HKD":
+        return "HK"
+    if currency == "AUD":
+        return "AU"
+    if currency == "SEK":
         return "EU"
     return "US"
 
@@ -865,15 +994,147 @@ def home_market_for_stock(stock):
 def market_status(market, now=None):
     """Trading-day calendar check (weekend/holiday); intraday hours are not gated."""
     moment = now or datetime.now(timezone.utc)
-    day = moment.date() if hasattr(moment, "date") else datetime.now(timezone.utc).date()
+    if getattr(moment, "tzinfo", None) is None and hasattr(moment, "replace"):
+        moment = moment.replace(tzinfo=timezone.utc)
     market = str(market or "US").upper()
+    # Trading-day checks keep the calendar date of the supplied timestamp.
+    # Session-open checks convert to the exchange timezone separately.
+    day = moment.date() if hasattr(moment, "date") else datetime.now(timezone.utc).date()
+    calendar_known = market in MARKET_HOLIDAYS
     is_holiday = day.isoformat() in MARKET_HOLIDAYS.get(market, set())
     is_weekend = day.weekday() >= 5
+    trading_day = bool(calendar_known and not is_weekend and not is_holiday)
+    reason = "Kalender unbekannt" if not calendar_known else (
+        "Wochenende" if is_weekend else ("Feiertag" if is_holiday else "Handelstag")
+    )
     return {
         "market": market, "date": day.isoformat(),
-        "open": bool(not is_weekend and not is_holiday),
-        "reason": "Wochenende" if is_weekend else ("Feiertag" if is_holiday else "Handelstag"),
+        "open": trading_day,
+        "reason": reason,
+        "calendarKnown": calendar_known,
+        "calendarFallback": not calendar_known,
     }
+
+
+def market_session_state(market, now=None):
+    """Whether the cash session is open right now, plus elapsed session fraction."""
+    moment = now or datetime.now(timezone.utc)
+    if getattr(moment, "tzinfo", None) is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    status = market_status(market, now=moment)
+    session = MARKET_SESSIONS.get(str(market or "").upper())
+    if not session or not status["open"]:
+        return {"sessionOpen": False, "progress": 1.0 if status["open"] else 0.0,
+                "localDate": status["date"], "calendarKnown": status["calendarKnown"]}
+    tz_name, oh, om, ch, cm = session
+    local = moment.astimezone(ZoneInfo(tz_name))
+    start = local.replace(hour=oh, minute=om, second=0, microsecond=0)
+    end = local.replace(hour=ch, minute=cm, second=0, microsecond=0)
+    if local < start or local >= end:
+        return {"sessionOpen": False, "progress": 1.0 if local >= end else 0.0,
+                "localDate": local.date().isoformat(), "calendarKnown": True}
+    span = max((end - start).total_seconds(), 1.0)
+    progress = min(1.0, max(0.0, (local - start).total_seconds() / span))
+    return {"sessionOpen": True, "progress": progress,
+            "localDate": local.date().isoformat(), "calendarKnown": True}
+
+
+def last_bar_is_incomplete(stock, now=None):
+    """Running daily candle while the home-market cash session is still open."""
+    if stock.get("lastBarIncomplete") is True:
+        return True
+    if stock.get("lastBarIncomplete") is False and stock.get("lastBarDate"):
+        # Explicit completed mark from score_stock wins when the session flag was computed.
+        session = market_session_state(home_market_for_stock(stock), now=now)
+        last_bar = str(stock.get("lastBarDate") or "")[:10]
+        return bool(session["sessionOpen"] and last_bar and last_bar == session["localDate"])
+    session = market_session_state(home_market_for_stock(stock), now=now)
+    last_bar = str(stock.get("lastBarDate") or "")[:10]
+    return bool(session["sessionOpen"] and last_bar and last_bar == session["localDate"])
+
+
+def trade_action(stock):
+    """Single action vocabulary for Telegram, alerts, table and modal.
+
+    handeln only when the decision box is actionable. Green only when that
+    is true and price is inside the entry zone or at most
+    ACTION_GREEN_MAX_ATR_ABOVE_ZONE ATR above it. Missing decisionBox is
+    Legacy and never a plan.
+    """
+    stock = stock or {}
+    box = stock.get("decisionBox") if isinstance(stock.get("decisionBox"), dict) else None
+    if not box:
+        return {
+            "action": "kein Trade",
+            "label": "Legacy, kein Plan",
+            "green": False,
+            "legacy": True,
+            "reason": "Keine decisionBox",
+        }
+    state = str(box.get("setupState") or stock.get("setupState") or "")
+    decision = str(box.get("decision") or "")
+    price = _num(stock.get("price"))
+    atr = _num(stock.get("atr14")) or 0.0
+    lo, hi = _num(box.get("entryZoneLow")), _num(box.get("entryZoneHigh"))
+    direction = str(box.get("direction") or "long")
+    in_or_near = False
+    if price is not None and lo is not None and hi is not None:
+        if direction == "short":
+            floor = lo - ACTION_GREEN_MAX_ATR_ABOVE_ZONE * atr
+            in_or_near = floor <= price <= hi
+        else:
+            cap = hi + ACTION_GREEN_MAX_ATR_ABOVE_ZONE * atr
+            in_or_near = lo <= price <= cap
+    if state in ("extended", "fehlausbruch") or decision.startswith("Kein Trade"):
+        action = "kein Trade"
+    elif box.get("actionable") and not (box.get("blockers") or []):
+        action = "handeln"
+    else:
+        action = "warten"
+    green = bool(action == "handeln" and box.get("actionable") and in_or_near)
+    label = {"handeln": "Handeln", "warten": "Warten", "kein Trade": "Kein Trade"}[action]
+    return {
+        "action": action,
+        "label": label,
+        "green": green,
+        "legacy": False,
+        "reason": decision or label,
+    }
+
+
+def long_stop_below_invalidation(entry_low, invalidation, swing_stop, atr):
+    """Long invariant: stop < invalidation <= entry_low.
+
+    stop = min(swingStructStop, entry_low - buffer), then forced strictly
+    below invalidation when a buffer is available.
+    """
+    entry_low = _num(entry_low)
+    invalidation = _num(invalidation)
+    swing_stop = _num(swing_stop)
+    atr = _num(atr) or 0.0
+    if entry_low is None:
+        return None, invalidation
+    if invalidation is None or invalidation > entry_low:
+        invalidation = entry_low
+    buffer = STOP_STRUCTURE_BUFFER_ATR * atr if atr else 0.0
+    candidates = []
+    if swing_stop is not None:
+        candidates.append(swing_stop)
+    if buffer:
+        candidates.append(entry_low - buffer)
+    stop = min(candidates) if candidates else None
+    if stop is not None and invalidation is not None and stop >= invalidation:
+        stop = invalidation - (buffer if buffer else max(abs(invalidation) * 0.001, 0.01))
+    return stop, invalidation
+
+
+def shares_blocked_reason(stock):
+    currency = str((stock or {}).get("currency") or "").upper()
+    if currency not in SHARE_CURRENCIES:
+        return "Stückzahl nicht berechenbar"
+    if currency != "EUR" and (stock or {}).get("fxToEur") is None and (stock or {}).get("fxBlocked"):
+        return "Stückzahl nicht berechenbar"
+    return None
 
 
 def build_data_freshness_by_market(results, now=None):
@@ -904,12 +1165,41 @@ def build_data_freshness_by_market(results, now=None):
     return output
 
 
+def _halten_intact_trend(stock):
+    """Intact uptrend that can host a pullback even when rating is halten."""
+    status = str(stock.get("status") or "")
+    price = _num(stock.get("price"))
+    sma50 = _num(stock.get("sma50"))
+    sma200 = _num(stock.get("sma200"))
+    if status in ("Klarer Abwärtstrend", "Korrektur / Abwärtstrend"):
+        return False
+    if status in ("Starker Aufwärtstrend", "Gesunder Rücksetzer", "Erster Ausbruch", "Trend-Fortsetzung"):
+        return True
+    if price and sma50 and price > sma50 and (sma200 is None or price > sma200) and stock.get("sma50Rising"):
+        return True
+    return False
+
+
+def _halten_pullback_active(stock, price):
+    if str(stock.get("rating") or "") != "halten" or not _halten_intact_trend(stock):
+        return False
+    lo = _num(stock.get("pullbackZoneLow"))
+    hi = _num(stock.get("pullbackZoneHigh"))
+    if lo and hi and lo <= price <= hi:
+        return True
+    return False
+
+
 def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=None):
     """Add setup state, structure fields and decisionBox to one stock dict."""
     price = _num(stock.get("price")) or 0
     atr = _num(stock.get("atr14")) or 0
     closes = _series(hist, "Close")
     volumes = _series(hist, "Volume")
+    incomplete_bar = last_bar_is_incomplete(stock, now=now)
+    stock["lastBarIncomplete"] = bool(incomplete_bar)
+    confirm_closes = closes[:-1] if incomplete_bar and len(closes) >= 2 else closes
+    confirm_volumes = volumes[:-1] if incomplete_bar and len(volumes) >= 2 else volumes
     ema_info = compute_ema_levels(stock, hist)
     hurdles = _candidate_hurdles(stock, hist, ema_info)
     supports = _support_candidates(stock, hist, ema_info)
@@ -938,6 +1228,7 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     stock["hurdleSourceRank"] = hurdle.get("sourceRank") if hurdle else None
     stock["nearSupportZone"] = support
     stock["weeklyBottom"] = longterm["weeklyBottom"]
+    stock["weeklyBasis"] = longterm.get("weeklyBasis")
     stock["longTermMarks"] = longterm["longTermMarks"]
     stock["longTermRegime"] = longterm["longTermRegime"]
     stock["longTermNote"] = longterm["longTermNote"]
@@ -964,23 +1255,31 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
             stock["pullbackZoneLow"] = support["low"]
             stock["pullbackZoneHigh"] = support["high"]
 
-    vol_ratio = _num(stock.get("volRatio")) or 0
+    vol_ratio = _num(stock.get("volRatioCompleted") if incomplete_bar else stock.get("volRatio")) or 0
+    if incomplete_bar and stock.get("volRatioCompleted") is None and confirm_volumes and len(confirm_volumes) >= 2:
+        avg_vol = sum(confirm_volumes[-21:-1]) / max(1, len(confirm_volumes[-21:-1]))
+        vol_ratio = (confirm_volumes[-1] / avg_vol) if avg_vol else 0
     breakout_state = None
+    confirm_price = confirm_closes[-1] if incomplete_bar and confirm_closes else price
     if hurdle:
-        if price < hurdle["low"]:
+        if confirm_price < hurdle["low"]:
             breakout_state = "vor_huerde"
-        elif price <= hurdle["high"]:
+        elif confirm_price <= hurdle["high"]:
             breakout_state = "ausbruch_unbestaetigt"
         else:
-            recent_closes = closes[-BREAKOUT_CONFIRM_CLOSES:] if closes else [price]
-            confirmed = bool(vol_ratio >= BREAKOUT_VOLUME_RATIO_MIN or (len(recent_closes) >= 2 and all(x > hurdle["high"] for x in recent_closes)))
+            recent_closes = confirm_closes[-BREAKOUT_CONFIRM_CLOSES:] if confirm_closes else [confirm_price]
+            # A running daily candle never confirms a breakout.
+            confirmed = (not incomplete_bar) and bool(
+                vol_ratio >= BREAKOUT_VOLUME_RATIO_MIN
+                or (len(recent_closes) >= 2 and all(x > hurdle["high"] for x in recent_closes))
+            )
             breakout_state = "ausbruch_bestaetigt" if confirmed else "ausbruch_unbestaetigt"
-        if closes and len(closes) >= 6 and max(closes[-6:-1]) > hurdle["high"] and price < hurdle["low"]:
+        if confirm_closes and len(confirm_closes) >= 6 and max(confirm_closes[-6:-1]) > hurdle["high"] and confirm_price < hurdle["low"]:
             breakout_state = "fehlausbruch"
 
     if stock.get("isShortCandidate"):
         state = "failed_reclaim_short" if stock.get("shortSetup") == "Failed-Reclaim-Short" else "short_kandidat"
-    elif stock.get("retestState") == "aktiv":
+    elif stock.get("retestState") == "aktiv" or _halten_pullback_active(stock, price):
         state = "pullback_aktiv"
     elif gap_pullback and rsi >= EXTENDED_RSI_MIN:
         state = "extended"
@@ -1021,7 +1320,7 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         state = "bodenbildung"
     elif stock.get("buildupLevel") in ("Aufgeladen", "Aufbau"):
         state = "box_ausbruch_watch"
-    elif pullback_zone and (gap_pullback or stock.get("roleReversal") or stock.get("retestState") == "wartend"):
+    elif pullback_zone and (gap_pullback or stock.get("roleReversal") or stock.get("retestState") == "wartend" or _halten_intact_trend(stock)):
         state = "retest_watch"
     elif stock.get("retestState") == "wartend":
         state = "retest_watch"
@@ -1056,7 +1355,10 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         entry_ref = (entry_low + entry_high) / 2 if entry_low and entry_high else price
         invalidation = entry_low
         stop = entry_low - STOP_STRUCTURE_BUFFER_ATR * atr if entry_low and atr else _num(stock.get("swingStructStop"))
-        confirmation = "vorhanden" if state == "pullback_aktiv" and stock.get("strongClose") else "fehlt: starker Schluss nach Zonentest"
+        strong = stock.get("strongCloseCompleted") if incomplete_bar else stock.get("strongClose")
+        confirmation = "vorhanden" if state == "pullback_aktiv" and strong and not incomplete_bar else (
+            "fehlt: laufende Tageskerze" if incomplete_bar else "fehlt: starker Schluss nach Zonentest"
+        )
         trigger = "Starker Schluss nach Test der Pullback-Zone"
         conversion = trigger
     elif state == "rueckeroberung":
@@ -1077,10 +1379,14 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         invalidation = hurdle["low"]
         stop = hurdle["low"] - STOP_STRUCTURE_BUFFER_ATR * atr if atr else None
         if state == "ausbruch_bestaetigt":
-            entry_low = entry_high = entry_ref = price
-            confirmation = "vorhanden"
-            trigger = "Ausbruch bestätigt; Pullback an Hürde bevorzugen"
-            conversion = "Pullback hält über Hürde"
+            # Confirmed breakout is not a market-price chase. Entry is the
+            # hurdle top through a 0.5 ATR retest band; price above that waits.
+            entry_low = hurdle["high"]
+            entry_high = hurdle["high"] + BREAKOUT_RETEST_ATR * atr if atr else hurdle["high"]
+            entry_ref = (entry_low + entry_high) / 2.0
+            confirmation = "fehlt: laufende Tageskerze" if incomplete_bar else "vorhanden"
+            trigger = "Ausbruch bestätigt; Einstieg nur im Retest Hürdenoberkante bis +0,5 ATR"
+            conversion = "Retest hält über Hürdenoberkante"
         elif state == "ausbruch_unbestaetigt":
             confirmation = "fehlt: Tagesschluss und Volumenbestätigung"
             conversion = trigger
@@ -1103,7 +1409,10 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     if state == "extended":
         confirmation = "fehlt: Pullback an Struktur und starker Schluss"
     elif state == "rueckeroberung":
-        confirmation = "vorhanden" if stock.get("strongClose") else "fehlt: starker Schluss nach Rückeroberung"
+        strong = stock.get("strongCloseCompleted") if incomplete_bar else stock.get("strongClose")
+        confirmation = "vorhanden" if strong and not incomplete_bar else (
+            "fehlt: laufende Tageskerze" if incomplete_bar else "fehlt: starker Schluss nach Rückeroberung"
+        )
     elif confirmation == "fehlt":
         confirmation = "fehlt: klare Struktur und Bestätigung"
     # Invalidation stays at the structure; the risk stop is widened to the
@@ -1112,6 +1421,26 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         stop = entry_ref - STOP_MIN_ATR * atr
     if direction < 0 and entry_ref and stop and atr and stop - entry_ref < STOP_MIN_ATR * atr:
         stop = entry_ref + STOP_MIN_ATR * atr
+    if direction > 0 and entry_low is None:
+        # A long box without a zone still needs stop < invalidation <= entry_low.
+        # Use the stored swing structure; do not invent a market-price entry.
+        swing = _num(stock.get("swingStructStop"))
+        if swing and atr:
+            invalidation = swing
+            entry_low = swing + STOP_STRUCTURE_BUFFER_ATR * atr
+            entry_high = entry_low
+            entry_ref = entry_low
+            stop = swing - STOP_STRUCTURE_BUFFER_ATR * atr
+    if direction > 0:
+        stop, invalidation = long_stop_below_invalidation(
+            entry_low, invalidation, stock.get("swingStructStop"), atr
+        )
+        # Minimum distance is measured again after the structural clamp so a
+        # widened stop cannot climb back through the invalidation.
+        if entry_ref and stop and atr and entry_ref - stop < STOP_MIN_ATR * atr:
+            stop = entry_ref - STOP_MIN_ATR * atr
+        if stop is not None and invalidation is not None and stop >= invalidation:
+            stop = invalidation - (STOP_STRUCTURE_BUFFER_ATR * atr if atr else 0.01)
     ladder = _target_ladder(stock, entry_ref or price, direction=direction)
     structure_targets = [x for x in ladder if not x["isContextOnly"]]
     crv1_raw = _crv(entry_ref, stop, structure_targets[0]["price"], direction) if structure_targets else None
@@ -1126,8 +1455,13 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
     worse_entry = None
     if entry_ref and price:
         worse_entry = max(entry_ref, price) if direction > 0 else min(entry_ref, price)
-    shares_worse = int(100 // abs(worse_entry - stop)) if worse_entry and stop and abs(worse_entry - stop) > 0 else None
-    shares_at_price = int(100 // abs(price - stop)) if price and stop and abs(price - stop) > 0 else None
+    share_block = shares_blocked_reason(stock)
+    shares_worse = None if share_block else (
+        int(100 // abs(worse_entry - stop)) if worse_entry and stop and abs(worse_entry - stop) > 0 else None
+    )
+    shares_at_price = None if share_block else (
+        int(100 // abs(price - stop)) if price and stop and abs(price - stop) > 0 else None
+    )
     stop_dist_atr = abs(entry_ref - stop) / atr if entry_ref and stop and atr else None
     stop_dist_pct = abs(entry_ref - stop) / entry_ref * 100 if entry_ref and stop else None
 
@@ -1177,8 +1511,16 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
             blockers.append("Kurs über Einstiegszone: warten, Limit in der Zone")
         elif price < entry_low:
             blockers.append("Kurs unter Einstiegszone: warten, Limit in der Zone")
-    if state == "ausbruch_bestaetigt" and hurdle and price > hurdle["high"] + 1.5 * atr:
-        blockers.append("Ausbruch bereits zu weit gelaufen: Pullback abwarten")
+    if state == "ausbruch_bestaetigt" and entry_low and entry_high:
+        if price > entry_high:
+            blockers.append("Kurs über Einstiegszone: warten, Limit in der Zone")
+        elif price < entry_low:
+            blockers.append("Kurs unter Einstiegszone: warten, Limit in der Zone")
+    if incomplete_bar:
+        blockers.append("Laufende Tageskerze: Bestätigung erst nach Schluss")
+        warnings.append("Tageskerze noch unvollständig, solange der Heimatmarkt offen ist")
+    if share_block:
+        warnings.append(share_block)
     stale_buy_zone = bool(_num(stock.get("buyZone1High")) and price > _num(stock["buyZone1High"]) * 1.15)
     if stale_buy_zone:
         warnings.append("Legacy-Kaufzone veraltet/weit unter Kurs: Entscheidungsbox nutzt Struktur statt alter Zone")
@@ -1193,7 +1535,9 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
             "Struktur-Ziel 1 liegt über dem Analysten-Hoch: nur als Struktur-Szenario gekennzeichnet, kein Analystenziel"
         )
 
-    if not mkt_status["open"]:
+    if not mkt_status.get("calendarKnown"):
+        blockers.append(f"Börsenkalender unbekannt ({home_market}): kein stiller US-Fallback")
+    elif not mkt_status["open"]:
         blockers.append(f"Heimatmarkt geschlossen ({home_market}: {mkt_status['reason']})")
     actionable_states = {"ausbruch_bestaetigt", "pullback_aktiv", "rueckeroberung", "short_kandidat", "failed_reclaim_short"}
     actionable = bool(state in actionable_states and not blockers)
@@ -1207,6 +1551,8 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         decision = "Warten – Limit in der Zone"
     elif state == "fehlausbruch":
         decision = "Kein Trade – Fehlausbruch"
+    elif state == "ausbruch_bestaetigt" and any("Limit in der Zone" in b for b in blockers):
+        decision = "Warten – Limit in der Zone"
     else:
         decision = "Beobachten"
 
@@ -1271,7 +1617,17 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         "warnings": warnings,
         "legacyBuyZoneStale": stale_buy_zone,
         "note": "Paper-/Beobachtungslogik, kein bewiesener Edge und kein Anlagerat.",
+        "sharesBlockReason": share_block,
+        "lastBarIncomplete": bool(incomplete_bar),
     }
+    action = trade_action(stock)
+    stock["tradeAction"] = action["action"]
+    stock["tradeActionLabel"] = action["label"]
+    stock["tradeActionGreen"] = action["green"]
+    stock["decisionBox"]["tradeAction"] = action["action"]
+    stock["decisionBox"]["tradeActionLabel"] = action["label"]
+    stock["decisionBox"]["tradeActionGreen"] = action["green"]
+    stock["decisionBox"]["legacyPlan"] = False
     # P0: Legacy-Huerdenfelder aus der Decision-Engine fuellen/markieren,
     # damit hurdleState nie dem setupState widerspricht.
     stock["hurdleStateLegacy"] = stock.get("hurdleState")

@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 import requests
 from urllib.parse import quote
 
+from decision_engine import trade_action
+
 DATA_FILE = "data.json"
 ALERTS_FILE = "alerts.json"
 SENT_FILE = "telegram_sent.json"
@@ -51,6 +53,8 @@ A_SETUP_STATES = {"ausbruch_bestaetigt", "rueckeroberung"}
 A_SETUP_MIN_CRV = 2.0
 A_SETUP_MIN_DATA_QUALITY = 80
 A_SETUP_MAX_DATA_AGE_DAYS = 5
+SURGE_PLAN_MIN_DATA_QUALITY = 80
+SURGE_PLAN_MAX_DATA_AGE_DAYS = A_SETUP_MAX_DATA_AGE_DAYS
 A_SETUP_MIN_EARNINGS_DAYS = 5
 # B-Digest (Aufgeladen) gatekeeper thresholds.
 B_DIGEST_MAX_DIST_PIVOT_PCT = 3.0
@@ -177,6 +181,17 @@ def foot(extra=""):
 
 def join(parts):
     return "\n\n".join(p for p in parts if p)
+
+
+def action_line(s):
+    """First line of every signal: Handeln / Warten / Kein Trade."""
+    action = trade_action(s)
+    mark = "🟢" if action.get("green") else ("🔴" if action.get("action") == "kein Trade" else "🟡")
+    return f"{mark} <b>{e(action.get('label') or 'Warten')}</b>"
+
+
+def with_action(s, parts):
+    return [action_line(s)] + list(parts)
 
 
 
@@ -352,32 +367,41 @@ def surge_alert(s, today):
     rsi = s.get("rsi") or (s.get("indicators") or {}).get("rsi")
     earnings_days = d
     neg_hard = bool((s.get("catalystAssessment") or {}).get("negativeHard"))
-    dq = s.get("dataQuality") or {}
-    dq_score = dq.get("score") if isinstance(dq, dict) else None
-    is_fresh = bool(dq.get("isFresh", True)) if isinstance(dq, dict) else True
+    # dataQuality is a number in data.json, not an object with score/isFresh.
+    dq_score = num(s.get("dataQuality"))
+    is_fresh = _data_fresh(s)
+    action = trade_action(s)
 
     can_plan = (
         bool(p)
         and bool(atr)
-        and grade == "🟢"
-        and setup_state in ("ausbruch_bestaetigt", "rueckeroberung")
+        and action.get("action") == "handeln"
+        and action.get("green")
         and not neg_hard
         and is_fresh
-        and (dq_score is None or dq_score >= 80)
+        and dq_score is not None
+        and dq_score >= SURGE_PLAN_MIN_DATA_QUALITY
         and (earnings_days is None or earnings_days > 5)
         and (rsi is None or rsi < 72)
+        and not s.get("lastBarIncomplete")
     )
 
-    if can_plan:
-        lo, hi = p - 1.0 * atr, p - 0.5 * atr
-        stop = lo - 0.5 * atr
-        target = (lo + hi) / 2.0 + 2.0 * ((lo + hi) / 2.0 - stop)
-        rows = plan_rows(lo, hi, stop, target, cur)
+    box = s.get("decisionBox") if isinstance(s.get("decisionBox"), dict) else None
+    if can_plan and box:
+        lo, hi = num(box.get("entryZoneLow")), num(box.get("entryZoneHigh"))
+        stop = num(box.get("stop"))
+        targets = [t for t in (box.get("targets") or []) if isinstance(t, dict) and num(t.get("price")) is not None]
+        target = num(targets[0].get("price")) if targets else None
+        rows = plan_rows(lo, hi, stop, target, cur) if None not in (lo, hi, stop, target) else []
         if rows:
-            parts.append("<b>Plan bei Rücksetzer</b>\n" + pre(rows))
-            parts.append(f"⛔ Ungültig unter {e(px(stop))} (Schlusskurs) oder wenn der Anstieg ohne Volumen ausläuft")
+            parts.append("<b>Plan aus Entscheidungsbox</b>\n" + pre(rows))
+            parts.append(f"⛔ Ungültig unter {e(px(stop))} (Schlusskurs)")
+        else:
+            parts.append("ℹ️ Kein direkter Einstiegsplan (Entscheidungsbox ohne vollständigen Plan)")
+    elif not box:
+        parts.append("ℹ️ Legacy, kein Plan")
     else:
-        parts.append("ℹ️ Kein direkter Einstiegsplan (Überhitzung/Gatekeeper aktiv — nur Beobachtung)")
+        parts.append("ℹ️ Kein direkter Einstiegsplan (nur Beobachtung)")
 
     det = []
     if theme_eff:
@@ -401,11 +425,11 @@ def surge_alert(s, today):
         det.append("📜 " + h)
 
     parts += [details(det), foot()]
-    prio = 30 + q.pts * 2 + (3 if grade == "🟢" else 0) - (15 if not can_plan else 0)
+    prio = 30 + q.pts * 2 + (3 if action.get("green") else 0) - (15 if not can_plan else 0)
     return {
         "key": f"surge|{s['ticker']}|{today}",
         "prio": prio,
-        "text": join(parts),
+        "text": join(with_action(s, parts)),
         "stock": s,
         "kind": "surge",
         "actionable": can_plan,
@@ -450,15 +474,31 @@ def swing_alert(s, week):
     analyst_high = num(s.get("targetHigh"))
     if target and analyst_high and target > analyst_high:
         target = analyst_high
+    box = s.get("decisionBox") if isinstance(s.get("decisionBox"), dict) else None
+    action = trade_action(s)
+    if action.get("green"):
+        grade, verdict = "🟢", "Handeln nur laut Entscheidungsbox"
+    elif not box:
+        grade, verdict = "🟡", "Legacy, kein Plan"
+    else:
+        grade, verdict = "🟡", action.get("label") or "Warten"
     parts = [head("🎯", "SWING-SETUP", s, p, cur), vtext(verdict, grade),
              f"📊 {e(s.get('setuplabel') or 'Setup')} · Tech <b>{de(tech, 0)}</b> · Funda <b>{de(s.get('fundascore'), 0)}</b> · RSI <b>{de(rsi, 0)}</b>",
              qline(q)]
-    rows = plan_rows(zlo, zhi, stop, target, cur) if target else []
-    if rows:
-        parts.append("<b>Plan</b>\n" + pre(rows))
+    if box and action.get("action") == "handeln":
+        blo, bhi, bstop = num(box.get("entryZoneLow")), num(box.get("entryZoneHigh")), num(box.get("stop"))
+        targets = [t for t in (box.get("targets") or []) if isinstance(t, dict) and num(t.get("price")) is not None]
+        btarget = num(targets[0].get("price")) if targets else None
+        rows = plan_rows(blo, bhi, bstop, btarget, cur) if None not in (blo, bhi, bstop, btarget) else []
+        if rows:
+            parts.append("<b>Plan aus Entscheidungsbox</b>\n" + pre(rows))
+            parts.append(f"⛔ Ungültig unter {e(px(bstop))} (Schlusskurs)\n⏱ Haltedauer: {e(s.get('swingDays') or 'einige Tage bis Wochen')}")
+        else:
+            parts.append("ℹ️ Entscheidungsbox ohne vollständigen Plan")
+    elif not box:
+        parts.append("ℹ️ Legacy, kein Plan")
     else:
-        parts.append(f"<b>Plan</b>\n" + pre([("Einstieg", f"{px(zlo)} – {px(zhi)}"), ("Stopp", px(stop)), ("Ziel", str(s.get("sellZone")))]))
-    parts.append(f"⛔ Ungültig unter {e(px(stop))} (Schlusskurs)\n⏱ Haltedauer: {e(s.get('swingDays') or 'einige Tage bis Wochen')}")
+        parts.append("ℹ️ Kein Plan: Aktion ist nicht Handeln")
     det = []
     if eps_line(s):
         det.append("🧾 " + eps_line(s))
@@ -474,7 +514,7 @@ def swing_alert(s, week):
         det.append("📜 " + h)
     parts += [details(det), foot()]
     prio = 20 + q.pts * 2 + (3 if grade == "🟢" else 0)
-    return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": join(parts), "stock": s, "kind": "swing"}
+    return {"key": f"swing|{s['ticker']}|{week}", "prio": prio, "text": join(with_action(s, parts)), "stock": s, "kind": "swing"}
 
 
 def charged_alert(s, week):
@@ -518,7 +558,7 @@ def charged_alert(s, week):
     if h:
         det.append("📜 " + h)
     parts += [details(det), foot()]
-    return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + q.pts * 2, "text": join(parts), "stock": s, "kind": "charged"}
+    return {"key": f"charged|{s['ticker']}|{week}", "prio": 10 + q.pts * 2, "text": join(with_action(s, parts)), "stock": s, "kind": "charged"}
 
 
 def short_alert(s, week):
@@ -578,7 +618,7 @@ def short_alert(s, week):
         det.append("📜 " + h)
     parts += [details(det), foot("Short-Verluste sind theoretisch unbegrenzt.")]
     prio = 15 + q.pts * 2
-    return {"key": f"short|{s['ticker']}|{week}", "prio": prio, "text": join(parts), "stock": s, "kind": "short"}
+    return {"key": f"short|{s['ticker']}|{week}", "prio": prio, "text": join(with_action(s, parts)), "stock": s, "kind": "short"}
 
 
 def decision_liquid(s):
@@ -638,7 +678,9 @@ def decision_alert(s, week):
         rows.append(("Ziel 2", f"{targets[1].get('label') or 'Struktur'} {px(targets[1].get('price'))} {cur} · CRV 1:{de(box.get('crvTarget2'), 2)}"))
     if box.get("sharesPer100Risk") is not None:
         rows.append(("Risiko", f"max. {de(box.get('riskPctDepot'), 1)} % Depot · ≈ {box.get('sharesPer100Risk')} Stück je 100 {cur} Risiko"))
-    parts = [head(icon, "ENTSCHEIDUNG", s, p, cur), "<b>Entscheidungsbox</b>\n" + pre(rows)]
+    action = trade_action(s)
+    icon = "🟢" if action.get("green") else ("🔴" if action.get("action") == "kein Trade" else "🟡")
+    parts = [action_line(s), head(icon, "ENTSCHEIDUNG", s, p, cur), "<b>Entscheidungsbox</b>\n" + pre(rows)]
     blockers = [str(x) for x in (box.get("blockers") or []) if x]
     warnings = [str(x) for x in (box.get("warnings") or []) if x]
     if blockers:
@@ -674,6 +716,7 @@ def decision_alert(s, week):
         prio = 38 + conv / 10.0
     return {"key": f"decision|{s['ticker']}|{state}|{week}", "prio": prio,
             "text": join(parts), "stock": s, "kind": "decision"}
+    # parts already start with the action line
 
 
 def cap_signals(signals, limit):
@@ -928,9 +971,13 @@ def build_signals():
         }:
             continue
         if int(a.get("prio", 0)) >= 4:
+            stock = next((s for s in (stocks or []) if str(s.get("ticker") or "").upper() == ticker), None)
+            prefix = action_line(stock) if stock else "🟡 <b>Warten</b>"
+            body_line = e(str(a["text"]))
             out.append({"key": a["key"], "prio": 40 + int(a["prio"]),
                         "kind": f"generic:{category}",
-                        "text": ("🔔 " if int(a["prio"]) >= 5 else "📌 ") + e(a["text"])})
+                        "stock": stock,
+                        "text": prefix + "\n" + ("🔔 " if int(a["prio"]) >= 5 else "📌 ") + body_line})
     return out
 
 

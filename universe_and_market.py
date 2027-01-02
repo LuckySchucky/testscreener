@@ -82,6 +82,9 @@ ANOMALY_RET2_STRONG_PCT = 8.0
 ANOMALY_RET2_MIN_PCT = 4.0
 BUILDUP_RET10_CHARGED_MAX_PCT = 25.0
 FAILED_RECLAIM_LOOKBACK_BARS = 10
+# P1: volume of a running daily candle is scaled by elapsed cash-session time.
+VOLUME_SESSION_MIN_PROGRESS = 0.05
+PULLBACK_HALTEN_MIN_DIST_ZONE_PCT = EXTENDED_MIN_DIST_ZONE_PCT
 STRONG_TREND_MIN_ATR_ABOVE_SMA = 0.5
 HURDLE_MAX_DIST_PCT = 6.0
 HURDLE_MIN_TOUCHES = 2
@@ -870,9 +873,11 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
     for r in pullback_hits[:PULLBACK_MAX_PER_DAY]:
         box = r.get("decisionBox") or {}
         lo, hi = box.get("entryZoneLow"), box.get("entryZoneHigh")
+        from decision_engine import trade_action
+        action = trade_action(r)
         alerts.append({
             "key": f"pullback|{r['ticker']}|{week}", "prio": 5,
-            "text": f"Rücksetzer-Zone erreicht: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {lo} – {hi} · Stopp {box.get('stop')}",
+            "text": f"{action.get('label')}: Rücksetzer-Zone erreicht: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Zone {lo} – {hi} · Stopp {box.get('stop')}",
         })
 
     # P0: Huerden-Alert nur aus decisionBox/nearBreakoutZone (eine Engine).
@@ -896,23 +901,28 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
         if target is not None and trigger is not None and target <= trigger:
             continue  # Ziel1 unter Trigger waere widerspruechlich
         dist = round((zone["low"] / r["price"] - 1.0) * 100.0, 1) if r.get("price") else None
+        from decision_engine import trade_action
+        action = trade_action(r)
         alerts.append({
             "key": f"hurdle|{r['ticker']}|{week}", "prio": 4,
-            "text": f"Vor Hürde (Beobachtung): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Hürde {zone.get('low')} – {zone.get('high')} ({dist} %, {zone.get('touches')} Berührungen) · Trigger Tagesschluss > {trigger} · Invalidierung < {zone.get('low')} · Ziel1 {target} · CRV1 {box.get('crvTarget1')}",
+            "text": f"{action.get('label')}: Vor Hürde (Beobachtung): {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · Hürde {zone.get('low')} – {zone.get('high')} ({dist} %, {zone.get('touches')} Berührungen) · Trigger Tagesschluss > {trigger} · Invalidierung < {zone.get('low')} · Ziel1 {target} · CRV1 {box.get('crvTarget1')}",
         })
 
     decision_alerts = []
+    from decision_engine import trade_action
     for r in results:
         box = r.get("decisionBox") or {}
         state = r.get("setupState")
+        action = trade_action(r)
         if box.get("actionable") or state in ("vor_huerde", "basis_aufbau", "extended", "ausbruch_bestaetigt", "pullback_aktiv"):
             targets = box.get("targets") or []
             target1 = targets[0]["price"] if targets else None
             decision_alerts.append({
                 "key": f"decision|{r['ticker']}|{state}|{week}",
-                "prio": 5 if box.get("actionable") else 4,
+                "prio": 5 if action.get("green") else 4,
                 "text": (
-                    f"{box.get('decision')}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · "
+                    f"{action.get('label')}: {r['name']} ({r['ticker']}) {r['price']} {r['currency']} · "
+                    f"{box.get('decision')} · "
                     f"Bestätigung: {box.get('confirmation')} · Trigger: {box.get('trigger')} · "
                     f"Invalidierung {box.get('invalidation')} · Stopp {box.get('stop')} "
                     f"({box.get('stopDistAtr')} ATR) · Ziel1 {target1} · CRV1 {box.get('crvTarget1')}"
@@ -929,6 +939,18 @@ def build_alerts(results: list[dict], prev_data: dict | None, regime: str, bread
         if counts.get(category, 0) >= cap:
             continue
         counts[category] = counts.get(category, 0) + 1
+        text = str(alert.get("text") or "")
+        if not text.startswith(("Handeln:", "Warten:", "Kein Trade:", "Legacy, kein Plan:")):
+            parts = str(alert.get("key") or "").split("|")
+            ticker = parts[1] if len(parts) >= 3 else None
+            stock = next((r for r in results if r.get("ticker") == ticker), None) if ticker else None
+            if stock is not None:
+                from decision_engine import trade_action
+                label = trade_action(stock).get("label") or "Warten"
+            else:
+                label = "Warten"
+            alert = dict(alert)
+            alert["text"] = f"{label}: {text}"
         capped.append(alert)
         if len(capped) >= ALERTS_TOTAL_MAX:
             break
@@ -1362,7 +1384,7 @@ def _extract_single_history(df: pd.DataFrame, sym: str, min_rows: int = 60) -> p
 
 
 def download_history_batches(tickers: list[str]) -> dict[str, pd.DataFrame]:
-    all_tickers = list(dict.fromkeys(["^GSPC", "^NDX", "^GDAXI", "QQQ", "SMH", "XLK", "IWM", "EURUSD=X", "EURHKD=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
+    all_tickers = list(dict.fromkeys(["^GSPC", "^NDX", "^GDAXI", "QQQ", "SMH", "XLK", "IWM", "EURUSD=X", "EURHKD=X", "EURKRW=X", "EURSEK=X"] + [b[0] for b in BENCHMARKS.values()] + tickers))
     history_map: dict[str, pd.DataFrame] = {}
 
     for i in range(0, len(all_tickers), BATCH_SIZE):
@@ -2063,6 +2085,7 @@ def score_stock(
     bench_ret: float | None = None,
     bench_name: str = "S&P 500",
     early_signal: bool = False,
+    now=None,
 ) -> dict | None:
     close = hist["Close"].dropna()
     high = hist["High"].reindex(close.index).fillna(close) if "High" in hist else close
@@ -2122,10 +2145,35 @@ def score_stock(
     atr14 = compute_atr14(close, high, low, period=14)
     atr_pct = round((atr14 / price) * 100.0, 1) if price > 0 else 0.0
 
-    avg_vol_20 = float(volume.tail(20).mean()) if len(volume) >= 20 else 0.0
+    from decision_engine import home_market_for_stock, market_session_state
+    last_bar_date = str(close.index[-1])[:10] if len(close) else None
+    session = market_session_state(home_market_for_stock({"ticker": sym, "currency": (info or {}).get("currency")}), now=now)
+    last_bar_incomplete = bool(session.get("sessionOpen") and last_bar_date and last_bar_date == session.get("localDate"))
+    session_progress = float(session.get("progress") or 0.0)
+    completed_volume = volume.iloc[:-1] if last_bar_incomplete and len(volume) > 1 else volume
+    avg_vol_20 = float(completed_volume.tail(20).mean()) if len(completed_volume) >= 20 else (
+        float(completed_volume.mean()) if len(completed_volume) else 0.0
+    )
     last_vol = float(volume.iloc[-1]) if len(volume) >= 1 else 0.0
-    vol_ratio = round(last_vol / avg_vol_20, 2) if avg_vol_20 > 0 else 1.0
+    vol_ratio_raw = round(last_vol / avg_vol_20, 2) if avg_vol_20 > 0 else 1.0
+    if last_bar_incomplete:
+        scaled_vol = last_vol / max(session_progress, VOLUME_SESSION_MIN_PROGRESS)
+        vol_ratio = round(scaled_vol / avg_vol_20, 2) if avg_vol_20 > 0 else 1.0
+    else:
+        vol_ratio = vol_ratio_raw
     vol_spike = vol_ratio > 1.35
+    if last_bar_incomplete and len(close) >= 3:
+        prev_price_c = float(close.iloc[-2])
+        prev_prev = float(close.iloc[-3])
+        prev_h = float(high.iloc[-2])
+        prev_l = float(low.iloc[-2])
+        prev_rng = prev_h - prev_l
+        strong_close_completed = (prev_price_c >= prev_prev) or (prev_rng > 0 and ((prev_price_c - prev_l) / prev_rng) >= 0.6)
+        prev_vol = float(volume.iloc[-2])
+        vol_ratio_completed = round(prev_vol / avg_vol_20, 2) if avg_vol_20 > 0 else 1.0
+    else:
+        strong_close_completed = strong_close
+        vol_ratio_completed = vol_ratio_raw
 
     tech_score = 0
     if price > sma50:
@@ -2420,9 +2468,19 @@ def score_stock(
     buy_zone_1_mid = round((buy_zone_1_low + buy_zone_1_high) / 2.0, 2)
     dist_bz1_pct = round(((price - buy_zone_1_high) / buy_zone_1_high) * 100.0, 1) if buy_zone_1_high > 0 else 0.0
     # Extended: Läufer weit über Kaufzone -> Rücksetzer-Zone statt nur Abwarten
+    intact_trend = bool(
+        status in ("Starker Aufwärtstrend", "Gesunder Rücksetzer", "Erster Ausbruch")
+        or (price > sma50 and sma50_rising and price > sma200)
+    )
     extended = bool(rating == "kaufen" and dist_bz1_pct >= EXTENDED_MIN_DIST_ZONE_PCT)
+    # P1: Pullback-Zone auch bei rating halten in intaktem Trend, nicht nur kaufen+extended.
+    pullback_eligible = bool(
+        extended or (
+            rating == "halten" and intact_trend and dist_bz1_pct >= PULLBACK_HALTEN_MIN_DIST_ZONE_PCT
+        )
+    )
     pullback_zone_low = pullback_zone_high = None
-    if extended:
+    if pullback_eligible:
         breakout_level = float(close.tail(21).iloc[:-1].max()) if len(close) >= 21 else price
         candidates = [ema8, ema21, breakout_level, buy_zone_1_high]
         below = sorted(c for c in candidates if 0 < c < price)
@@ -2566,7 +2624,14 @@ def score_stock(
         risk = 5
 
     name = NAME_OVERRIDES.get(sym) or info.get("shortName") or info.get("longName") or sym
-    currency = info.get("currency") or ("EUR" if sym.endswith((".DE", ".PA", ".AS", ".MI", ".MC")) else ("HKD" if sym.endswith(".HK") else "USD"))
+    currency = info.get("currency") or (
+        "EUR" if sym.endswith((".DE", ".PA", ".AS", ".MI", ".MC")) else
+        "HKD" if sym.endswith(".HK") else
+        "KRW" if sym.endswith((".KS", ".KQ")) else
+        "SEK" if sym.endswith(".ST") else
+        "AUD" if sym.endswith(".AX") else
+        "USD"
+    )
     country = info.get("country") or ("Germany" if sym.endswith(".DE") else ("France" if sym.endswith(".PA") else ("Hong Kong" if sym.endswith(".HK") else "USA")))
     sector = info.get("sector") or "Sonstige"
     industry = info.get("industry") or sector
@@ -2629,7 +2694,7 @@ def score_stock(
         pass
     retest_state = None
     try:
-        if extended and pullback_zone_low and pullback_zone_high:
+        if pullback_zone_low and pullback_zone_high:
             band = max(atr14 * RETEST_BAND_ATR_MULT, pullback_zone_high * PULLBACK_ZONE_TOLERANCE_PCT / 100.0)
             if pullback_zone_low - band <= price <= pullback_zone_high + band:
                 retest_state = "aktiv"
@@ -2811,7 +2876,12 @@ def score_stock(
         "retestSession": None,
         "swingStructStop": swing_struct_stop,
         "swingStructTarget": swing_struct_target,
-        "lastBarDate": str(close.index[-1])[:10] if len(close) else None,
+        "lastBarDate": last_bar_date,
+        "lastBarIncomplete": last_bar_incomplete,
+        "sessionProgress": round(session_progress, 3) if last_bar_incomplete else 1.0,
+        "volRatioRaw": vol_ratio_raw,
+        "volRatioCompleted": vol_ratio_completed,
+        "strongCloseCompleted": bool(strong_close_completed),
         "historyStartDate": str(close.index[0])[:10] if len(close) else None,
         "fundamentalAvailable": bool(info),
         "missingFundamentals": [label for label, value in (

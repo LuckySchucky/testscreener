@@ -36,8 +36,10 @@ function renderChecklist(s, zones, dir = 'long') {
 
       const fxFactor = currencyToEurFactor(s.currency);
       const perTrancheEur = budgetAmount / 3;
-      const perTrancheNative = fxFactor > 0 ? (perTrancheEur / fxFactor) : perTrancheEur;
-      const fxInfo = String(s.currency || '').toUpperCase() === 'USD' ? ` · EUR/USD ${eurUsdRate}` : '';
+      const perTrancheNative = fxFactor > 0 ? (perTrancheEur / fxFactor) : null;
+      const fxInfo = fxFactor == null ? ' · Stückzahl nicht berechenbar' : (String(s.currency || '').toUpperCase() === 'USD' ? ` · EUR/USD ${eurUsdRate}` : '');
+      const box = s.decisionBox && typeof s.decisionBox === 'object' ? s.decisionBox : null;
+      const action = typeof tradeAction === 'function' ? tradeAction(s) : null;
 
       if (dir === 'short') {
         document.getElementById('mPlannerTitle').textContent = 'Short-Tranchen- & Risiko-Planer';
@@ -45,33 +47,34 @@ function renderChecklist(s, zones, dir = 'long') {
         const p2 = (zones.s1Mid && zones.shortStop) ? +((zones.s1Mid + zones.shortStop) / 2).toFixed(2) : p1;
         const p3 = zones.s1High || p1;
 
-        const t1Shares = p1 > 0 ? (perTrancheNative / p1).toFixed(2) : '0';
-        const t2Shares = p2 > 0 ? (perTrancheNative / p2).toFixed(2) : '0';
-        const t3Shares = p3 > 0 ? (perTrancheNative / p3).toFixed(2) : '0';
+        const shortShare = (price) => (fxFactor == null || !(price > 0) || perTrancheNative == null) ? 'Stückzahl nicht berechenbar' : ('~' + (perTrancheNative / price).toFixed(2) + ' Stk.');
+        const t1Shares = shortShare(p1);
+        const t2Shares = shortShare(p2);
+        const t3Shares = shortShare(p3);
 
         document.getElementById('mTranches').innerHTML = `
           <div class="tranche-card">
             <span>Short-Tranche 1 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
             <strong>Kurs ~${p1 ?? '—'} ${s.currency}</strong>
-            <small>Widerstand Mitte · ~${t1Shares} Stk.</small>
+            <small>Widerstand Mitte · ${t1Shares}</small>
           </div>
           <div class="tranche-card">
             <span>Short-Tranche 2 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
             <strong>Kurs ~${p3 ?? '—'} ${s.currency}</strong>
-            <small>Widerstand Oberkante · ~${t3Shares} Stk.</small>
+            <small>Widerstand Oberkante · ${t3Shares}</small>
           </div>
           <div class="tranche-card">
             <span>Short-Tranche 3 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
             <strong>Kurs ~${p2 ?? '—'} ${s.currency}</strong>
-            <small>Puffer vor Stopp · ~${t2Shares} Stk.</small>
+            <small>Puffer vor Stopp · ${t2Shares}</small>
           </div>
         `;
 
         const avgShort = (p1 && p2 && p3) ? ((p1 + p2 + p3) / 3) : p1;
         const riskPsNative = (avgShort && zones.shortStop && zones.shortStop > avgShort) ? (zones.shortStop - avgShort) : null;
-        const riskPsEur = riskPsNative ? (riskPsNative * fxFactor) : null;
+        const riskPsEur = (riskPsNative && fxFactor > 0) ? (riskPsNative * fxFactor) : null;
         const stopDistPct = riskPsNative ? ((riskPsNative / avgShort) * 100).toFixed(1) : null;
-        const riskShares = riskPsEur > 0 ? (maxRiskEur / riskPsEur).toFixed(2) : '—';
+        const riskShares = riskPsEur > 0 ? (maxRiskEur / riskPsEur).toFixed(2) : 'Stückzahl nicht berechenbar';
         const riskCapEur = (riskPsEur > 0 && avgShort) ? (Number(riskShares) * avgShort * fxFactor).toFixed(0) : null;
 
         document.getElementById('mPlannerSummary').textContent =
@@ -80,41 +83,50 @@ function renderChecklist(s, zones, dir = 'long') {
       }
 
       document.getElementById('mPlannerTitle').textContent = 'Long-Tranchen- & Risiko-Planer';
-      const p1 = zones.b1Mid;
-      const p2 = (zones.b1Mid && zones.b2Mid) ? +((zones.b1Mid + zones.b2Mid) / 2).toFixed(2) : p1;
-      const p3 = zones.b2Mid;
+      if (!box) {
+        document.getElementById('mTranches').innerHTML = '<div class="tranche-card"><span>Legacy, kein Plan</span><strong>Keine Entscheidungsbox</strong><small>Tranchen aus alten Kaufzonen werden nicht mehr gerechnet.</small></div>';
+        document.getElementById('mPlannerSummary').textContent = 'Legacy, kein Plan';
+        return;
+      }
+      const zoneLow = Number(box.entryZoneLow);
+      const zoneHigh = Number(box.entryZoneHigh);
+      const p1 = Number.isFinite(zoneLow) ? zoneLow : null;
+      const p3 = Number.isFinite(zoneHigh) ? zoneHigh : p1;
+      const p2 = (p1 != null && p3 != null) ? +(((p1 + p3) / 2).toFixed(2)) : p1;
+      const boxStop = Number(box.stop);
 
-      const t1Shares = p1 > 0 ? (perTrancheNative / p1).toFixed(2) : '0';
-      const t2Shares = p2 > 0 ? (perTrancheNative / p2).toFixed(2) : '0';
-      const t3Shares = p3 > 0 ? (perTrancheNative / p3).toFixed(2) : '0';
+      const shareText = (price) => (fxFactor == null || !(price > 0) || perTrancheNative == null) ? 'Stückzahl nicht berechenbar' : ('~' + (perTrancheNative / price).toFixed(2) + ' Stk.');
+      const t1Shares = shareText(p1);
+      const t2Shares = shareText(p2);
+      const t3Shares = shareText(p3);
 
       document.getElementById('mTranches').innerHTML = `
         <div class="tranche-card">
           <span>Tranche 1 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
           <strong>Kurs ~${p1 ?? '—'} ${s.currency}</strong>
-          <small>KZ1-Mitte · ~${t1Shares} Stk.</small>
+            <small>Einstieg Unterkante · ${t1Shares}</small>
         </div>
         <div class="tranche-card">
           <span>Tranche 2 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
           <strong>Kurs ~${p2 ?? '—'} ${s.currency}</strong>
-          <small>Zwischenstufe · ~${t2Shares} Stk.</small>
+            <small>Einstieg Mitte · ${t2Shares}</small>
         </div>
         <div class="tranche-card">
           <span>Tranche 3 (1/3 · ${perTrancheEur.toFixed(0)} €)</span>
           <strong>Kurs ~${p3 ?? '—'} ${s.currency}</strong>
-          <small>KZ2-Support · ~${t3Shares} Stk.</small>
+            <small>Einstieg Oberkante · ${t3Shares}</small>
         </div>
       `;
 
       const avgEntry = (p1 && p2 && p3) ? ((p1 + p2 + p3) / 3) : p1;
-      const riskPerShareNative = (avgEntry && zones.stopLoss && avgEntry > zones.stopLoss) ? (avgEntry - zones.stopLoss) : null;
-      const riskPerShareEur = riskPerShareNative ? (riskPerShareNative * fxFactor) : null;
-      const stopDistPct = (avgEntry && zones.stopLoss && avgEntry > zones.stopLoss) ? (((avgEntry - zones.stopLoss) / avgEntry) * 100).toFixed(1) : null;
-      const riskShares = riskPerShareEur > 0 ? (maxRiskEur / riskPerShareEur).toFixed(2) : '—';
-      const riskCapCapitalEur = (riskPerShareEur > 0 && avgEntry) ? (Number(riskShares) * avgEntry * fxFactor).toFixed(0) : null;
+      const riskPerShareNative = (avgEntry && boxStop && avgEntry > boxStop) ? (avgEntry - boxStop) : null;
+      const riskPerShareEur = (riskPerShareNative && fxFactor > 0) ? (riskPerShareNative * fxFactor) : null;
+      const stopDistPct = (avgEntry && boxStop && avgEntry > boxStop) ? (((avgEntry - boxStop) / avgEntry) * 100).toFixed(1) : null;
+      const riskShares = riskPerShareEur > 0 ? (maxRiskEur / riskPerShareEur).toFixed(2) : 'Stückzahl nicht berechenbar';
+      const riskCapCapitalEur = (riskPerShareEur > 0 && avgEntry && fxFactor > 0) ? (Number(riskShares) * avgEntry * fxFactor).toFixed(0) : null;
 
       document.getElementById('mPlannerSummary').textContent =
-        `Ø Mischkurs: ${avgEntry ? avgEntry.toFixed(2) + ' ' + s.currency : '—'} · Stopp: ${zones.stopLoss ?? '—'} ${s.currency}${stopDistPct ? ` (-${stopDistPct}%)` : ''} · Risiko-Limit (${maxRiskEur} €): max. ~${riskShares} Stk.${riskCapCapitalEur ? ` (~${riskCapCapitalEur} € Einsatz)` : ''} · Hebel: max. ${zones.maxLev}x${fxInfo}`;
+        `${action ? action.label + ' · ' : ''}Ø Einstieg: ${avgEntry ? avgEntry.toFixed(2) + ' ' + s.currency : '—'} · Stopp: ${Number.isFinite(boxStop) ? boxStop : '—'} ${s.currency}${stopDistPct ? ` (-${stopDistPct}%)` : ''} · Risiko-Limit (${maxRiskEur} €): max. ${riskShares}${riskCapCapitalEur ? ` (~${riskCapCapitalEur} € Einsatz)` : ''} · Hebel: max. ${zones.maxLev}x${fxInfo}`;
     }
 
     // --- Investment-These, Conviction-Score & Score-Aufschlüsselung ---
@@ -312,7 +324,7 @@ function renderChecklist(s, zones, dir = 'long') {
       if (!boxEl) return;
       const box = s.decisionBox && typeof s.decisionBox === 'object' ? s.decisionBox : null;
       if (!box) {
-        boxEl.innerHTML = '<div class="decision-head"><span>Entscheidungsbox</span><strong>Für diesen Datenstand noch nicht vorhanden</strong></div><div class="decision-note">Scores und Legacy-Zonen sind nur Beobachtung. Nach dem nächsten Screener-Lauf erscheinen Setup-Zustand, Trigger, Invalidierung, Stopp, Ziel-Leiter und CRV hier.</div>';
+        boxEl.innerHTML = '<div class="decision-head"><span>Kein Trade</span><strong>Legacy, kein Plan</strong></div><div class="decision-note">Ohne decisionBox gibt es keinen Plan. Scores und alte Zonen sind nur Beobachtung.</div>';
         return;
       }
       const cur = s.currency || '';
@@ -344,7 +356,9 @@ function renderChecklist(s, zones, dir = 'long') {
         const days = Math.max(0, Math.floor((Date.now() - parsedDate.getTime()) / 86400000));
         dataAge = ` · Alter ${days} Tag(e)`;
       }
+      const actionNow = typeof tradeAction === 'function' ? tradeAction(s) : { label: box.tradeActionLabel || 'Warten', green: false };
       const rows = [
+        ['Aktion', actionNow.label],
         ['Entscheidung', box.decision || 'Beobachten'],
         ['Setup-Zustand', box.setupLabel || s.setupStateLabel || box.setupState || '—'],
         ['Bestätigung', box.confirmation || '—'],
@@ -355,7 +369,7 @@ function renderChecklist(s, zones, dir = 'long') {
         ['Stopp', `${decisionFmt(box.stop)} ${cur} · ${decisionFmt(box.stopDistAtr, ' ATR')} · ${decisionFmt(box.stopDistPct, ' %')}`],
         ['Ziel-Leiter', targetText],
         ['CRV Ziel 1 / 2', `1:${decisionFmt(box.crvTarget1)} / 1:${decisionFmt(box.crvTarget2)}${box.crvTarget1Raw != null && box.crvTarget1Raw !== box.crvTarget1 ? ` (roh Ziel 1: 1:${decisionFmt(box.crvTarget1Raw)}, Anzeige gedeckelt)` : ''}`],
-        ['Risiko / Horizont', `max. ${decisionFmt(box.riskPctDepot, ' %')} Depot · ≈ ${box.sharesPer100Risk ?? '—'} Stück je 100 ${cur} Risiko · ${box.horizon || 'Swing'}`],
+        ['Risiko / Horizont', `max. ${decisionFmt(box.riskPctDepot, ' %')} Depot · ≈ ${box.sharesPer100Risk ?? (box.sharesBlockReason || '—')} Stück je 100 ${cur} Risiko · ${box.horizon || 'Swing'}`],
         ['Nahe Hürde', zoneText(s.nearBreakoutZone, cur)],
         ['Nahe Unterstützung', zoneText(s.nearSupportZone, cur)],
         ['EMA / Cluster', `${emaText}${clusters ? ' · ' + clusters : ''}`],
@@ -373,7 +387,7 @@ function renderChecklist(s, zones, dir = 'long') {
       const blockers = box.blockers || s.setupBlockers || [];
       const warnings = box.warnings || s.setupWarnings || [];
       boxEl.innerHTML = `
-        <div class="decision-head"><span>Entscheidungsbox</span><strong class="${box.actionable ? 'bt-pos' : (box.setupState === 'extended' ? 'bt-neg' : '')}">${escapeHtml(box.decision || 'Beobachten')}</strong></div>
+        <div class="decision-head"><span>Entscheidungsbox</span><strong class="${actionNow.green ? 'bt-pos' : (box.setupState === 'extended' || box.setupState === 'fehlausbruch' ? 'bt-neg' : '')}">${escapeHtml(actionNow.label)}</strong></div>
         <div class="decision-grid">${rows.map(([k, v]) => `<div class="decision-item"><span>${escapeHtml(k)}</span><strong>${k === 'Ziel-Leiter' ? v : escapeHtml(v)}</strong></div>`).join('')}</div>
         ${blockers.length ? `<div class="decision-blockers"><strong>Blocker:</strong> ${blockers.map(escapeHtml).join(' · ')}</div>` : ''}
         ${warnings.length ? `<div class="decision-warnings"><strong>Warnungen:</strong> ${warnings.map(escapeHtml).join(' · ')}</div>` : ''}
@@ -387,18 +401,20 @@ function renderChecklist(s, zones, dir = 'long') {
       const tech = getTechScore(s);
       const funda = getFundaScore(s);
       const zones = computeFallbackZones(s);
+      const box = s.decisionBox && typeof s.decisionBox === 'object' ? s.decisionBox : null;
 
       document.getElementById('modeLongBtn').className = 'mode-btn' + (modalDirection === 'long' ? ' active-long' : '');
       document.getElementById('modeShortBtn').className = 'mode-btn' + (modalDirection === 'short' ? ' active-short' : '');
 
       const verdict = getScoreVerdict(s, tech, funda, zones, modalDirection);
       const verdictEl = document.getElementById('mVerdict');
-      if (s.decisionBox) {
-        verdictEl.className = 'verdict-banner' + (s.decisionBox.actionable ? '' : (s.setupState === 'extended' || s.setupState === 'fehlausbruch' ? ' danger' : ' warn'));
-        verdictEl.textContent = `${s.decisionBox.decision || 'Beobachten'} · ${s.decisionBox.setupLabel || s.setupStateLabel || ''} · Bestätigung: ${s.decisionBox.confirmation || '—'}`;
+      const modalAction = typeof tradeAction === 'function' ? tradeAction(s) : null;
+      if (modalAction) {
+        verdictEl.className = 'verdict-banner' + (modalAction.green ? '' : (modalAction.action === 'kein Trade' ? ' danger' : ' warn'));
+        verdictEl.textContent = `${modalAction.label} · ${s.decisionBox?.decision || modalAction.label} · ${s.decisionBox?.setupLabel || s.setupStateLabel || ''} · Bestätigung: ${s.decisionBox?.confirmation || '—'}`;
       } else {
-        verdictEl.className = 'verdict-banner' + (verdict.cls ? ' ' + verdict.cls : '');
-        verdictEl.textContent = verdict.text;
+        verdictEl.className = 'verdict-banner danger';
+        verdictEl.textContent = 'Kein Trade · Legacy, kein Plan';
       }
       renderDecisionBox(s);
       renderInvestmentThesis(s);
@@ -458,9 +474,9 @@ function renderChecklist(s, zones, dir = 'long') {
             <small>${targetStr}</small>
           </div>
           <div class="zone-card stop1">
-            <span>ATR-Stopp · CRV</span>
-            <strong>${zones.stopLoss ?? '—'} ${s.currency}</strong>
-            <small title="Das CRV rechnet vom Einstieg in der Kaufzone 1 bis zur Mitte der Zielzone, nicht vom aktuellen Kurs.">CRV ${zones.rrRatio > 0 ? '1:' + zones.rrRatio : '—'} (ab Kaufzone) · Max. ${zones.maxLev}x</small>
+            <span>${box && box.direction !== 'short' ? 'Stopp · Entscheidungsbox' : 'Legacy, kein Plan'}</span>
+            <strong>${box && box.direction !== 'short' && box.stop != null ? box.stop : '—'} ${s.currency}</strong>
+            <small>${box && box.direction !== 'short' ? `Invalidierung ${box.invalidation ?? '—'} · CRV Ziel 1 ${box.crvTarget1 != null ? '1:' + box.crvTarget1 : '—'}` : 'Alter ATR-Stopp wird nicht mehr als Plan gezeigt.'}</small>
           </div>
         `;
         document.getElementById('mChartLegend').innerHTML = `

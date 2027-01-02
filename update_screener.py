@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+
 import json
 import os
 import random
@@ -7,6 +8,7 @@ import time
 
 from decision_engine import (
     DECISION_SCHEMA_VERSION,
+    FX_MAX_AGE_CALENDAR_DAYS,
     assign_themes,
     build_data_freshness_by_market,
     compute_regime_marks,
@@ -67,6 +69,44 @@ from universe_and_market import (
 )
 
 
+def _fx_reference(symbol, history_map, prev_data, prev_key, min_rate, fx_rates, currency):
+    """Load one EUR FX pair with date and age. Never fall back silently."""
+    hist = history_map.get(symbol)
+    rate = None
+    rate_date = None
+    source = None
+    age = None
+    if hist is not None and "Close" in hist and len(hist["Close"].dropna()) > 0:
+        series = hist["Close"].dropna()
+        value = float(series.iloc[-1])
+        if value > min_rate:
+            rate = round(value, 4)
+            rate_date = str(series.index[-1])[:10]
+            source = symbol
+            try:
+                age = (datetime.now(timezone.utc).date() - datetime.strptime(rate_date, "%Y-%m-%d").date()).days
+            except Exception:
+                age = None
+                warn(f"{symbol} Kursdatum nicht prüfbar")
+            if age is not None and age > FX_MAX_AGE_CALENDAR_DAYS:
+                warn(f"{symbol} Kursdatum {rate_date} ist {age} Kalendertage alt")
+    if rate is None:
+        prev = prev_data.get(prev_key) if isinstance(prev_data, dict) else None
+        prev_meta = ((prev_data or {}).get("fxRates") or {}).get(currency) if isinstance(prev_data, dict) else None
+        if isinstance(prev, (int, float)) and float(prev) > min_rate:
+            rate = float(prev)
+            source = "vorheriger Datenstand"
+            rate_date = (prev_meta or {}).get("date") if isinstance(prev_meta, dict) else None
+            warn(f"{symbol} fehlt: vorheriger {prev_key}={rate} nur mit Warnung übernommen")
+        else:
+            warn(f"{symbol} fehlt: {currency}-Stückzahl nicht berechenbar")
+    fx_rates[currency] = {
+        "pair": symbol, "rate": rate, "date": rate_date, "ageDays": age,
+        "source": source, "blocked": rate is None,
+    }
+    return rate
+
+
 def main():
     tickers, signal_meta = build_ticker_universe()
     prev_data = load_previous_data("data.json")
@@ -105,20 +145,15 @@ def main():
     if len(tickers) < 400:
         warn(f"Ticker-Universum ungewöhnlich klein: {len(tickers)}")
 
-    eurusd_rate = float(prev_data.get("eur_usd") or 1.08) if isinstance(prev_data, dict) else 1.08
-    fx_hist = history_map.get("EURUSD=X")
-    if fx_hist is not None and len(fx_hist["Close"]) > 0:
-        fx_val = float(fx_hist["Close"].dropna().iloc[-1])
-        if fx_val > 0.5:
-            eurusd_rate = round(fx_val, 4)
+    fx_rates = {}
+    eurusd_rate = _fx_reference("EURUSD=X", history_map, prev_data, "eur_usd", 0.5, fx_rates, "USD")
+    eurhkd_rate = _fx_reference("EURHKD=X", history_map, prev_data, "eur_hkd", 1.0, fx_rates, "HKD")
+    eurkrw_rate = _fx_reference("EURKRW=X", history_map, prev_data, "eur_krw", 100.0, fx_rates, "KRW")
+    eursek_rate = _fx_reference("EURSEK=X", history_map, prev_data, "eur_sek", 1.0, fx_rates, "SEK")
     print(f"EUR/USD Referenzkurs: {eurusd_rate}")
-    eurhkd_rate = float(prev_data.get("eur_hkd") or 9.0) if isinstance(prev_data, dict) else 9.0
-    hk_hist = history_map.get("EURHKD=X")
-    if hk_hist is not None and len(hk_hist["Close"]) > 0:
-        hk_val = float(hk_hist["Close"].dropna().iloc[-1])
-        if hk_val > 1:
-            eurhkd_rate = round(hk_val, 4)
     print(f"EUR/HKD Referenzkurs: {eurhkd_rate}")
+    print(f"EUR/KRW Referenzkurs: {eurkrw_rate}")
+    print(f"EUR/SEK Referenzkurs: {eursek_rate}")
 
     sp500_hist = history_map.get("^GSPC")
     if sp500_hist is None:
@@ -197,6 +232,7 @@ def main():
             bench_ret=b_ret,
             bench_name=bname,
             early_signal=fast_regime["earlySignal"],
+            now=datetime.now(timezone.utc),
         )
         if item is not None:
             results.append(item)
@@ -220,6 +256,19 @@ def main():
     run_now = datetime.now(timezone.utc)
     for r in results:
         r["marketRegime"] = mkt["regime"]
+        currency = str(r.get("currency") or "").upper()
+        if currency == "EUR":
+            r["fxToEur"] = 1.0
+            r["fxDate"] = None
+            r["fxAgeDays"] = 0
+            r["fxBlocked"] = False
+        else:
+            meta = fx_rates.get(currency) or {}
+            rate = meta.get("rate")
+            r["fxToEur"] = round(1.0 / rate, 8) if isinstance(rate, (int, float)) and rate > 0 else None
+            r["fxDate"] = meta.get("date")
+            r["fxAgeDays"] = meta.get("ageDays")
+            r["fxBlocked"] = r["fxToEur"] is None
         enrich_stock_decision(r, history_map.get(r["ticker"]), regime=mkt["regime"], data_as_of=r.get("lastBarDate") or data_as_of, now=run_now)
     try:
         fetch_intraday_layer(results)
@@ -314,6 +363,9 @@ def main():
         "market_regime": mkt["regime"],
         "eur_usd": eurusd_rate,
         "eur_hkd": eurhkd_rate,
+        "eur_krw": eurkrw_rate,
+        "eur_sek": eursek_rate,
+        "fxRates": fx_rates,
         "sector_radar": sector_radar,
         "anomalies": build_anomaly_list(results),
         "buildups": build_buildup_list(results),

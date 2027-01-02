@@ -13,8 +13,11 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
     let decisionSchemaVersion = null;
     let currentFilteredStocks = [];
     let marketRegimeLabel = '—';
-    let eurUsdRate = 1.08;
-    let eurHkdRate = 9.0;
+    let eurUsdRate = null;
+    let eurHkdRate = null;
+    let eurKrwRate = null;
+    let eurSekRate = null;
+    let fxRatesMeta = null;
     let selectedRatings = new Set();
     let selectedStrategies = new Set();
     let selectedStatuses = new Set();
@@ -63,44 +66,43 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
 
     const RATINGS = ['kaufen', 'halten', 'verkaufen'];
     const STRATEGIES = ['Wachstum', 'Turnaround', 'Cashflow', 'Dividende'];
+    const ACTION_GREEN_MAX_ATR_ABOVE_ZONE = 0.25;
     const AKTIONEN = [
-      { key: 'Long-Setup', cls: 'act-go', hint: 'Entscheidungsbox: Bestätigung, Stopp, Ziel und CRV vorhanden' },
-      { key: 'Short-Setup', cls: 'act-avoid', hint: 'Entscheidungsbox: Short nur mit Bestätigung, Stopp, Ziel und CRV' },
-      { key: 'Trigger abwarten', cls: 'act-wait', hint: 'Vor Hürde/Basis/Box: noch keine Bestätigung' },
-      { key: 'Pullback abwarten', cls: 'act-wait', hint: 'Retest/Pullback-Bedingung noch nicht erfüllt' },
-      { key: 'Nicht jagen', cls: 'act-avoid', hint: 'Extended oder Fehlausbruch: kein frischer Einstieg' },
-      { key: 'Kaufzone aktiv', cls: 'act-go', hint: 'Kaufsignal und Kurs höchstens 3 % über Kaufzone 1' },
-      { key: 'Rücksetzer abwarten', cls: 'act-wait', hint: 'Kaufsignal, aber Kurs mehr als 3 % über Kaufzone 1' },
-      { key: 'Bodenbildung', cls: 'act-base', hint: 'Boden-Check: Kurs stabilisiert sich, Bestätigung abwarten' },
-      { key: 'Position halten', cls: 'act-hold', hint: 'Intakter Aufwärtstrend ohne neues Kaufsignal' },
-      { key: 'Position verwalten', cls: 'act-hold', hint: 'Trend kühlt ab: Stopp nachziehen, Gewinne prüfen' },
-      { key: 'Boden abwarten', cls: 'act-avoid', hint: 'Korrektur oder Abwärtstrend: noch keinen Boden erkennbar' },
-      { key: 'Abwarten', cls: '', hint: 'Seitwärts oder schwach, kein klares Bild' },
-      { key: 'Meiden', cls: 'act-avoid', hint: 'Verkaufssignal ohne Trendbestätigung' }
+      { key: 'Handeln', cls: 'act-go', hint: 'Entscheidungsbox handelbar und Kurs in der Einstiegszone oder höchstens 0,25 ATR darüber' },
+      { key: 'Warten', cls: 'act-wait', hint: 'Setup vorhanden, aber noch nicht handelbar' },
+      { key: 'Kein Trade', cls: 'act-avoid', hint: 'Extended, Fehlausbruch oder kein Plan' },
+      { key: 'Legacy, kein Plan', cls: 'act-avoid', hint: 'Keine decisionBox: alter Datenstand, kein Plan' }
     ];
 
     function escapeHtml(v) {
       return String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
     }
 
-    function computeAktion(s) {
+    function tradeAction(s) {
       const box = s.decisionBox && typeof s.decisionBox === 'object' ? s.decisionBox : null;
-      const state = String(s.setupState || box?.setupState || '');
-      if (box?.actionable) return box.direction === 'short' ? 'Short-Setup' : 'Long-Setup';
-      if (state === 'extended' || state === 'fehlausbruch') return 'Nicht jagen';
-      if (['vor_huerde', 'basis_aufbau', 'box_ausbruch_watch', 'ausbruch_unbestaetigt'].includes(state)) return 'Trigger abwarten';
-      if (state === 'retest_watch') return 'Pullback abwarten';
-      if (state === 'bodenbildung') return 'Bodenbildung';
-      const status = String(s.status || '');
-      const rating = String(s.rating || '');
-      const dist = Number(s.distBuyZone1Pct);
-      if (status === 'Boden-Check') return 'Bodenbildung';
-      if (rating === 'kaufen') return (Number.isFinite(dist) && dist <= 3) ? 'Kaufzone aktiv' : 'Rücksetzer abwarten';
-      if (status === 'Korrektur / Abwärtstrend' || status === 'Klarer Abwärtstrend') return 'Boden abwarten';
-      if (status === 'Trend-Abkühlung') return 'Position verwalten';
-      if (rating === 'verkaufen') return 'Meiden';
-      if (status === 'Starker Aufwärtstrend' || status === 'Erster Ausbruch' || status === 'Gesunder Rücksetzer') return 'Position halten';
-      return 'Abwarten';
+      if (!box) return { action: 'kein Trade', label: 'Legacy, kein Plan', green: false, legacy: true };
+      const state = String(box.setupState || s.setupState || '');
+      const decision = String(box.decision || '');
+      const price = Number(s.price);
+      const atr = Number(s.atr14) || 0;
+      const lo = Number(box.entryZoneLow);
+      const hi = Number(box.entryZoneHigh);
+      const direction = String(box.direction || 'long');
+      let near = false;
+      if (Number.isFinite(price) && Number.isFinite(lo) && Number.isFinite(hi)) {
+        if (direction === 'short') near = (lo - ACTION_GREEN_MAX_ATR_ABOVE_ZONE * atr) <= price && price <= hi;
+        else near = lo <= price && price <= hi + ACTION_GREEN_MAX_ATR_ABOVE_ZONE * atr;
+      }
+      let action = 'warten';
+      if (state === 'extended' || state === 'fehlausbruch' || decision.startsWith('Kein Trade')) action = 'kein Trade';
+      else if (box.actionable && !(Array.isArray(box.blockers) && box.blockers.length)) action = 'handeln';
+      const green = action === 'handeln' && Boolean(box.actionable) && near;
+      const label = action === 'handeln' ? 'Handeln' : (action === 'kein Trade' ? 'Kein Trade' : 'Warten');
+      return { action, label, green, legacy: false };
+    }
+
+    function computeAktion(s) {
+      return tradeAction(s).label;
     }
 
     function aktionMeta(key) {
@@ -301,9 +303,11 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
     function currencyToEurFactor(currency) {
       const c = String(currency || '').toUpperCase();
       if (c === 'EUR') return 1.0;
-      if (c === 'USD') return eurUsdRate > 0 ? (1.0 / eurUsdRate) : 0.92;
-      if (c === 'HKD') return eurHkdRate > 0 ? (1.0 / eurHkdRate) : 0.11;
-      return 1.0;
+      if (c === 'USD') return eurUsdRate > 0 ? (1.0 / eurUsdRate) : null;
+      if (c === 'HKD') return eurHkdRate > 0 ? (1.0 / eurHkdRate) : null;
+      if (c === 'KRW') return eurKrwRate > 0 ? (1.0 / eurKrwRate) : null;
+      if (c === 'SEK') return eurSekRate > 0 ? (1.0 / eurSekRate) : null;
+      return null;
     }
 
     function evaluateChecklist(s, zones, dir = 'long') {
@@ -888,8 +892,18 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         gexProxy = json.gexProxy || null;
         decisionSchemaVersion = json.decisionSchemaVersion ?? null;
         marketRegimeLabel = json.market_regime || '—';
-        if (Number(json.eur_usd) > 0.5) eurUsdRate = Number(json.eur_usd);
-        if (Number(json.eur_hkd) > 1) eurHkdRate = Number(json.eur_hkd);
+        fxRatesMeta = json.fxRates && typeof json.fxRates === 'object' ? json.fxRates : null;
+        eurUsdRate = Number(json.eur_usd) > 0.5 ? Number(json.eur_usd) : null;
+        eurHkdRate = Number(json.eur_hkd) > 1 ? Number(json.eur_hkd) : null;
+        eurKrwRate = Number(json.eur_krw) > 100 ? Number(json.eur_krw) : null;
+        eurSekRate = Number(json.eur_sek) > 1 ? Number(json.eur_sek) : null;
+        const fxWarn = [];
+        if (eurUsdRate == null) fxWarn.push('EUR/USD fehlt');
+        if (eurKrwRate == null) fxWarn.push('EUR/KRW fehlt');
+        if (eurSekRate == null) fxWarn.push('EUR/SEK fehlt');
+        const usdDate = fxRatesMeta && fxRatesMeta.USD ? fxRatesMeta.USD.date : null;
+        if (eurUsdRate != null && !usdDate) fxWarn.push('EUR/USD ohne Kursdatum');
+        if (fxWarn.length) showError('⚠ Währung: ' + fxWarn.join(' · ') + ' · Stückzahl nicht berechenbar, wo der Kurs fehlt');
         loadThemes();
         updateRegimeCard();
         renderSectorRadar();
@@ -1265,7 +1279,8 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         if (s.chance < cMin) return false;
         if (s.risk > rMax) return false;
         if (vMin > 0 && s.avgVolume < vMin) return false;
-        if (turnMin > 0 && ((s.avgVolume * (s.price || 0) * currencyToEurFactor(s.currency)) / 1e6) < turnMin) return false;
+        const fxTurn = currencyToEurFactor(s.currency);
+        if (turnMin > 0 && fxTurn != null && ((s.avgVolume * (s.price || 0) * fxTurn) / 1e6) < turnMin) return false;
         if (q) {
           const noteText = notesMap[s.ticker] || '';
           const newsTitles = (s.news || []).map(n => n.title || '').join(' ');
@@ -1371,7 +1386,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
             <td title="${s.t1 != null ? 'Ziel 1: ' + s.t1 + ' ' + s.currency + ' (' + s.t1Basis + ')' + (s.t2 != null ? ' · Ziel 2: ' + s.t2 + ' ' + s.currency + ' (' + s.t2Basis + ')' : '') : (s.decisionBox ? 'Kein Struktur-Ziel 1 – Analystenziele sind nur Kontext' : '')}">${s.t1Pct != null ? `<span class="pos-val">+${s.t1Pct}%</span>${s.t2Pct != null ? ` <span class="stock-sub">/ +${s.t2Pct}%</span>` : ''}` : '—'}</td>
             <td>${earnText}</td>
             <td><span class="badge ${badgeCls}">${s.rating}</span></td>
-            <td><span class="act-chip ${aktionMeta(s.aktion).cls}" title="${aktionMeta(s.aktion).hint} · Phase: ${s.status}">${s.aktion}</span></td>
+            <td><span class="act-chip ${tradeAction(s).green ? 'act-go' : (s.aktion === 'Handeln' ? 'act-wait' : aktionMeta(s.aktion).cls)}" title="${aktionMeta(s.aktion).hint} · Phase: ${s.status}">${s.aktion}</span></td>
             <td><span class="status-chip">${s.status}</span></td>
             <td><div class="chance-dots">${dots}</div><span class="rarity ${s.rarityTop <= 10 ? 'hot' : ''}" title="Anteil der Aktien mit besserem Gesamtscore: Top ${s.rarityTop} %">Top ${s.rarityTop} %</span></td>
             <td title="${escapeHtml(scoreOriginText(s))}">

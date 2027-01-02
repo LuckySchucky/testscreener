@@ -1,140 +1,155 @@
 {
- "generated": "2027-01-01T22:25:04.919120+00:00",
+ "generated": "2027-01-02T13:07:07.825231+00:00",
  "alerts": [
   {
-   "key": "anomaly|TGB|2027-01-01",
-   "prio": 4,
-   "text": "Alarm: Trekor Metals Limited (TGB) 7.19 USD · Volumen 5.4x, 2T +21 %, Tag +24 %"
+   "key": "pullback|DSX|2027-W53",
+   "prio": 5,
+   "text": "Warten: Rücksetzer-Zone erreicht: Diana Shipping inc. (DSX) 2.87 USD · Zone 2.85 – 2.9 · Stopp 2.54"
   },
   {
-   "key": "anomaly|DFLI|2027-01-01",
-   "prio": 4,
-   "text": "Alarm: Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · Volumen 4.1x, 2T +253 %, Tag +29 %"
+   "key": "pullback|CMRC|2027-W53",
+   "prio": 5,
+   "text": "Warten: Rücksetzer-Zone erreicht: Commerce.com, Inc. - Series 1 (CMRC) 4.11 USD · Zone 4.04 – 4.13 · Stopp 3.9"
   },
   {
-   "key": "anomaly|FCX|2027-01-01",
-   "prio": 4,
-   "text": "Alarm: Freeport-McMoRan, Inc. (FCX) 56.3 USD · Volumen 3.2x, 2T +11 %, Tag +13 %"
+   "key": "pullback|SAIL|2027-W53",
+   "prio": 5,
+   "text": "Warten: Rücksetzer-Zone erreicht: SailPoint, Inc. (SAIL) 29.45 USD · Zone 29.18 – 29.88 · Stopp 27.24"
   },
   {
-   "key": "anomaly|IE|2027-01-01",
+   "key": "anomaly|TGB|2027-01-02",
    "prio": 4,
-   "text": "Alarm: Ivanhoe Electric Inc. (IE) 6.16 USD · Volumen 2.9x, 2T +10 %, Tag +17 %"
+   "text": "Warten: Alarm: Trekor Metals Limited (TGB) 7.19 USD · Volumen 5.4x, 2T +21 %, Tag +24 %"
+  },
+  {
+   "key": "anomaly|DFLI|2027-01-02",
+   "prio": 4,
+   "text": "Kein Trade: Alarm: Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · Volumen 4.1x, 2T +253 %, Tag +29 %"
+  },
+  {
+   "key": "anomaly|FCX|2027-01-02",
+   "prio": 4,
+   "text": "Warten: Alarm: Freeport-McMoRan, Inc. (FCX) 56.3 USD · Volumen 3.2x, 2T +11 %, Tag +13 %"
+  },
+  {
+   "key": "anomaly|IE|2027-01-02",
+   "prio": 4,
+   "text": "Warten: Alarm: Ivanhoe Electric Inc. (IE) 6.16 USD · Volumen 2.9x, 2T +10 %, Tag +17 %"
   },
   {
    "key": "runner|DFLI|2027-W53",
    "prio": 4,
-   "text": "Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · 3T +253 % · 5T +279 % (25.3x ATR) · RSI 86.2"
+   "text": "Kein Trade: Mehrtages-Läufer (Beobachtung, kein Kaufsignal): Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · 3T +253 % · 5T +279 % (25.3x ATR) · RSI 86.2"
   },
   {
    "key": "rsleader|SAIL|2027-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): SailPoint, Inc. (SAIL) 29.45 USD · RS 3M +50 % · 5T +6 %"
+   "text": "Warten: RS-Führer (Beobachtung, kein Kaufsignal): SailPoint, Inc. (SAIL) 29.45 USD · RS 3M +50 % · 5T +6 %"
   },
   {
    "key": "rsleader|UTI|2027-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Universal Technical Institute I (UTI) 27.7 USD · RS 3M +49 % · 5T +5 %"
+   "text": "Warten: RS-Führer (Beobachtung, kein Kaufsignal): Universal Technical Institute I (UTI) 27.7 USD · RS 3M +49 % · 5T +5 %"
   },
   {
    "key": "rsleader|CBOE|2027-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Cboe Global Markets, Inc. (CBOE) 384.87 USD · RS 3M +48 % · 5T +3 %"
+   "text": "Warten: RS-Führer (Beobachtung, kein Kaufsignal): Cboe Global Markets, Inc. (CBOE) 384.87 USD · RS 3M +48 % · 5T +3 %"
   },
   {
    "key": "rsleader|BIIB|2027-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): Biogen Inc. (BIIB) 302.69 USD · RS 3M +44 % · 5T +1 %"
+   "text": "Warten: RS-Führer (Beobachtung, kein Kaufsignal): Biogen Inc. (BIIB) 302.69 USD · RS 3M +44 % · 5T +1 %"
   },
   {
    "key": "rsleader|PTC|2027-W53",
    "prio": 4,
-   "text": "RS-Führer (Beobachtung, kein Kaufsignal): PTC Inc. (PTC) 197.14 USD · RS 3M +43 % · 5T +0 %"
+   "text": "Warten: RS-Führer (Beobachtung, kein Kaufsignal): PTC Inc. (PTC) 197.14 USD · RS 3M +43 % · 5T +0 %"
   },
   {
-   "key": "hurdle|PLTR|2027-W53",
+   "key": "hurdle|AMZN|2027-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Palantir Technologies Inc. (PLTR) 210.54 USD · Hürde 211.55 – 214.33 (0.5 %, 2 Berührungen) · Trigger Tagesschluss > 214.33 · Invalidierung < 211.55 · Ziel1 216.19 · CRV1 0.33"
-  },
-  {
-   "key": "hurdle|ANET|2027-W53",
-   "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Arista Networks, Inc. (ANET) 228.02 USD · Hürde 236.49 – 240.07 (3.7 %, 1 Berührungen) · Trigger Tagesschluss > 240.07 · Invalidierung < 236.49 · Ziel1 None · CRV1 None"
+   "text": "Warten: Vor Hürde (Beobachtung): Amazon.com, Inc. (AMZN) 270.02 USD · Hürde 273.68 – 275.82 (1.4 %, 3 Berührungen) · Trigger Tagesschluss > 275.82 · Invalidierung < 273.68 · Ziel1 278.56 · CRV1 0.28"
   },
   {
    "key": "hurdle|ABT|2027-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Abbott Laboratories (ABT) 110.01 USD · Hürde 111.13 – 112.0 (1.0 %, 1 Berührungen) · Trigger Tagesschluss > 112.0 · Invalidierung < 111.13 · Ziel1 114.56 · CRV1 1.47"
+   "text": "Warten: Vor Hürde (Beobachtung): Abbott Laboratories (ABT) 110.01 USD · Hürde 114.13 – 114.99 (3.7 %, 2 Berührungen) · Trigger Tagesschluss > 114.99 · Invalidierung < 114.13 · Ziel1 117.93 · CRV1 0.33"
+  },
+  {
+   "key": "hurdle|CVNA|2027-W53",
+   "prio": 4,
+   "text": "Warten: Vor Hürde (Beobachtung): Carvana Co. (CVNA) 77.39 USD · Hürde 78.01 – 78.95 (0.8 %, 2 Berührungen) · Trigger Tagesschluss > 78.95 · Invalidierung < 78.01 · Ziel1 83.19 · CRV1 1.09"
   },
   {
    "key": "hurdle|LDOS|2027-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Leidos Holdings, Inc. (LDOS) 140.02 USD · Hürde 140.82 – 142.3 (0.6 %, 1 Berührungen) · Trigger Tagesschluss > 142.3 · Invalidierung < 140.82 · Ziel1 144.8 · CRV1 0.84"
+   "text": "Warten: Vor Hürde (Beobachtung): Leidos Holdings, Inc. (LDOS) 140.02 USD · Hürde 140.82 – 142.3 (0.6 %, 1 Berührungen) · Trigger Tagesschluss > 142.3 · Invalidierung < 140.82 · Ziel1 144.8 · CRV1 0.42"
   },
   {
    "key": "hurdle|REGN|2027-W53",
    "prio": 4,
-   "text": "Vor Hürde (Beobachtung): Regeneron Pharmaceuticals, Inc. (REGN) 1026.73 USD · Hürde 1063.8 – 1072.2 (3.6 %, 2 Berührungen) · Trigger Tagesschluss > 1072.2 · Invalidierung < 1063.8 · Ziel1 1198.66 · CRV1 4.0"
+   "text": "Warten: Vor Hürde (Beobachtung): Regeneron Pharmaceuticals, Inc. (REGN) 1026.73 USD · Hürde 1063.8 – 1072.2 (3.6 %, 2 Berührungen) · Trigger Tagesschluss > 1072.2 · Invalidierung < 1063.8 · Ziel1 1198.66 · CRV1 2.36"
   },
   {
    "key": "decision|RUN|ausbruch_bestaetigt|2027-W53",
    "prio": 4,
-   "text": "Beobachten: Sunrun Inc. (RUN) 8.11 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 7.78 · Stopp 7.65 (1.09 ATR) · Ziel1 9.4 · CRV1 2.83"
+   "text": "Warten: Sunrun Inc. (RUN) 8.11 USD · Beobachten · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Einstieg nur im Retest Hürdenoberkante bis +0,5 ATR · Invalidierung 7.78 · Stopp 7.65 (0.93 ATR) · Ziel1 9.4 · CRV1 3.47"
   },
   {
    "key": "decision|DFLI|extended|2027-W53",
    "prio": 4,
-   "text": "Kein Trade – Extended, Pullback abwarten: Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · Bestätigung: fehlt: Pullback an Struktur und starker Schluss · Trigger: Pullback an Struktur und starker Schluss / Reclaim · Invalidierung 5.0 · Stopp 4.55 (0.8 ATR) · Ziel1 None · CRV1 None"
+   "text": "Kein Trade: Dragonfly Energy Holdings Corp (DFLI) 5.15 USD · Kein Trade – Extended, Pullback abwarten · Bestätigung: fehlt: Pullback an Struktur und starker Schluss · Trigger: Pullback an Struktur und starker Schluss / Reclaim · Invalidierung 5.0 · Stopp 1.25 (6.7 ATR) · Ziel1 None · CRV1 None"
   },
   {
    "key": "decision|INTC|vor_huerde|2027-W53",
    "prio": 4,
-   "text": "Beobachten – Trigger abwarten: Intel Corporation (INTC) 55.52 USD · Bestätigung: fehlt: Tagesschluss über Hürde · Trigger: Tagesschluss über 59.88 mit Volumen ≥ 1.5× · Invalidierung 58.76 · Stopp 57.66 (0.8 ATR) · Ziel1 63.06 · CRV1 1.43"
-  },
-  {
-   "key": "decision|AAPL|ausbruch_bestaetigt|2027-W53",
-   "prio": 4,
-   "text": "Beobachten: Apple Inc. (AAPL) 337.33 USD · Bestätigung: vorhanden · Trigger: Ausbruch bestätigt; Pullback an Hürde bevorzugen · Invalidierung 333.32 · Stopp 331.63 (1.01 ATR) · Ziel1 344.01 · CRV1 1.17"
+   "text": "Warten: Intel Corporation (INTC) 55.52 USD · Beobachten – Trigger abwarten · Bestätigung: fehlt: Tagesschluss über Hürde · Trigger: Tagesschluss über 59.88 mit Volumen ≥ 1.5× · Invalidierung 58.76 · Stopp 54.1 (2.08 ATR) · Ziel1 63.06 · CRV1 0.55"
   },
   {
    "key": "decision|VRT|vor_huerde|2027-W53",
    "prio": 4,
-   "text": "Beobachten – Trigger abwarten: Vertiv Holdings, LLC (VRT) 176.13 USD · Bestätigung: fehlt: Tagesschluss über Hürde · Trigger: Tagesschluss über 195.08 mit Volumen ≥ 1.5× · Invalidierung 186.22 · Stopp 183.78 (1.39 ATR) · Ziel1 203.53 · CRV1 0.75"
+   "text": "Warten: Vertiv Holdings, LLC (VRT) 176.13 USD · Beobachten – Trigger abwarten · Bestätigung: fehlt: Tagesschluss über Hürde · Trigger: Tagesschluss über 195.08 mit Volumen ≥ 1.5× · Invalidierung 186.22 · Stopp 172.53 (2.77 ATR) · Ziel1 203.53 · CRV1 0.37"
   },
   {
-   "key": "anomaly|ADV.DE|2027-01-01",
-   "prio": 3,
-   "text": "Früh: Adtran Networks SE            I (ADV.DE) 21.2 EUR · Volumen 3.5x, stiller Aufbau (3T-Vol 2.2x)"
+   "key": "decision|NVDA|vor_huerde|2027-W53",
+   "prio": 4,
+   "text": "Warten: NVIDIA Corporation (NVDA) 134.85 USD · Beobachten – Trigger abwarten · Bestätigung: fehlt: Tagesschluss über Hürde · Trigger: Tagesschluss über 147.15 mit Volumen ≥ 1.5× · Invalidierung 144.71 · Stopp 132.39 (2.42 ATR) · Ziel1 178.48 · CRV1 2.12"
   },
   {
-   "key": "anomaly|NLST|2027-01-01",
+   "key": "anomaly|ADV.DE|2027-01-02",
    "prio": 3,
-   "text": "Früh: Netlist, Inc. (NLST) 6.48 USD · stiller Aufbau (3T-Vol 2.0x)"
+   "text": "Warten: Früh: Adtran Networks SE            I (ADV.DE) 21.2 EUR · Volumen 3.5x, stiller Aufbau (3T-Vol 2.2x)"
   },
   {
-   "key": "charged|HUM|2027-01-01",
+   "key": "anomaly|NLST|2027-01-02",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 447.89: Humana Inc. (HUM) 439.6 USD · seit 6 Tagen eng"
+   "text": "Warten: Früh: Netlist, Inc. (NLST) 6.48 USD · stiller Aufbau (3T-Vol 2.0x)"
   },
   {
-   "key": "charged|AOF.DE|2027-01-01",
+   "key": "charged|HUM|2027-01-02",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 88.4: ATOSS Software SE             I (AOF.DE) 88.0 EUR · seit 15 Tagen eng"
+   "text": "Warten: Aufgeladen nahe Pivot 447.89: Humana Inc. (HUM) 439.6 USD · seit 6 Tagen eng"
   },
   {
-   "key": "charged|DSY.PA|2027-01-01",
+   "key": "charged|AOF.DE|2027-01-02",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 24.06: DASSAULT SYSTEMES (DSY.PA) 23.91 EUR · seit 12 Tagen eng"
+   "text": "Warten: Aufgeladen nahe Pivot 88.4: ATOSS Software SE             I (AOF.DE) 88.0 EUR · seit 15 Tagen eng"
   },
   {
-   "key": "charged|CDW|2027-01-01",
+   "key": "charged|DSY.PA|2027-01-02",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 191.35: CDW Corporation (CDW) 186.96 USD · seit 8 Tagen eng"
+   "text": "Warten: Aufgeladen nahe Pivot 24.06: DASSAULT SYSTEMES (DSY.PA) 23.91 EUR · seit 12 Tagen eng"
   },
   {
-   "key": "charged|VRSK|2027-01-01",
+   "key": "charged|CDW|2027-01-02",
    "prio": 3,
-   "text": "Aufgeladen nahe Pivot 216.36: Verisk Analytics, Inc. (VRSK) 213.49 USD · seit 25 Tagen eng"
+   "text": "Warten: Aufgeladen nahe Pivot 191.35: CDW Corporation (CDW) 186.96 USD · seit 8 Tagen eng"
+  },
+  {
+   "key": "charged|VRSK|2027-01-02",
+   "prio": 3,
+   "text": "Kein Trade: Aufgeladen nahe Pivot 216.36: Verisk Analytics, Inc. (VRSK) 213.49 USD · seit 25 Tagen eng"
   }
  ]
 }

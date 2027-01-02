@@ -7,6 +7,20 @@ function renderChecklist(s, zones, dir = 'long') {
       ).join('');
     }
 
+    function escapeHtml(v) {
+      return String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+    }
+
+    function safeNewsUrl(raw) {
+      try {
+        const parsed = new URL(String(raw || ''));
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+        return parsed.href;
+      } catch (e) {
+        return '';
+      }
+    }
+
     function renderNewsSection(s) {
       const upgEl = document.getElementById('mUpgradeTag');
       upgEl.textContent = s.latestUpgrade ? `Analysten-Update: ${s.latestUpgrade}` : 'Kein aktuelles Upgrade/Downgrade';
@@ -19,10 +33,14 @@ function renderChecklist(s, zones, dir = 'long') {
       }
 
       listEl.innerHTML = items.map(n => {
-        const safeTitle = String(n.title || '').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-        const meta = [n.publisher, n.date].filter(Boolean).join(' · ');
-        const linkPart = n.url
-          ? `<a href="${n.url}" target="_blank" rel="noopener noreferrer">${safeTitle}</a>`
+        const safeTitle = escapeHtml(n.title || '');
+        const publisher = escapeHtml(n.publisher || '');
+        const date = escapeHtml(n.date || '');
+        const meta = [publisher, date].filter(Boolean).join(' · ');
+        const safeUrl = safeNewsUrl(n.url);
+        const href = escapeHtml(safeUrl);
+        const linkPart = href
+          ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${safeTitle}</a>`
           : `<strong>${safeTitle}</strong>`;
         return `<div class="news-item">${linkPart}${meta ? `<div class="news-meta">${meta}</div>` : ''}</div>`;
       }).join('');
@@ -380,7 +398,7 @@ function renderChecklist(s, zones, dir = 'long') {
         ['Themen', (s.themeEffective || s.themePrimary || '—') + (((box.themes || s.themes || []).length > 1) ? ' (alle: ' + (box.themes || s.themes || []).join(', ') + ')' : '')],
         ['Temporäres Thema', s.temporaryTheme ? `${s.temporaryTheme.theme || 'Gruppenlauf'} · Breite ${decisionFmt(s.temporaryTheme.breadthPct, ' %')} · Leader ${s.temporaryTheme.leader || '—'} · eigene Bewegung ${decisionFmt(s.groupMovePct, ' %')}` : '—'],
         ['Regime', box.regime || '—'],
-        ['Datenstand / Qualität', `${dataDate || '—'}${dataAge} · Qualität ${s.dataQuality ?? '—'} % · Historie ${box.historyBars ?? s.historyBars ?? '—'} Kerzen${box.shortHistory || s.shortHistory ? ' · kurze Historie' : ''}`],
+        ['Datenstand / Qualität', `${dataDate || '—'}${dataAge} · Vollständigkeit ${s.dataQuality ?? '—'} % · letzte Kerze ${s.lastBarDate || '—'} · Historie ${box.historyBars ?? s.historyBars ?? '—'} Kerzen${box.shortHistory || s.shortHistory ? ' · kurze Historie' : ''}${box.calendarFallback || s.calendarFallback ? ' · Kalender-Fallback, Markt gilt nicht als offen' : ''}`],
         ['Fehlende Fundamentaldaten', (s.missingFundamentals || []).join(', ') || 'keine gemeldet'],
         ['Alert-Status', s.alerted ? `alertiert (${(s.alertCategories || []).join(', ')})` : (s.alertBlockReason || 'nicht alertiert')],
       ];
@@ -505,13 +523,14 @@ function renderChecklist(s, zones, dir = 'long') {
         <div class="metric-item"><span>Struktur-Ziel 1 / 2</span><strong>${s.t1 != null ? s.t1 + ' (+' + s.t1Pct + '%)' + (s.t2 != null ? ' / ' + s.t2 + ' (+' + s.t2Pct + '%)' : '') : 'kein Struktur-Ziel 1'}</strong></div>
         <div class="metric-item"><span>Basis der Ziele</span><strong>${escapeHtml(s.t1Basis || '—')}${s.t2Basis ? ' / ' + escapeHtml(s.t2Basis) : ''}</strong></div>
         <div class="metric-item"><span>Setup / Entscheidung</span><strong>${escapeHtml(s.setupStateLabel || '—')} · ${escapeHtml(s.decisionBox?.decision || '—')}</strong></div>
-        <div class="metric-item"><span>Datenqualität / Historie</span><strong>${s.dataQuality ?? '—'} % · ${s.historyBars ?? '—'} Kerzen${s.shortHistory ? ' · kurz' : ''}</strong></div>
+        <div class="metric-item"><span>Datenqualität / Historie</span><strong>Vollständigkeit ${s.dataQuality ?? '—'} % · letzte Kerze ${s.lastBarDate || '—'} · ${s.historyBars ?? '—'} Kerzen${s.shortHistory ? ' · kurz' : ''}</strong></div>
         <div class="metric-item"><span>Seltenheit (Gesamtscore)</span><strong>Top ${s.rarityTop ?? '—'} %</strong></div>
         <div class="metric-item"><span>Analystenziel Ø (Spanne)</span><strong>${s.targetMean != null ? s.targetMean + ' (' + (s.targetLow ?? '—') + '–' + (s.targetHigh ?? '—') + ')' : '—'}</strong></div>
         <div class="metric-item"><span>ATR (14) / Volatilität %</span><strong>${zones.atrVal ?? '—'} / ${zones.atrPct ?? '—'}%</strong></div>
         <div class="metric-item"><span>52W Hoch / Abstand</span><strong>${s.high52w} (${s.distHighPct != null ? s.distHighPct + '%' : '—'})</strong></div>
         <div class="metric-item"><span>SMA 50 / SMA 200</span><strong>${s.sma50} / ${s.sma200}</strong></div>
         <div class="metric-item"><span>RSI (14) / Ø Volumen</span><strong>${s.rsi ?? '—'} / ${formatVol(s.avgVolume)}</strong></div>
+        <div class="metric-item"><span>Liquidität</span><strong>${escapeHtml(typeof liquidityWarning === 'function' ? (liquidityWarning(s) || 'Mindestvolumen und Mindestumsatz erfüllt') : 'Liquiditätsprüfung fehlt')}</strong></div>
         <div class="metric-item"><span>Forward KGV / Umsatz %</span><strong>${s.forwardPE} / ${s.revGrowth != null ? s.revGrowth + '%' : '—'}</strong></div>
         <div class="metric-item"><span>Gewinnmarge / ROE</span><strong>${s.profitMargin != null ? s.profitMargin + '%' : '—'} / ${s.roe != null ? s.roe + '%' : '—'}</strong></div>
         <div class="metric-item"><span>Widerstand (W) / Unterstützung (U)</span><strong>${srText(s)}</strong></div>

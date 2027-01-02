@@ -72,6 +72,16 @@ VOLUME_SESSION_MIN_PROGRESS = 0.05
 FX_MAX_AGE_CALENDAR_DAYS = 5
 SHARE_CURRENCIES = ("EUR", "USD", "HKD", "KRW", "SEK")
 PULLBACK_HALTEN_MAX_DIST_PCT = 8.0
+# P2/P3 (2027): unknown listings must not silently inherit the US calendar.
+US_FALLBACK_CURRENCIES = ("USD",)
+# Duplicate baskets removed from themes.json; aliases keep old names from
+# resurrecting a second radar row if an older themes.json is merged later.
+THEME_BASKET_ALIASES = {
+    "ki & rechenzentren": "KI-Chips & Infrastruktur",
+    "krypto & miner": "Krypto-Miner",
+}
+# Former mixed basket: space names stay with satellites, defence names with Drohnen.
+THEME_RAUMFAHRT_RUESTUNG_SPACE = ("RKLB", "RDW", "ASTS", "LUNR", "SPCX", "PL", "BKSY")
 MARKET_HOLIDAYS = {
     "DE": {"2026-01-01", "2026-04-03", "2026-04-06", "2026-05-01", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-31",
            "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-01", "2027-12-24", "2027-12-25", "2027-12-26", "2027-12-31"},
@@ -133,22 +143,23 @@ SETUP_LABELS = {
 
 DEFAULT_THEMES = [
     {"name": "Seltene Erden", "description": "Rare-earth miners and processors",
-     "tickers": ["MP", "CRML", "USAR", "AREC", "UUUU", "METC", "LYSCF", "REMX"],
+     "tickers": ["MP", "CRML", "USAR", "AREC", "UUUU", "METC", "LYSCF"],
      "keywords": ["rare earth", "seltene erden", "neodymium", "dysprosium", "magnet"]},
     {"name": "Uran", "description": "Uranium miners and nuclear fuel",
      "tickers": ["CCJ", "UEC", "UUUU", "LEU", "DNN", "NXE", "URG"],
      "keywords": ["uranium", "yellowcake"]},
     {"name": "Lithium", "description": "Lithium miners and battery materials",
-     "tickers": ["ALB", "SQM", "LAC", "PLL", "SGML", "LIT"],
+     "tickers": ["ALB", "SQM", "LAC", "SGML"],
      "keywords": ["lithium", "spodumene", "brine"]},
     {"name": "KI-Chips & Infrastruktur", "description": "AI chips, servers, networking, power and cooling",
-     "tickers": ["NVDA", "AVGO", "AMD", "MU", "SMCI", "VRT", "ANET", "MRVL", "CRDO", "ALAB", "ANT", "SIVE.ST", "SKHY"],
+     "tickers": ["NVDA", "AVGO", "AMD", "MU", "SMCI", "VRT", "ORCL", "DELL", "ANET", "TSM", "ASML", "ARM",
+                 "MRVL", "CRDO", "ALAB", "NBIS", "IREN", "CLS", "COHR", "SNDK", "ANT", "SIVE.ST", "SKHY"],
      "keywords": ["artificial intelligence", "ai chip", "gpu", "data center", "datacenter", "hyperscaler", "llm"]},
     {"name": "Drohnen & Verteidigung", "description": "Drones, defence and security",
-     "tickers": ["AVAV", "KTOS", "RHM.DE", "HAG.DE", "LMT", "NOC", "RTX", "GD", "ONDS", "R3NK.DE"],
+     "tickers": ["AVAV", "KTOS", "RHM.DE", "HAG.DE", "LMT", "NOC", "RTX", "GD", "ONDS", "R3NK.DE", "AXON"],
      "keywords": ["drone", "drohne", "defence", "defense", "military", "missile", "pentagon", "nato"]},
     {"name": "Biotech & FDA", "description": "Biotech, pharma and FDA catalysts",
-     "tickers": ["LLY", "NVO", "VKTX", "HIMS", "BBIO", "VRTX", "ALKS", "XBI"],
+     "tickers": ["LLY", "NVO", "VKTX", "HIMS", "BBIO", "VRTX", "ALKS"],
      "keywords": ["fda", "phase 1", "phase 2", "phase 3", "clinical trial", "biotech", "oncology"]},
     {"name": "Krypto-Miner", "description": "Crypto exchanges, brokers and miners",
      "tickers": ["COIN", "HOOD", "MSTR", "MARA", "RIOT", "CLSK", "BTDR", "CIFR", "WULF", "HUT", "IREN"],
@@ -169,7 +180,7 @@ DEFAULT_THEMES = [
      "tickers": ["ISRG", "TER", "ROK", "CGNX", "PATH", "SYM"],
      "keywords": ["robotics", "robotik", "humanoid", "automation"]},
     {"name": "Halbleiter-Ausrüstung", "description": "Semiconductor equipment",
-     "tickers": ["ASML", "AMAT", "LRCX", "KLAC", "AEHR", "AIXA.DE", "SUSS.DE"],
+     "tickers": ["ASML", "AMAT", "LRCX", "KLAC", "AEHR", "AIXA.DE", "SMHN.DE"],
      "keywords": ["semiconductor equipment", "wafer", "lithography", "foundry"]},
     {"name": "Stromnetz & Energieinfrastruktur", "description": "Grid, power and energy infrastructure",
      "tickers": ["VRT", "ETN", "PWR", "GEV", "BE", "CEG", "VST", "TLN", "ENR.DE", "PRY.MI"],
@@ -229,30 +240,73 @@ def _sma(values, period):
     return sum(values[-period:]) / period if len(values) >= period else None
 
 
+THEME_ETF_SYMBOLS = ("REMX", "LIT", "XBI")
+THEME_REMOVED_SYMBOLS = ("PLL", "SUSS.DE", "LAZR", "ELVR")
+
+
+def _clean_theme_tickers(tickers):
+    blocked = set(THEME_ETF_SYMBOLS) | set(THEME_REMOVED_SYMBOLS)
+    out = []
+    for raw in tickers or []:
+        sym = str(raw).upper().strip()
+        if sym and sym not in blocked and sym not in out:
+            out.append(sym)
+    return out
+
+
 def load_theme_definitions(path="themes.json"):
-    """Merge the user's themes.json with built-in baskets and keywords."""
-    by_name = {}
+    """Load themes.json as the ticker source of truth.
+
+    DEFAULT_THEMES only fill a missing file or missing keywords. They must not
+    put removed tickers back into a cleaned themes.json.
+    """
+    defaults = {}
     for theme in DEFAULT_THEMES:
-        by_name[theme["name"].lower()] = {
+        defaults[theme["name"].lower()] = {
             "name": theme["name"],
             "description": theme.get("description", ""),
-            "tickers": list(dict.fromkeys(theme.get("tickers", []))),
+            "tickers": _clean_theme_tickers(theme.get("tickers", [])),
             "keywords": list(theme.get("keywords", [])),
         }
+    loaded = []
     try:
         with open(path, encoding="utf-8") as handle:
             payload = json.load(handle)
-        for theme in payload.get("themes", []) if isinstance(payload, dict) else []:
-            name = str(theme.get("name") or "").strip()
-            if not name:
-                continue
-            current = by_name.setdefault(name.lower(), {"name": name, "description": "", "tickers": [], "keywords": []})
-            current["name"] = name
-            current["description"] = str(theme.get("description") or current["description"])
-            current["tickers"] = list(dict.fromkeys(current["tickers"] + [str(x).upper() for x in theme.get("tickers", [])]))
-            current["keywords"] = list(dict.fromkeys(current["keywords"] + [str(x).lower() for x in theme.get("keywords", [])]))
+        loaded = payload.get("themes", []) if isinstance(payload, dict) else []
     except Exception:
-        pass
+        loaded = []
+    if not loaded:
+        return list(defaults.values())
+    by_name = {}
+    for theme in loaded:
+        name = str(theme.get("name") or "").strip()
+        if not name:
+            continue
+        incoming = _clean_theme_tickers(theme.get("tickers", []))
+        keywords = [str(x).lower() for x in theme.get("keywords", [])]
+        if name.lower() == "raumfahrt & rüstung":
+            space = [t for t in incoming if t in THEME_RAUMFAHRT_RUESTUNG_SPACE]
+            defence = [t for t in incoming if t not in THEME_RAUMFAHRT_RUESTUNG_SPACE]
+            for target_name, tickers in (
+                ("Raumfahrt & Satelliten", space),
+                ("Drohnen & Verteidigung", defence),
+            ):
+                current = by_name.setdefault(target_name.lower(), {
+                    "name": target_name, "description": "", "tickers": [], "keywords": [],
+                })
+                current["tickers"] = list(dict.fromkeys(current["tickers"] + tickers))
+            continue
+        alias = THEME_BASKET_ALIASES.get(name.lower())
+        if alias:
+            name = alias
+        base = defaults.get(name.lower(), {"description": "", "keywords": []})
+        current = by_name.setdefault(name.lower(), {
+            "name": name, "description": "", "tickers": [], "keywords": [],
+        })
+        current["name"] = name
+        current["description"] = str(theme.get("description") or current["description"] or base.get("description") or "")
+        current["tickers"] = list(dict.fromkeys(current["tickers"] + incoming))
+        current["keywords"] = list(dict.fromkeys(current["keywords"] + keywords + list(base.get("keywords") or [])))
     return list(by_name.values())
 
 
@@ -446,13 +500,16 @@ def assign_themes(results, theme_definitions=None):
             memberships[str(ticker).upper()].append(theme["name"])
     for stock in results:
         ticker = str(stock.get("ticker") or "").upper()
-        names = memberships.get(ticker, [])
+        basket_names = list(memberships.get(ticker, []))
+        keyword_names = []
         text = " ".join(str(stock.get(k) or "") for k in ("name", "sector", "industry", "catalystTopic")).lower()
         for theme in definitions:
-            if theme["name"] not in names and any(_keyword_in_text(k, text) for k in theme.get("keywords", [])):
-                names.append(theme["name"])
-        stock["themes"] = list(dict.fromkeys(names))
-        stock["themePrimary"] = stock["themes"][0] if stock["themes"] else None
+            if theme["name"] not in basket_names and any(_keyword_in_text(k, text) for k in theme.get("keywords", [])):
+                keyword_names.append(theme["name"])
+        # Basket order in themes.json is the deterministic primary key.
+        # Keyword-only hits stay membership, never outrank a basket.
+        stock["themes"] = list(dict.fromkeys(basket_names + keyword_names))
+        stock["themePrimary"] = basket_names[0] if basket_names else (keyword_names[0] if keyword_names else None)
         stock["themeEffective"] = effective_theme(stock)
     radar = []
     for theme in definitions:
@@ -576,7 +633,7 @@ def _hurdle_source_rank(source):
         return 3
     if text.startswith("Gap"):
         return 2
-    if text in ("20T-Hoch", "60T-Hoch", "52W-Hoch", "Mehrjahres-/Allzeithoch"):
+    if text in ("20T-Hoch", "60T-Hoch", "52W-Hoch", "3-Jahres-Hoch", "Allzeithoch", "Mehrjahres-/Allzeithoch"):
         return 1
     return 0
 
@@ -634,7 +691,8 @@ def _candidate_hurdles(stock, hist, ema_info):
             candidates.append(_zone_dict(level - 0.2 * atr, level + 0.2 * atr, price, atr,
                                          touches=2, source="Wochenzone", kind="R"))
     for label, level in (("52W-Hoch", stock.get("prevHigh252") or stock.get("high52w")),
-                         ("Mehrjahres-/Allzeithoch", stock.get("athPrice"))):
+                         ("3-Jahres-Hoch", stock.get("high3yPrice")),
+                         ("Allzeithoch", stock.get("athPrice") if stock.get("athAvailable") else None)):
         level = _num(level)
         if level:
             candidates.append(_zone_dict(level - 0.2 * atr, level + 0.2 * atr, price, atr,
@@ -904,7 +962,8 @@ def _target_ladder(stock, entry, direction=1):
             if gap.get("type") == "gap_down" and _num(gap.get("high")):
                 raw.append(("Gap-Zone", _num(gap["high"]), "structure"))
         for label, value in (("52W-Hoch", stock.get("prevHigh252") or stock.get("high52w")),
-                             ("Mehrjahres-/Allzeithoch", stock.get("athPrice"))):
+                             ("3-Jahres-Hoch", stock.get("high3yPrice")),
+                             ("Allzeithoch", stock.get("athPrice") if stock.get("athAvailable") else None)):
             if _num(value):
                 raw.append((label, _num(value), "structure"))
         for label, value in (("Analysten-Mittel (Kontext)", stock.get("targetMean")),
@@ -962,21 +1021,25 @@ def _crv(entry, stop, target, direction=1):
 
 
 def home_market_for_stock(stock):
-    """Home market from explicit market, ticker suffix or currency.
+    """Home market from ticker suffix, then currency.
 
-    .KS/.KQ, .AX and .HK use their own calendars. Other non-mapped suffixes
-    are marked UNKNOWN instead of silently using the US calendar.
+    Mapped suffixes win over a stored homeMarket, so a stale US mark on
+    .KS/.KQ/.AX/.HK cannot keep the US calendar. Unmapped suffixes and
+    currencies outside US_FALLBACK_CURRENCIES are UNKNOWN: calendarFallback
+    stays true and the market is not treated as open.
     """
-    explicit = str(stock.get("homeMarket") or stock.get("market") or "").upper()
-    if explicit in MARKET_HOLIDAYS or explicit == "UNKNOWN":
-        return explicit
     ticker = str(stock.get("ticker") or "").upper()
     if "." in ticker:
         suffix = ticker.rsplit(".", 1)[-1]
         if suffix in MARKET_SUFFIXES:
             return MARKET_SUFFIXES[suffix]
-        if suffix in ("T", "TO", "V"):
-            return "UNKNOWN"
+        return "UNKNOWN"
+    explicit = str(stock.get("homeMarket") or stock.get("market") or "").upper()
+    if explicit in MARKET_HOLIDAYS or explicit == "UNKNOWN":
+        # Explicit US is kept only for unsuffixed listings. A stored US mark
+        # must not override a mapped suffix; that case returned above.
+        if explicit != "US":
+            return explicit
     currency = str(stock.get("currency") or "").upper()
     if currency == "EUR":
         return "EU"
@@ -988,7 +1051,9 @@ def home_market_for_stock(stock):
         return "AU"
     if currency == "SEK":
         return "EU"
-    return "US"
+    if currency in US_FALLBACK_CURRENCIES or not currency:
+        return "US"
+    return "UNKNOWN"
 
 
 def market_status(market, now=None):
@@ -1558,6 +1623,7 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
 
     stock["homeMarket"] = home_market
     stock["marketOpen"] = mkt_status["open"]
+    stock["calendarFallback"] = bool(mkt_status.get("calendarFallback"))
     stock["setupState"] = state
     stock["setupStateLabel"] = SETUP_LABELS[state]
     stock["setupType"] = state
@@ -1610,6 +1676,7 @@ def enrich_stock_decision(stock, hist=None, regime=None, data_as_of=None, now=No
         "homeMarket": home_market,
         "marketOpen": mkt_status["open"],
         "marketStatus": mkt_status,
+        "calendarFallback": bool(mkt_status.get("calendarFallback")),
         "dataAsOf": data_as_of or stock.get("lastBarDate"),
         "historyBars": stock.get("historyBars"),
         "shortHistory": bool(stock.get("shortHistory")),

@@ -1,4 +1,6 @@
-const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
+    const FRONTEND_MIN_AVG_VOLUME = 500000;
+    const FRONTEND_MIN_TURNOVER_MIO_EUR = 2;
+    const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
     const STORAGE_NOTES = 'alphapulse_notes_v1';
     const STORAGE_BUDGET = 'alphapulse_budget_v1';
     const STORAGE_RISK_EUR = 'alphapulse_risk_eur_v1';
@@ -413,6 +415,26 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
       return String(v);
     }
 
+    function liquidityWarning(s) {
+      const vol = Number(s && s.avgVolume);
+      const price = Number(s && s.price);
+      const fx = typeof currencyToEurFactor === 'function' ? currencyToEurFactor(s && s.currency) : null;
+      const reasons = [];
+      if (!Number.isFinite(vol) || vol < FRONTEND_MIN_AVG_VOLUME) {
+        reasons.push(`Volumen ${Number.isFinite(vol) ? Math.round(vol) : 'fehlt'} unter ${FRONTEND_MIN_AVG_VOLUME}`);
+      }
+      if (fx != null && Number.isFinite(price) && Number.isFinite(vol)) {
+        const turnoverMio = (vol * price * fx) / 1e6;
+        if (turnoverMio < FRONTEND_MIN_TURNOVER_MIO_EUR) {
+          reasons.push(`Umsatz ${turnoverMio.toFixed(2)} Mio. € unter ${FRONTEND_MIN_TURNOVER_MIO_EUR} Mio. €`);
+        }
+      } else if (fx == null) {
+        reasons.push('Umsatz nicht prüfbar, Wechselkurs fehlt');
+      }
+      if (!reasons.length) return '';
+      return 'Liquidität blockiert: ' + reasons.join(' · ');
+    }
+
     function showError(msg) {
       const box = document.getElementById('errorBox');
       box.style.display = 'block';
@@ -719,6 +741,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         fundamentalAvailable: s.fundamentalAvailable,
         missingFundamentals: Array.isArray(s.missingFundamentals) ? s.missingFundamentals : [],
         coverageStatus: s.coverageStatus || null,
+        calendarFallback: Boolean(s.calendarFallback || s.decisionBox?.calendarFallback || s.decisionBox?.marketStatus?.calendarFallback),
         alerted: Boolean(s.alerted),
         alertCategories: Array.isArray(s.alertCategories) ? s.alertCategories : [],
         alertEligible: Boolean(s.alertEligible),
@@ -834,7 +857,17 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         const extra = coverageDiagnostics.extraTickers || {};
         const missingExtra = Object.entries(extra).filter(([, v]) => String(v).startsWith('fehlend')).map(([k]) => k);
         const missingHist = coverageDiagnostics.missingHistory || [];
-        chips.push(`<span class="radar-chip" title="${escapeHtml(missingHist.slice(0, 30).join(', '))}">Coverage: ${coverageDiagnostics.scored ?? allStocks.length}/${coverageDiagnostics.requested ?? '—'} <span class="radar-meta">${missingExtra.length ? 'fehlend: ' + escapeHtml(missingExtra.join(', ')) : 'Extra-Ticker vorhanden'}</span></span>`);
+        const missingTheme = coverageDiagnostics.themeTickersMissing || [];
+        const coverageBits = [];
+        if (missingExtra.length) coverageBits.push('Extra fehlend: ' + missingExtra.join(', '));
+        if (missingTheme.length) coverageBits.push('Themen-Ticker fehlend: ' + missingTheme.join(', '));
+        if (missingHist.length) coverageBits.push('ohne Historie: ' + missingHist.slice(0, 12).join(', '));
+        if (!coverageBits.length) coverageBits.push('keine fehlenden Extra- oder Themen-Ticker');
+        chips.push(`<span class="radar-chip" title="${escapeHtml(missingHist.join(', '))}">Coverage: ${coverageDiagnostics.scored ?? allStocks.length}/${coverageDiagnostics.requested ?? '—'} <span class="radar-meta">${escapeHtml(coverageBits.join(' · '))}</span></span>`);
+        const fallbackCount = allStocks.filter(s => s.calendarFallback || s.decisionBox?.calendarFallback || s.decisionBox?.marketStatus?.calendarFallback).length;
+        if (fallbackCount) {
+          chips.push(`<span class="radar-chip" title="Unbekannter Markt: kein stiller US-Kalender">Kalender-Fallback: ${fallbackCount} <span class="radar-meta">Markt gilt nicht als offen</span></span>`);
+        }
       }
       if (!chips.length) { bar.classList.remove('visible'); bar.innerHTML = ''; return; }
       bar.classList.add('visible');
@@ -854,7 +887,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
     function populateSectors() {
       const sel = document.getElementById('sectorSelect');
       const sectors = [...new Set(allStocks.map(s => s.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-      sel.innerHTML = '<option value="">Alle Sektoren</option>' + sectors.map(sec => `<option value="${sec}">${sec} (${allStocks.filter(x => x.sector === sec).length})</option>`).join('');
+      sel.innerHTML = '<option value="">Alle Sektoren</option>' + sectors.map(sec => `<option value="${escapeHtml(sec)}">${escapeHtml(sec)} (${allStocks.filter(x => x.sector === sec).length})</option>`).join('');
       sel.value = selectedSector;
     }
 
@@ -1278,7 +1311,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         if (funda < fMin || funda > fMax) return false;
         if (s.chance < cMin) return false;
         if (s.risk > rMax) return false;
-        if (vMin > 0 && s.avgVolume < vMin) return false;
+        if (vMin > 0 && (s.avgVolume || 0) < vMin) return false;
         const fxTurn = currencyToEurFactor(s.currency);
         if (turnMin > 0 && fxTurn != null && ((s.avgVolume * (s.price || 0) * fxTurn) / 1e6) < turnMin) return false;
         if (q) {
@@ -1366,6 +1399,8 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
         const decisionChip = s.decisionBox ? `<span class="decision-badge ${s.decisionBox.actionable ? 'decision-go' : (s.setupState === 'extended' ? 'decision-stop' : 'decision-watch')}" title="${escapeHtml((s.setupBlockers || []).join(' · ') || s.decisionBox.confirmation || '')}">${escapeHtml(s.decisionBox.decision || 'Beobachten')}</span>` : '';
         const setupChip = s.setupStateLabel ? `<span class="setup-badge">${escapeHtml(s.setupStateLabel)}</span>` : '';
         const themeChip = s.themeEffective ? `<span class="theme-badge" title="${escapeHtml((s.themes || []).join(', '))}">${escapeHtml(s.themeEffective)}</span>` : '';
+        const liqWarn = liquidityWarning(s);
+        const liqChip = liqWarn ? `<span class="catalyst-badge" title="${escapeHtml(liqWarn)}">${escapeHtml(liqWarn)}</span>` : '';
         const boxCatalyst = s.decisionBox?.catalyst || null;
         const catalystStrength = boxCatalyst?.strength || s.catalystStrength;
         const catalystCategory = boxCatalyst?.category || s.catalystCategory || '';
@@ -1377,7 +1412,7 @@ const STORAGE_WATCHLIST = 'alphapulse_watchlist_v1';
           <tr data-idx="${idx}">
             <td onclick="event.stopPropagation();"><button class="star-btn ${isStarred ? 'starred' : ''}" data-ticker="${s.ticker}" title="Watchlist">${isStarred ? '★' : '☆'}</button><button class="depot-btn ${depotSet.has(s.ticker) ? 'in-depot' : ''}" data-ticker="${s.ticker}" title="Mein Depot">💼</button></td>
             <td>
-              <div class="stock-name">${escapeHtml(s.name)}${decisionChip}${setupChip}${themeChip}${catalystChip}${coreChip}${shortChip}${stChip}${catChip}${anoChip}${buChip}${newChip}${newsBadge}</div>
+              <div class="stock-name">${escapeHtml(s.name)}${decisionChip}${setupChip}${themeChip}${liqChip}${catalystChip}${coreChip}${shortChip}${stChip}${catChip}${anoChip}${buChip}${newChip}${newsBadge}</div>
               <div class="stock-sub">${escapeHtml(s.ticker)}${s.tag ? ' · ' + escapeHtml(s.tag) : ''}${s.shortHistory ? ' · kurze Historie' : ''}${deltaMark}${noteMark}</div>
             </td>
             <td><strong>${s.price != null ? s.price : '—'}</strong> <span class="stock-sub">${s.currency}</span></td>
@@ -1633,8 +1668,8 @@ function resetStateOnly() {
       document.getElementById('fundaMax').value = 100;
       document.getElementById('chanceMin').value = 1;
       document.getElementById('riskMax').value = 5;
-      document.getElementById('volMin').value = 0;
-      document.getElementById('turnMin').value = 0;
+      document.getElementById('volMin').value = FRONTEND_MIN_AVG_VOLUME;
+      document.getElementById('turnMin').value = FRONTEND_MIN_TURNOVER_MIO_EUR;
       syncPillClasses();
       syncToggleClasses();
       renderSectorRadar();

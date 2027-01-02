@@ -1,8 +1,60 @@
 {
  "themes": [
   {
-   "name": "KI & Rechenzentren",
-   "description": "Chips, Server, Netzwerk, Strom und Kühlung für KI",
+   "name": "Seltene Erden",
+   "description": "Rare-earth miners and processors. REMX ist ein ETF und steht nicht im Aktienkorb.",
+   "tickers": [
+    "MP",
+    "CRML",
+    "USAR",
+    "AREC",
+    "UUUU",
+    "METC",
+    "LYSCF"
+   ],
+   "keywords": [
+    "rare earth",
+    "seltene erden",
+    "neodymium",
+    "dysprosium",
+    "magnet"
+   ]
+  },
+  {
+   "name": "Uran",
+   "description": "Enges Uran-Thema: nur Uran-Miner und Brennstoff (exklusives Primärthema) – Reaktoren/Atomstrom siehe Nuklear & Uran",
+   "tickers": [
+    "CCJ",
+    "UEC",
+    "UUUU",
+    "LEU",
+    "DNN",
+    "NXE",
+    "URG"
+   ],
+   "keywords": [
+    "uranium",
+    "yellowcake"
+   ]
+  },
+  {
+   "name": "Lithium",
+   "description": "Lithium miners and battery materials. PLL ohne Historie entfernt. LIT ist ein ETF und steht nicht im Aktienkorb.",
+   "tickers": [
+    "ALB",
+    "SQM",
+    "LAC",
+    "SGML"
+   ],
+   "keywords": [
+    "lithium",
+    "spodumene",
+    "brine"
+   ]
+  },
+  {
+   "name": "KI-Chips & Infrastruktur",
+   "description": "Ein KI-Korb: Chips, Server, Netzwerk, Strom und Kühlung. Der frühere Parallelkorb KI & Rechenzentren ist hier zusammengeführt.",
    "tickers": [
     "NVDA",
     "AVGO",
@@ -33,7 +85,158 @@
     "ai chip",
     "gpu",
     "data center",
+    "datacenter",
+    "hyperscaler",
     "llm"
+   ]
+  },
+  {
+   "name": "Drohnen & Verteidigung",
+   "description": "Drones, defence and security. Rüstungswerte aus dem früheren Korb Raumfahrt & Rüstung liegen hier.",
+   "tickers": [
+    "AVAV",
+    "KTOS",
+    "RHM.DE",
+    "HAG.DE",
+    "LMT",
+    "NOC",
+    "RTX",
+    "GD",
+    "ONDS",
+    "R3NK.DE",
+    "AXON"
+   ],
+   "keywords": [
+    "drone",
+    "drohne",
+    "defence",
+    "defense",
+    "military",
+    "missile",
+    "pentagon",
+    "nato"
+   ]
+  },
+  {
+   "name": "Biotech & FDA",
+   "description": "Biotech, pharma and FDA catalysts. XBI ist ein ETF und steht nicht im Aktienkorb.",
+   "tickers": [
+    "LLY",
+    "NVO",
+    "VKTX",
+    "HIMS",
+    "BBIO",
+    "VRTX",
+    "ALKS"
+   ],
+   "keywords": [
+    "fda",
+    "phase 1",
+    "phase 2",
+    "phase 3",
+    "clinical trial",
+    "biotech",
+    "oncology"
+   ]
+  },
+  {
+   "name": "Biotech & Abnehmen",
+   "description": "Pharma und Biotech mit Abnehm-Bezug. Überschneidung mit Biotech & FDA bleibt sichtbar; Primärthema folgt der Korb-Reihenfolge.",
+   "tickers": [
+    "LLY",
+    "NVO",
+    "VKTX",
+    "HIMS",
+    "MLTX",
+    "BBIO",
+    "VRTX"
+   ]
+  },
+  {
+   "name": "Krypto-Miner",
+   "description": "Ein Krypto-Korb: Börsen, Broker und Miner. Der frühere Parallelkorb Krypto & Miner ist hier zusammengeführt.",
+   "tickers": [
+    "COIN",
+    "HOOD",
+    "MSTR",
+    "MARA",
+    "RIOT",
+    "CLSK",
+    "BTDR",
+    "CIFR",
+    "WULF",
+    "HUT",
+    "IREN"
+   ],
+   "keywords": [
+    "bitcoin miner",
+    "crypto miner",
+    "hashrate",
+    "bitcoin"
+   ]
+  },
+  {
+   "name": "Öl & Gas",
+   "description": "Energie-Konzerne und Dienstleister",
+   "tickers": [
+    "XOM",
+    "CVX",
+    "OXY",
+    "SHEL",
+    "TTE",
+    "BP",
+    "EQNR",
+    "SLB",
+    "HAL"
+   ],
+   "keywords": [
+    "oil price",
+    "crude",
+    "natural gas",
+    "opec",
+    "lng"
+   ]
+  },
+  {
+   "name": "Solar & Speicher",
+   "description": "Solar, Batterien, Energiespeicher",
+   "tickers": [
+    "SNG.DE",
+    "ENPH",
+    "FSLR",
+    "RUN",
+    "SEDG",
+    "NXT",
+    "EOSE",
+    "BE",
+    "ENR.DE"
+   ],
+   "keywords": [
+    "solar",
+    "photovoltaic",
+    "battery storage",
+    "energiespeicher"
+   ]
+  },
+  {
+   "name": "Raumfahrt & Satelliten",
+   "description": "Space, satellites and launch. Raumfahrtwerte aus dem früheren Korb Raumfahrt & Rüstung liegen hier.",
+   "tickers": [
+    "RKLB",
+    "RDW",
+    "ASTS",
+    "LUNR",
+    "SPCX",
+    "PL",
+    "BKSY"
+   ],
+   "keywords": [
+    "satellite",
+    "satellit",
+    "rocket",
+    "launch",
+    "spacex",
+    "raumfahrt"
    ]
   },
   {
@@ -52,6 +255,66 @@
     "quantum",
     "qubit",
     "quanten"
+   ]
+  },
+  {
+   "name": "Robotik",
+   "description": "Robotics and automation",
+   "tickers": [
+    "ISRG",
+    "TER",
+    "ROK",
+    "CGNX",
+    "PATH",
+    "SYM"
+   ],
+   "keywords": [
+    "robotics",
+    "robotik",
+    "humanoid",
+    "automation"
+   ]
+  },
+  {
+   "name": "Halbleiter-Ausrüstung",
+   "description": "Semiconductor equipment. SUSS.DE ohne Historie entfernt; SMHN.DE bleibt, Name im Datenstand SUSS MicroTec SE.",
+   "tickers": [
+    "ASML",
+    "AMAT",
+    "LRCX",
+    "KLAC",
+    "AEHR",
+    "AIXA.DE",
+    "SMHN.DE"
+   ],
+   "keywords": [
+    "semiconductor equipment",
+    "wafer",
+    "lithography",
+    "foundry"
+   ]
+  },
+  {
+   "name": "Stromnetz & Energieinfrastruktur",
+   "description": "Grid, power and energy infrastructure",
+   "tickers": [
+    "VRT",
+    "ETN",
+    "PWR",
+    "GEV",
+    "BE",
+    "CEG",
+    "VST",
+    "TLN",
+    "ENR.DE",
+    "PRY.MI"
+   ],
+   "keywords": [
+    "power grid",
+    "stromnetz",
+    "electricity demand",
+    "grid equipment",
+    "transformer"
    ]
   },
   {
@@ -89,24 +352,6 @@
    ]
   },
   {
-   "name": "Raumfahrt & Rüstung",
-   "description": "Raumfahrt, Drohnen, Verteidigung",
-   "tickers": [
-    "RKLB",
-    "RDW",
-    "ASTS",
-    "LUNR",
-    "KTOS",
-    "AXON",
-    "LMT",
-    "NOC",
-    "RTX",
-    "GD",
-    "RHM.DE",
-    "HAG.DE"
-   ]
-  },
-  {
    "name": "China",
    "description": "Chinesische Aktien (US-ADR)",
    "tickers": [
@@ -127,315 +372,6 @@
     "FUTU",
     "ZTO",
     "MNSO"
-   ]
-  },
-  {
-   "name": "Krypto & Miner",
-   "description": "Börsen, Broker und Bitcoin-Miner",
-   "tickers": [
-    "COIN",
-    "HOOD",
-    "MSTR",
-    "MARA",
-    "RIOT",
-    "CLSK",
-    "BTDR",
-    "CIFR",
-    "WULF",
-    "HUT",
-    "IREN"
-   ]
-  },
-  {
-   "name": "Solar & Speicher",
-   "description": "Solar, Batterien, Energiespeicher",
-   "tickers": [
-    "SNG.DE",
-    "ENPH",
-    "FSLR",
-    "RUN",
-    "SEDG",
-    "NXT",
-    "EOSE",
-    "BE",
-    "ENR.DE"
-   ],
-   "keywords": [
-    "solar",
-    "photovoltaic",
-    "battery storage",
-    "energiespeicher"
-   ]
-  },
-  {
-   "name": "Biotech & Abnehmen",
-   "description": "Pharma und Biotech mit Abnehm-Bezug",
-   "tickers": [
-    "LLY",
-    "NVO",
-    "VKTX",
-    "HIMS",
-    "MLTX",
-    "BBIO",
-    "VRTX"
-   ]
-  },
-  {
-   "name": "Öl & Gas",
-   "description": "Energie-Konzerne und Dienstleister",
-   "tickers": [
-    "XOM",
-    "CVX",
-    "OXY",
-    "SHEL",
-    "TTE",
-    "BP",
-    "EQNR",
-    "SLB",
-    "HAL"
-   ],
-   "keywords": [
-    "oil price",
-    "crude",
-    "natural gas",
-    "opec",
-    "lng"
-   ]
-  },
-  {
-   "name": "Seltene Erden",
-   "description": "Rare-earth miners and processors",
-   "tickers": [
-    "MP",
-    "CRML",
-    "USAR",
-    "AREC",
-    "UUUU",
-    "METC",
-    "LYSCF",
-    "REMX"
-   ],
-   "keywords": [
-    "rare earth",
-    "seltene erden",
-    "neodymium",
-    "dysprosium",
-    "magnet"
-   ]
-  },
-  {
-   "name": "Uran",
-   "description": "Enges Uran-Thema: nur Uran-Miner und Brennstoff (exklusives Primärthema) – Reaktoren/Atomstrom siehe Nuklear & Uran",
-   "tickers": [
-    "CCJ",
-    "UEC",
-    "UUUU",
-    "LEU",
-    "DNN",
-    "NXE",
-    "URG"
-   ],
-   "keywords": [
-    "uranium",
-    "yellowcake"
-   ]
-  },
-  {
-   "name": "Lithium",
-   "description": "Lithium miners and battery materials",
-   "tickers": [
-    "ALB",
-    "SQM",
-    "LAC",
-    "PLL",
-    "SGML",
-    "LIT"
-   ],
-   "keywords": [
-    "lithium",
-    "spodumene",
-    "brine"
-   ]
-  },
-  {
-   "name": "KI-Chips & Infrastruktur",
-   "description": "AI chips, servers, networking, power and cooling",
-   "tickers": [
-    "NVDA",
-    "AVGO",
-    "AMD",
-    "MU",
-    "SMCI",
-    "VRT",
-    "ANET",
-    "MRVL",
-    "CRDO",
-    "ALAB",
-    "ANT",
-    "SIVE.ST",
-    "SKHY"
-   ],
-   "keywords": [
-    "artificial intelligence",
-    "ai chip",
-    "gpu",
-    "data center",
-    "datacenter",
-    "hyperscaler",
-    "llm"
-   ]
-  },
-  {
-   "name": "Drohnen & Verteidigung",
-   "description": "Drones, defence and security",
-   "tickers": [
-    "AVAV",
-    "KTOS",
-    "RHM.DE",
-    "HAG.DE",
-    "LMT",
-    "NOC",
-    "RTX",
-    "GD",
-    "ONDS",
-    "R3NK.DE"
-   ],
-   "keywords": [
-    "drone",
-    "drohne",
-    "defence",
-    "defense",
-    "military",
-    "missile",
-    "pentagon",
-    "nato"
-   ]
-  },
-  {
-   "name": "Biotech & FDA",
-   "description": "Biotech, pharma and FDA catalysts",
-   "tickers": [
-    "LLY",
-    "NVO",
-    "VKTX",
-    "HIMS",
-    "BBIO",
-    "VRTX",
-    "ALKS",
-    "XBI"
-   ],
-   "keywords": [
-    "fda",
-    "phase 1",
-    "phase 2",
-    "phase 3",
-    "clinical trial",
-    "biotech",
-    "oncology"
-   ]
-  },
-  {
-   "name": "Krypto-Miner",
-   "description": "Crypto exchanges, brokers and miners",
-   "tickers": [
-    "COIN",
-    "HOOD",
-    "MSTR",
-    "MARA",
-    "RIOT",
-    "CLSK",
-    "BTDR",
-    "CIFR",
-    "WULF",
-    "HUT",
-    "IREN"
-   ],
-   "keywords": [
-    "bitcoin miner",
-    "crypto miner",
-    "hashrate",
-    "bitcoin"
-   ]
-  },
-  {
-   "name": "Raumfahrt & Satelliten",
-   "description": "Space, satellites and launch",
-   "tickers": [
-    "RKLB",
-    "RDW",
-    "ASTS",
-    "LUNR",
-    "SPCX",
-    "PL",
-    "BKSY"
-   ],
-   "keywords": [
-    "satellite",
-    "satellit",
-    "rocket",
-    "launch",
-    "spacex",
-    "raumfahrt"
-   ]
-  },
-  {
-   "name": "Robotik",
-   "description": "Robotics and automation",
-   "tickers": [
-    "ISRG",
-    "TER",
-    "ROK",
-    "CGNX",
-    "PATH",
-    "SYM"
-   ],
-   "keywords": [
-    "robotics",
-    "robotik",
-    "humanoid",
-    "automation"
-   ]
-  },
-  {
-   "name": "Halbleiter-Ausrüstung",
-   "description": "Semiconductor equipment",
-   "tickers": [
-    "ASML",
-    "AMAT",
-    "LRCX",
-    "KLAC",
-    "AEHR",
-    "AIXA.DE",
-    "SUSS.DE"
-   ],
-   "keywords": [
-    "semiconductor equipment",
-    "wafer",
-    "lithography",
-    "foundry"
-   ]
-  },
-  {
-   "name": "Stromnetz & Energieinfrastruktur",
-   "description": "Grid, power and energy infrastructure",
-   "tickers": [
-    "VRT",
-    "ETN",
-    "PWR",
-    "GEV",
-    "BE",
-    "CEG",
-    "VST",
-    "TLN",
-    "ENR.DE",
-    "PRY.MI"
-   ],
-   "keywords": [
-    "power grid",
-    "stromnetz",
-    "electricity demand",
-    "grid equipment",
-    "transformer"
    ]
   }
  ]

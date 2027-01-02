@@ -132,7 +132,7 @@ def bar(pts, mx):
 
 
 def head(icon, kind, s, p, cur):
-    link = f'<a href="https://finance.yahoo.com/quote/{quote(str(s["ticker"]))}">Chart</a>'
+    link = f'<a href="https://finance.yahoo.com/quote/{quote(str(s["ticker"]))}">Chart</a>'  # https Yahoo quote
     return f"{icon} <b>{e(kind)}</b>\n<b>{e(s.get('name') or s['ticker'])}</b> · <code>{e(s['ticker'])}</code>\n💰 <b>{e(px(p, cur))}</b> · {link}"
 
 
@@ -163,7 +163,7 @@ def plan_rows(lo, hi, stop, target, cur):
     risk = mid - stop
     if risk <= 0:
         return []
-    crv = min(4.0, (target - mid) / risk)
+    crv = (target - mid) / risk
     entry = px(lo) if abs(hi - lo) < 1e-9 else px(lo) + " – " + px(hi)
     return [("Einstieg", entry), ("Stopp", px(stop)), ("Ziel", f"{px(target)}  (CRV 1:{de(crv, 1)})"),
             ("Risiko", f"{de(risk, 2)} {cur} je Aktie"),
@@ -290,7 +290,7 @@ def plan_line(label, lo, hi, stop, target, cur):
     risk = entry_mid - stop
     if risk <= 0:
         return [], None
-    crv = min(4.0, (target - entry_mid) / risk)
+    crv = (target - entry_mid) / risk
     entry = px(lo) if abs(hi - lo) < 1e-9 else px(lo) + "–" + px(hi)
     lines = [
         f"{label}: Einstieg {entry} · Stopp {px(stop)} · Ziel {px(target)} (CRV 1:{de(crv, 1)})",
@@ -438,17 +438,30 @@ def surge_alert(s, today):
 def swing_alert(s, week):
     if s.get("rating") != "kaufen" or not liquid(s) or s.get("cashBurn"):
         return None
-    rr, tech, dist, rsi = num(s.get("rrRatio")), num(s.get("techscore")), num(s.get("distBuyZone1Pct")), num(s.get("rsi"))
-    p, zlo, zhi, stop = num(s.get("price")), num(s.get("buyZone1Low")), num(s.get("buyZone1High")), num(s.get("stopLoss"))
-    if None in (rr, tech, dist, rsi, p, zlo, zhi, stop):
+    box = s.get("decisionBox") if isinstance(s.get("decisionBox"), dict) else None
+    rr = num((box or {}).get("crvTarget1")) if box else None
+    tech, dist, rsi = num(s.get("techscore")), num(s.get("distBuyZone1Pct")), num(s.get("rsi"))
+    p = num(s.get("price"))
+    if box:
+        zlo, zhi, stop = num(box.get("entryZoneLow")), num(box.get("entryZoneHigh")), num(box.get("stop"))
+    else:
+        zlo = zhi = stop = None
+    if None in (tech, dist, rsi, p):
+        return None
+    if not box:
+        # Legacy rows may still be ranked for observation, but never as a plan.
+        rr = None
+    elif rr is None or zlo is None or zhi is None or stop is None:
         return None
     d = earn_delta(s)
-    if rr < 2.0 or tech < 65 or not (-8.0 <= dist <= 2.0) or rsi > 65:
+    if (box and rr < 2.0) or tech < 65 or not (-8.0 <= dist <= 2.0) or rsi > 65:
         return None
     if d is not None and 0 <= d <= 7:
         return None
     cur = s.get("currency") or ""
-    if zlo <= p <= zhi * 1.005:
+    if not box:
+        grade, verdict = "🟡", "Legacy, kein Plan"
+    elif zlo <= p <= zhi * 1.005:
         grade, verdict = "🟢", "Einstieg jetzt möglich: Kurs liegt in der Kaufzone (gestaffelt kaufen)"
     elif p > zhi:
         grade, verdict = "🟡", f"Fast so weit: Limit-Order bei {px(zhi)} setzen, nicht höher kaufen"
@@ -458,7 +471,7 @@ def swing_alert(s, week):
     q.add(2 if grade == "🟢" else 0, "Kurs in der Kaufzone")
     q.add(1 if tech >= 80 else 0, f"Tech {de(tech, 0)}")
     q.add(1 if (num(s.get("fundascore")) or 0) >= 60 else 0, "solide Qualität")
-    q.add(1 if rr >= 3 else 0, f"CRV 1:{de(rr, 1)}")
+    q.add(1 if (rr or 0) >= 3 else 0, f"CRV 1:{de(rr, 1)}" if rr is not None else "CRV aus Entscheidungsbox fehlt")
     q.add(1 if 40 <= rsi <= 60 else 0, "RSI neutral")
     q.add(1 if s.get("sma50Rising") else 0, "SMA 50 steigt")
     q.add(1 if (num(s.get("totalscore")) or 0) >= 75 else 0, "hoher Gesamtscore")
@@ -474,7 +487,6 @@ def swing_alert(s, week):
     analyst_high = num(s.get("targetHigh"))
     if target and analyst_high and target > analyst_high:
         target = analyst_high
-    box = s.get("decisionBox") if isinstance(s.get("decisionBox"), dict) else None
     action = trade_action(s)
     if action.get("green"):
         grade, verdict = "🟢", "Handeln nur laut Entscheidungsbox"
@@ -540,13 +552,21 @@ def charged_alert(s, week):
              vtext("🟡 Heute nichts kaufen: Kursalarm setzen und auf den Ausbruch warten"),
              f"📊 Seit {e(s.get('buildupDays') or '?')} Tagen enge Spanne · Marke <b>{e(px(pivot))}</b> nur {de(dp, 1)} % entfernt",
              qline(q)]
-    if atr:
-        entry = pivot * 1.003
-        stop = pivot - 1.0 * atr
-        target = entry + 2.0 * (entry - stop)
-        rows = plan_rows(entry, entry, stop, target, cur)
+    box = s.get("decisionBox") if isinstance(s.get("decisionBox"), dict) else None
+    action = trade_action(s)
+    if not box:
+        parts.append("ℹ️ Legacy, kein Plan")
+    elif action.get("action") == "handeln":
+        lo, hi, stop = num(box.get("entryZoneLow")), num(box.get("entryZoneHigh")), num(box.get("stop"))
+        targets = [t for t in (box.get("targets") or []) if isinstance(t, dict) and num(t.get("price")) is not None]
+        target = num(targets[0].get("price")) if targets else None
+        rows = plan_rows(lo, hi, stop, target, cur) if None not in (lo, hi, stop, target) else []
         if rows:
-            parts.append("<b>Plan bei Ausbruch</b>\n" + pre(rows))
+            parts.append("<b>Plan aus Entscheidungsbox</b>\n" + pre(rows))
+        else:
+            parts.append("ℹ️ Entscheidungsbox ohne vollständigen Plan")
+    else:
+        parts.append("ℹ️ Kein Plan: Aktion ist nicht Handeln")
     parts.append("🔔 Bedingung: Schlusskurs über der Marke und Volumen mindestens 1,5x des Schnitts. Ohne Volumen oft Fehlausbruch.")
     d = earn_delta(s)
     if d is not None and 0 <= d <= 7:
@@ -564,9 +584,18 @@ def charged_alert(s, week):
 def short_alert(s, week):
     if not s.get("isShortCandidate") or not liquid(s):
         return None
-    zlo, zhi, stop = num(s.get("shortZone1Low")), num(s.get("shortZone1High")), num(s.get("shortStop"))
-    tgt, rr, p = num(s.get("shortTargetMid")), num(s.get("shortRrRatio")), num(s.get("price"))
-    if None in (zlo, zhi, stop, tgt, rr, p) or rr < 2.0:
+    box = s.get("decisionBox") if isinstance(s.get("decisionBox"), dict) else None
+    p = num(s.get("price"))
+    if box and str(box.get("direction") or "") == "short":
+        zlo, zhi, stop = num(box.get("entryZoneLow")), num(box.get("entryZoneHigh")), num(box.get("stop"))
+        targets = [t for t in (box.get("targets") or []) if isinstance(t, dict) and num(t.get("price")) is not None]
+        tgt = num(targets[0].get("price")) if targets else None
+        rr = num(box.get("crvTarget1"))
+        if None in (zlo, zhi, stop, tgt, rr) or rr < 2.0:
+            return None
+    else:
+        zlo = zhi = stop = tgt = rr = None
+    if p is None:
         return None
     sf = num(s.get("shortFloatPct"))
     d = earn_delta(s)
@@ -580,7 +609,7 @@ def short_alert(s, week):
     q = Q(9)
     q.add(2 if tech <= 25 else (1 if tech <= 35 else 0), "sehr schwacher Trend")
     q.add(1 if (rs3m is not None and rs3m <= -10) else 0, "klar schwächer als der Markt")
-    q.add(1 if rr >= 3 else 0, f"CRV 1:{de(rr, 1)}")
+    q.add(1 if (rr or 0) >= 3 else 0, f"CRV 1:{de(rr, 1)}" if rr is not None else "CRV aus Entscheidungsbox fehlt")
     q.add(1 if s.get("shortSetup") == "Breakdown-Short" else 0, "Breakdown bestätigt")
     q.add(1 if (sf is not None and sf < 10) else 0, "geringe Short-Quote")
     q.add(1 if (num(s.get("fundascore")) or 100) <= 50 else 0, "schwache Fundamentaldaten")
@@ -588,23 +617,30 @@ def short_alert(s, week):
     q.add(1 if REGIME == "Risk-Off" else 0, "Markt im Risk-Off")
     if not q.ok():
         return None
-    entry = (zlo + zhi) / 2.0
-    risk = stop - entry
-    if risk <= 0:
-        return None
-    crv = (entry - tgt) / risk
-    if p >= zlo:
+    action = trade_action(s)
+    if not box:
+        verdict = "🟡 Legacy, kein Plan"
+    elif zlo is not None and p >= zlo:
         verdict = f"🟡 Short-Idee, noch nicht am Einstieg: erst bei {px(zlo)}–{px(zhi)} prüfen, nie in einen Anstieg hinein verkaufen"
     else:
         verdict = "🟡 Kurs liegt unter der Short-Zone: nicht nachverkaufen, auf einen Rücklauf in die Zone warten"
     parts = [head("🔻", "SHORT-SETUP", s, p, cur), vtext(verdict),
              f"📊 {e(s.get('shortSetup') or 'Short-Setup')} · Tech <b>{de(s.get('techscore'), 0)}</b> (schwacher Trend) · Funda <b>{de(s.get('fundascore'), 0)}</b>",
              qline(q)]
-    rows = [("Einstieg", f"{px(zlo)} – {px(zhi)}"), ("Stopp", px(stop)), ("Ziel", f"{px(tgt)}  (CRV 1:{de(crv, 1)})"),
-            ("Risiko", f"{de(risk, 2)} {cur} je Aktie"),
-            ("Menge", f"≈ {int(RISK_EXAMPLE // risk)} Stück bei {de(RISK_EXAMPLE, 0)} {cur} Risiko")]
-    parts.append("<b>Plan</b>\n" + pre(rows))
-    parts.append(f"⛔ Ungültig über {e(px(stop))} (Schlusskurs) · Short-Quote {e(de(sf, 1) + ' %' if sf is not None else 'unbekannt')}")
+    if box and action.get("action") == "handeln" and None not in (zlo, zhi, stop, tgt):
+        entry = (zlo + zhi) / 2.0
+        risk = stop - entry
+        if risk <= 0:
+            return None
+        rows = [("Einstieg", f"{px(zlo)} – {px(zhi)}"), ("Stopp", px(stop)), ("Ziel", f"{px(tgt)}  (CRV 1:{de(rr, 1)})"),
+                ("Risiko", f"{de(risk, 2)} {cur} je Aktie"),
+                ("Menge", f"≈ {int(RISK_EXAMPLE // risk)} Stück bei {de(RISK_EXAMPLE, 0)} {cur} Risiko")]
+        parts.append("<b>Plan aus Entscheidungsbox</b>\n" + pre(rows))
+        parts.append(f"⛔ Ungültig über {e(px(stop))} (Schlusskurs) · Short-Quote {e(de(sf, 1) + ' %' if sf is not None else 'unbekannt')}")
+    elif not box:
+        parts.append("ℹ️ Legacy, kein Plan")
+    else:
+        parts.append("ℹ️ Kein Plan: Aktion ist nicht Handeln")
     if s.get("stopInsideGap"):
         parts.append("⚠️ Der Stopp liegt innerhalb üblicher Kurslücken, der Verlust kann größer ausfallen.")
     det = []
@@ -981,6 +1017,14 @@ def build_signals():
     return out
 
 
+def redact_secrets(text):
+    """Keep tokens out of logs. Telegram URLs embed the bot token."""
+    raw = str(text or "")
+    if TOKEN:
+        raw = raw.replace(TOKEN, "[redacted]")
+    return re.sub(r"bot[0-9]+:[A-Za-z0-9_-]+", "bot[redacted]", raw)
+
+
 def post(text):
     url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
     return requests.post(url, json={"chat_id": CHAT_ID, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}, timeout=20)
@@ -1000,11 +1044,11 @@ def send(text):
             time.sleep(5)
             resp = post(text)
         if resp.status_code == 400:
-            print(f"Telegram HTML abgelehnt, sende Klartext: {resp.text[:120]}")
+            print(f"Telegram HTML abgelehnt, sende Klartext: {redact_secrets(resp.text[:120])}")
             resp = requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage",
                                  json={"chat_id": CHAT_ID, "text": plain(text)[:3900], "disable_web_page_preview": True}, timeout=20)
         if resp.status_code != 200:
-            print(f"Telegram HTTP {resp.status_code}: {resp.text[:150]}")
+            print(f"Telegram HTTP {resp.status_code}: {redact_secrets(resp.text[:150])}")
             return False
         return True
     except Exception as e:
@@ -1038,7 +1082,7 @@ def send_photo(png, caption):
                              data={"chat_id": CHAT_ID, "caption": caption[:1000]},
                              files={"photo": ("chart.png", png, "image/png")}, timeout=40)
         if resp.status_code != 200:
-            print(f"Telegram Foto HTTP {resp.status_code}: {resp.text[:120]}")
+            print(f"Telegram Foto HTTP {resp.status_code}: {redact_secrets(resp.text[:120])}")
         return resp.status_code == 200
     except Exception as ex:
         print(f"Telegram Foto Fehler: {type(ex).__name__}")

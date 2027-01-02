@@ -630,17 +630,17 @@ class P0RegressionTests(unittest.TestCase):
 class FrontendRegressionTests(unittest.TestCase):
     def test_journal_persistence_and_delete_contract(self):
         extras = (ROOT / "extras.js").read_text(encoding="utf-8")
-        # Stable reload identity: source + ticker + raw setupStateKey, no date.
-        self.assertIn("candidateKey: stockMissedKey(s), setupStateKey: s.setupState || ''", extras)
-        self.assertIn("function candidateTaken(journal, s)", extras)
-        self.assertIn("candidateTaken(journalNow, s)", extras)  # marked on (re)render
-        self.assertIn("'Bereits Kandidat'", extras)
-        self.assertNotIn("t.date === today", extras)
+        # No missed-candidate import into the journal anymore; legacy auto
+        # candidates without fill/risk are migrated out, manual trades stay.
+        self.assertNotIn("Als Kandidat übernehmen", extras)
+        self.assertNotIn("renderMissedCandidates", extras)
+        self.assertIn("function isAutoMissedCandidate(t)", extras)
+        self.assertIn("t.source === 'missed' && t.status === 'Kandidat'", extras)
+        self.assertIn("kein Fill", extras)
         # Delete button on every entry, persisted via the same journal save.
         self.assertIn("tp-delete", extras)
         self.assertIn(">Entfernen</button>", extras)
         self.assertIn("j2.splice(idx, 1);\n        saveJournal(j2); renderJournal();", extras)
-        self.assertIn("renderMissedCandidates(missedStocks)", extras)  # candidate freed again
 
     def test_ziele_single_source_of_truth_contract(self):
         app = (ROOT / "app.js").read_text(encoding="utf-8")
@@ -892,13 +892,13 @@ class P1Tests(unittest.TestCase):
     def test_journal_missed_candidates_frontend_contract(self):
         extras = (ROOT / "extras.js").read_text(encoding="utf-8")
         app = (ROOT / "app.js").read_text(encoding="utf-8")
-        self.assertIn("renderMissedCandidates", extras)
-        self.assertIn("source: 'missed'", extras)
+        self.assertNotIn("renderMissedCandidates", extras)
+        self.assertIn("isAutoMissedCandidate", extras)
         self.assertIn("source: 'manual'", extras)
         self.assertIn("isMissedSetupCandidate", app)
         self.assertIn("alphapulse_journal_v1", extras)  # same key: existing entries untouched
-        # Missed candidates are genuine setups only (no Extended/Beobachten).
-        self.assertIn("b.decision === 'Long-Setup' || b.decision === 'Short-Setup'", extras)
+        # Journal entries come only from the manual trade form.
+        self.assertIn("Trade ins Journal übernehmen", extras)
         self.assertIn("s.decisionBox?.decision === 'Long-Setup'", app)
         self.assertIn("boxCatalyst", app)  # table badge shares decisionBox source
 

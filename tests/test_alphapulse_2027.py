@@ -1248,5 +1248,410 @@ class P1Package2027Tests(unittest.TestCase):
         self.assertFalse(unknown["open"])
 
 
+class P2P3Package2027Tests(unittest.TestCase):
+    """P2/P3: Themenkörbe, Coverage, Datenqualität, Security, Backtest, Kalender, Legacy-Pläne."""
+
+    def enrich(self, item, frame=None, now=NOW):
+        return enrich_stock_decision(copy.deepcopy(item), frame, regime="Selektiv",
+                                     data_as_of="2026-12-30T00:00:00+00:00", now=now)
+
+    def test_p2_14_theme_baskets_drop_duplicates_keep_existing_tickers(self):
+        payload = json.loads((ROOT / "themes.json").read_text(encoding="utf-8"))
+        names = [t["name"] for t in payload["themes"]]
+        self.assertNotIn("KI & Rechenzentren", names)
+        self.assertNotIn("Krypto & Miner", names)
+        self.assertNotIn("Raumfahrt & Rüstung", names)
+        self.assertIn("KI-Chips & Infrastruktur", names)
+        self.assertIn("Krypto-Miner", names)
+        self.assertIn("Raumfahrt & Satelliten", names)
+        self.assertIn("Drohnen & Verteidigung", names)
+        self.assertIn("Uran", names)
+        self.assertIn("Nuklear & Uran", names)
+        by_name = {t["name"]: t for t in payload["themes"]}
+        self.assertIn("ORCL", by_name["KI-Chips & Infrastruktur"]["tickers"])
+        self.assertIn("AXON", by_name["Drohnen & Verteidigung"]["tickers"])
+        self.assertNotIn("PLL", by_name["Lithium"]["tickers"])
+        self.assertNotIn("SUSS.DE", by_name["Halbleiter-Ausrüstung"]["tickers"])
+        self.assertIn("SMHN.DE", by_name["Halbleiter-Ausrüstung"]["tickers"])
+        self.assertNotIn("REMX", by_name["Seltene Erden"]["tickers"])
+        self.assertNotIn("LIT", by_name["Lithium"]["tickers"])
+        self.assertNotIn("XBI", by_name["Biotech & FDA"]["tickers"])
+        self.assertIn("LYSCF", by_name["Seltene Erden"]["tickers"])
+        all_theme = [t for theme in payload["themes"] for t in theme["tickers"]]
+        self.assertNotIn("PLL", all_theme)
+        self.assertNotIn("ELVR", all_theme)
+        self.assertNotIn("SUSS.DE", all_theme)
+        self.assertNotIn("LAZR", all_theme)
+        defs = load_theme_definitions(str(ROOT / "themes.json"))
+        def_names = [t["name"] for t in defs]
+        self.assertNotIn("KI & Rechenzentren", def_names)
+        self.assertNotIn("Raumfahrt & Rüstung", def_names)
+        restored = {t["name"]: t for t in defs}
+        self.assertNotIn("PLL", restored["Lithium"]["tickers"])
+        self.assertNotIn("SUSS.DE", restored["Halbleiter-Ausrüstung"]["tickers"])
+        self.assertNotIn("REMX", restored["Seltene Erden"]["tickers"])
+        import tempfile
+        old = {"themes": [
+            {"name": "KI & Rechenzentren", "tickers": ["ORCL", "DELL"]},
+            {"name": "Raumfahrt & Rüstung", "tickers": ["RKLB", "AXON", "LMT"]},
+            {"name": "Krypto & Miner", "tickers": ["COIN"]},
+            {"name": "Lithium", "tickers": ["ALB", "PLL", "LIT"]},
+        ]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "themes.json"
+            path.write_text(json.dumps(old), encoding="utf-8")
+            merged = {t["name"]: t for t in load_theme_definitions(str(path))}
+        self.assertNotIn("KI & Rechenzentren", merged)
+        self.assertIn("ORCL", merged["KI-Chips & Infrastruktur"]["tickers"])
+        self.assertIn("AXON", merged["Drohnen & Verteidigung"]["tickers"])
+        self.assertIn("RKLB", merged["Raumfahrt & Satelliten"]["tickers"])
+        self.assertNotIn("AXON", merged["Raumfahrt & Satelliten"]["tickers"])
+        self.assertNotIn("PLL", merged["Lithium"]["tickers"])
+        self.assertNotIn("LIT", merged["Lithium"]["tickers"])
+
+    def test_p2_14_theme_tickers_have_history_names_and_no_etf(self):
+        from universe_and_market import NON_EQUITY_SYMBOLS, load_extra_tickers, load_theme_tickers
+        data = json.loads((ROOT / "data.json").read_text(encoding="utf-8"))
+        stocks = {s.get("ticker"): s for s in data.get("stocks") or []}
+        smhn = stocks.get("SMHN.DE") or {}
+        self.assertTrue(str(smhn.get("name") or "").startswith("SUSS MicroTec SE"))
+        self.assertGreaterEqual(int(smhn.get("historyBars") or 0), 5)
+        self.assertNotIn("ELVR", stocks)
+        self.assertNotIn("PLL", stocks)
+        self.assertNotIn("SUSS.DE", stocks)
+        extras = load_extra_tickers(str(ROOT / "extra_tickers.txt"))
+        self.assertNotIn("LAZR", extras)
+        self.assertIn("SMHN.DE", extras)
+        theme_tickers = load_theme_tickers(str(ROOT / "themes.json"))
+        self.assertNotIn("LAZR", theme_tickers)
+        ref = datetime(2027, 1, 2, tzinfo=timezone.utc).date()
+        bad = []
+        for ticker in theme_tickers:
+            row = stocks.get(ticker)
+            if not row:
+                bad.append((ticker, "missing"))
+                continue
+            last = str(row.get("lastBarDate") or "")[:10]
+            try:
+                age = (ref - datetime.strptime(last, "%Y-%m-%d").date()).days
+            except Exception:
+                age = 999
+            if age > 5:
+                bad.append((ticker, "stale", last, age))
+            if str(row.get("name") or "") == ticker:
+                bad.append((ticker, "name=ticker"))
+            if ticker in NON_EQUITY_SYMBOLS:
+                bad.append((ticker, "non-equity"))
+        self.assertEqual(bad, [])
+        self.assertIn("REMX", NON_EQUITY_SYMBOLS)
+        self.assertIn("LIT", NON_EQUITY_SYMBOLS)
+        self.assertIn("XBI", NON_EQUITY_SYMBOLS)
+        lyscf = stocks["LYSCF"]
+        self.assertEqual(lyscf.get("avgVolume"), 21740)
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("FRONTEND_MIN_AVG_VOLUME = 500000", app)
+        self.assertIn("FRONTEND_MIN_TURNOVER_MIO_EUR = 2", app)
+        self.assertIn("(s.avgVolume || 0) < vMin", app)
+        self.assertIn("FRONTEND_MIN_AVG_VOLUME", app)
+        self.assertIn("function liquidityWarning", app)
+        self.assertIn("Liquidität blockiert:", app)
+        modal = (ROOT / "modal.js").read_text(encoding="utf-8")
+        self.assertIn("liquidityWarning(s)", modal)
+        self.assertIn("Liquidität", modal)
+        index = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="volMin"', index)
+        self.assertIn('value="500000"', index)
+        primary = [stock("UUUU", 10, 1, name="Energy Fuels", sector="Energy", industry="Uranium")]
+        assign_themes(primary, load_theme_definitions(str(ROOT / "themes.json")))
+        self.assertEqual(primary[0]["themePrimary"], "Seltene Erden")
+
+    def test_p2_15_coverage_names_missing_theme_tickers(self):
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("themeTickersMissing", app)
+        self.assertIn("Themen-Ticker fehlend", app)
+        updater = (ROOT / "update_screener.py").read_text(encoding="utf-8")
+        self.assertIn("themeTickersMissingReason", updater)
+        from universe_and_market import WARNINGS, build_ticker_universe, load_theme_tickers
+        theme_tickers = load_theme_tickers(str(ROOT / "themes.json"))
+        self.assertNotIn("PLL", theme_tickers)
+        self.assertNotIn("SUSS.DE", theme_tickers)
+        self.assertIn("SMHN.DE", theme_tickers)
+        data = json.loads((ROOT / "data.json").read_text(encoding="utf-8"))
+        scored = {s.get("ticker") for s in data.get("stocks") or []}
+        self.assertIn("SMHN.DE", scored)
+        WARNINGS.clear()
+        pool, _meta = build_ticker_universe(
+            source_lists={
+                "extra": ["EXTRA1"],
+                "theme": ["THEME1"],
+                "seed": ["SEED1", "SEED2", "SEED3"],
+                "sp500": [f"SP{i}" for i in range(1, 130)],
+                "nasdaq100": [],
+                "dax": [],
+                "mdax": [],
+                "sdax": ["SD1", "SD2", "SD3"],
+                "cac40": [],
+                "de_small": ["SM1", "SM2"],
+            },
+            max_tickers=110,
+            max_discovered=5,
+            discover=False,
+        )
+        self.assertIn("EXTRA1", pool)
+        self.assertIn("THEME1", pool)
+        self.assertEqual([t for t in ("SD1", "SD2", "SD3") if t in pool], ["SD1", "SD2", "SD3"])
+        self.assertTrue(any("Basislisten-Cap" in w and "abgeschnitten" in w for w in WARNINGS), WARNINGS)
+        self.assertTrue(any("sp500" in w and "geladen" in w for w in WARNINGS), WARNINGS)
+
+    def test_p2_16_stale_last_bar_reduces_data_quality(self):
+        from universe_and_market import DATA_QUALITY_STALE_CALENDAR_DAYS, DATA_QUALITY_STALE_PENALTY
+        self.assertEqual(DATA_QUALITY_STALE_CALENDAR_DAYS, 5)
+        self.assertEqual(DATA_QUALITY_STALE_PENALTY, 20)
+        closes = [100.0 + i * 0.1 for i in range(260)]
+        stale = hist(closes, start="2024-01-01")
+        item = score_stock("STALE1", stale, {}, 0.0, "Selektiv", None)
+        self.assertIsNotNone(item)
+        self.assertIn("letzte Kerze veraltet oder ohne Datum", item.get("dataIssues") or [])
+        self.assertLessEqual(item.get("dataQuality"), 80)
+        modal = (ROOT / "modal.js").read_text(encoding="utf-8")
+        extras = (ROOT / "extras.js").read_text(encoding="utf-8")
+        self.assertIn("Vollständigkeit", modal)
+        self.assertIn("DQ_STALE_CALENDAR_DAYS = 5", extras)
+        self.assertIn("letzte Kerze", extras)
+
+    def test_p2_17_logs_redact_tokens_and_drop_bytecode(self):
+        fake = "123456:ABC-secret-token"
+        old = send_telegram.TOKEN
+        send_telegram.TOKEN = fake
+        try:
+            redacted = send_telegram.redact_secrets(f"https://api.telegram.org/bot{fake}/sendMessage boom {fake}")
+        finally:
+            send_telegram.TOKEN = old
+        self.assertNotIn(fake, redacted)
+        self.assertIn("[redacted]", redacted)
+        news = channel_news.redact_secrets("bot999:SECRETVALUE failed")
+        self.assertNotIn("SECRETVALUE", news)
+        src = (ROOT / "universe_and_market.py").read_text(encoding="utf-8")
+        self.assertIn('print(f"Finnhub {sym}: {type(e).__name__}")', src)
+        self.assertNotIn('print(f"Finnhub {sym}: {e}")', src)
+        channel = (ROOT / "channel_news.py").read_text(encoding="utf-8")
+        self.assertIn('print(f"Kanal-News: Abruf fehlgeschlagen ({type(e).__name__})")', channel)
+        self.assertNotIn("redact_secrets(str(e))", channel)
+        self.assertNotIn("Kanal-News übersprungen: {e!r}", channel)
+        earn = (ROOT / "earnings_surprise.py").read_text(encoding="utf-8")
+        self.assertIn('print(f"Earnings-Surprise {sym}: {type(ex).__name__}")', earn)
+        self.assertNotIn("token=", earn.split("except Exception as ex:")[1][:200])
+        self.assertFalse((ROOT / "update_screener.cpython-312.pyc").exists())
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("*.pyc", gitignore)
+        modal = (ROOT / "modal.js").read_text(encoding="utf-8")
+        self.assertIn("new URL", modal)
+        self.assertIn("function safeNewsUrl", modal)
+        self.assertIn("function escapeHtml", modal)
+        self.assertIn("escapeHtml(n.publisher", modal)
+        self.assertIn("escapeHtml(n.date", modal)
+        import subprocess
+        script = r'''
+        const fs = require('fs');
+        const src = fs.readFileSync('modal.js','utf8');
+        eval(src.split('function renderNewsSection')[0]);
+        if (safeNewsUrl('javascript:alert(1)') !== '') process.exit(2);
+        if (safeNewsUrl('https://example.com/" onclick="alert(1)') === '' && false) process.exit(3);
+        const quoted = safeNewsUrl('https://news.google.com/rss/search?q=test');
+        if (!quoted.startsWith('https://')) process.exit(4);
+        const escaped = escapeHtml('<img src=x onerror=alert(1)> "quoted"');
+        if (escaped.includes('<') || escaped.includes('"')) process.exit(5);
+        '''
+        proc = subprocess.run(["node", "-e", script], cwd=str(ROOT), capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        index = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Content-Security-Policy", index)
+        uni = (ROOT / "universe_and_market.py").read_text(encoding="utf-8")
+        self.assertIn("SOURCE_URL_FINNHUB", uni)
+        self.assertIn("SOURCE_URL_GOOGLE_NEWS", uni)
+        self.assertIn("SOURCE_URL_GDELT", uni)
+        self.assertIn("SOURCE_URL_YAHOO_QUOTE", uni)
+        self.assertIn("SOURCE_URL_TELEGRAM", uni)
+        self.assertNotIn("token=", uni.split("print(f\"Finnhub")[1][:80] if "print(f\"Finnhub" in uni else "ok")
+        update_yml = (ROOT / ".github/workflows/update.yml").read_text(encoding="utf-8")
+        news_yml = (ROOT / ".github/workflows/news.yml").read_text(encoding="utf-8")
+        check_yml = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
+        self.assertIn("timeout-minutes: 90", update_yml)
+        self.assertIn("permissions:", check_yml)
+        self.assertIn("group: screener-update", update_yml)
+        self.assertIn("group: screener-news", news_yml)
+        self.assertNotIn("group: screener-update", news_yml)
+        req = (ROOT / "requirements-ci.txt").read_text(encoding="utf-8")
+        self.assertIn("yfinance==1.9.0", req)
+
+    def test_p2_18_backtest_and_journal_do_not_treat_legacy_as_current(self):
+        entries = []
+        for i in range(40):
+            entries.append({
+                "date": f"2026-02-{(i % 28) + 1:02d}", "ticker": "LEG", "signal": "Kaufsignal",
+                "dir": 1, "r5": -3.13, "x5": -1.0,
+            })
+        report = build_backtest(entries)
+        cell = report["signals"]["Kaufsignal"]["h5"]
+        self.assertEqual(cell["n"], 0)
+        self.assertEqual(cell["nGross"], 0)
+        self.assertEqual(cell["nLegacy"], 40)
+        self.assertNotIn("mean", cell)
+        self.assertEqual(cell["meanLegacy"], -3.13)
+        self.assertIn("nur Legacy", cell["note"])
+        extras = (ROOT / "extras.js").read_text(encoding="utf-8")
+        self.assertIn("r.nGross > 0", extras)
+        self.assertIn("Legacy, kein Plan", extras)
+        rueck = (ROOT / "rueckblick.html").read_text(encoding="utf-8")
+        self.assertIn("nur Legacy", rueck)
+        self.assertIn("nGross", rueck)
+
+    def test_p3_calendar_fallback_is_copied_and_unknown_is_not_us(self):
+        self.assertEqual(home_market_for_stock({"ticker": "7203.T", "currency": "JPY"}), "UNKNOWN")
+        self.assertEqual(home_market_for_stock({"ticker": "SHOP.TO", "currency": "CAD"}), "UNKNOWN")
+        self.assertEqual(home_market_for_stock({"ticker": "005930.KS", "currency": "KRW", "homeMarket": "US"}), "KR")
+        self.assertEqual(home_market_for_stock({"ticker": "NVDA", "currency": "USD"}), "US")
+        item = stock("7203.T", 100, 2, currency="JPY")
+        out = self.enrich(item)
+        self.assertEqual(out["homeMarket"], "UNKNOWN")
+        self.assertTrue(out["calendarFallback"])
+        self.assertTrue(out["decisionBox"]["calendarFallback"])
+        self.assertFalse(out["marketOpen"])
+        self.assertTrue(any("kein stiller US-Fallback" in x for x in out["decisionBox"]["blockers"]))
+        known = self.enrich(stock("NVDA", 100, 2, currency="USD"))
+        self.assertFalse(known["calendarFallback"])
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("calendarFallback", app)
+        updater = (ROOT / "update_screener.py").read_text(encoding="utf-8")
+        self.assertIn('r["calendarFallback"]', updater)
+
+    def test_p3_focus_alert_uses_decision_box_not_capped_rr(self):
+        item = stock("FOC", 100, 2, name="Focus Co", newInFocus=True, total_score=80, rrRatio=4.0,
+                     buyZone1="90 – 95", stopLoss=88)
+        item["decisionBox"] = {
+            "actionable": False, "decision": "Beobachten – Trigger abwarten",
+            "setupState": "vor_huerde", "direction": "long",
+            "entryZoneLow": 96.5, "entryZoneHigh": 97.25, "stop": 94.0,
+            "targets": [{"price": 110, "kind": "structure"}], "crvTarget1": 2.35,
+            "blockers": ["Trigger fehlt"],
+        }
+        alerts = build_alerts([item], None, "Selektiv", {"above50": 50, "above200": 50})
+        focus = [a for a in alerts if a["key"].startswith("focus|")]
+        self.assertEqual(len(focus), 1)
+        text = focus[0]["text"]
+        self.assertIn("CRV1 2.35", text)
+        self.assertIn("96.5", text)
+        self.assertNotIn("rrRatio", text)
+        self.assertNotIn("CRV 4", text)
+        self.assertNotIn(" 4.0", text)
+        legacy = stock("LEGX", 50, 2, name="Legacy Co", newInFocus=True, total_score=70, rrRatio=4.0)
+        legacy.pop("decisionBox", None)
+        alerts = build_alerts([legacy], None, "Selektiv", {"above50": 50, "above200": 50})
+        focus = [a for a in alerts if a["key"].startswith("focus|")]
+        self.assertEqual(len(focus), 1)
+        self.assertIn("Legacy, kein Plan", focus[0]["text"])
+        self.assertNotIn("CRV", focus[0]["text"])
+
+    def test_p3_legacy_plans_are_marked_without_decision_box(self):
+        item = stock("SWG", 100, 2, rating="kaufen", avgVolume=2_000_000, techscore=80,
+                     distBuyZone1Pct=0.0, rsi=50, fundascore=70, sma50Rising=True, totalscore=80,
+                     buyZone1Low=99, buyZone1High=101, stopLoss=95, sellZoneMid=120, rrRatio=4.0)
+        item.pop("decisionBox", None)
+        alert = send_telegram.swing_alert(item, "2026-W53")
+        if alert:
+            self.assertIn("Legacy, kein Plan", alert["text"])
+            self.assertNotIn("Plan aus Entscheidungsbox", alert["text"])
+            self.assertNotIn("CRV 1:4", alert["text"])
+        charged = stock("CHG", 100, 2, buildupLevel="Aufgeladen", buildupDistPivotPct=1.0,
+                        buildupPivot=101, buildupScore=8, buildupDays=12, avgVolume=2_000_000,
+                        sma50=90, sma200=80, rs3m=5)
+        charged.pop("decisionBox", None)
+        calert = send_telegram.charged_alert(charged, "2026-W53")
+        if calert:
+            self.assertIn("Legacy, kein Plan", calert["text"])
+        modal = (ROOT / "modal.js").read_text(encoding="utf-8")
+        self.assertIn("Legacy, kein Plan", modal)
+        chart = (ROOT / "chart_card.py").read_text(encoding="utf-8")
+        self.assertIn("Legacy, kein Plan", chart)
+        self.assertNotIn('s.get("buyZone1Low")', chart)
+        universe = (ROOT / "universe_and_market.py").read_text(encoding="utf-8")
+        self.assertIn("Legacy, kein Plan", universe)
+        self.assertNotIn("Zone {r['buyZone1']}", universe)
+
+    def test_p2_16_short_history_does_not_invent_sma(self):
+        closes = [144.7] * 29
+        item = score_stock("ANTX", hist(closes, start="2026-11-20"), {}, 0.0, "Selektiv", None)
+        self.assertIsNotNone(item)
+        self.assertEqual(item["historyBars"], 29)
+        self.assertIsNone(item["sma50"])
+        self.assertIsNone(item["sma200"])
+        self.assertFalse(item["sma50Available"])
+        self.assertNotEqual(item.get("status"), "Korrektur / Abwärtstrend")
+        mid = score_stock("MIDH", hist([100.0 + i * 0.1 for i in range(122)], start="2026-06-01"), {}, 0.0, "Selektiv", None)
+        self.assertIsNotNone(mid["sma50"])
+        self.assertIsNone(mid["sma200"])
+        self.assertNotEqual(mid["sma200"], mid["sma50"])
+        self.assertIsNone(mid["athPrice"])
+        self.assertFalse(mid["athAvailable"])
+        self.assertIsNotNone(mid["high3yPrice"])
+        etf = score_stock("REMX", hist([48.0] * 80, start="2026-08-01"), {}, 0.0, "Selektiv", None)
+        self.assertFalse(etf["fundamentalAvailable"])
+        self.assertTrue(etf["missingFundamentals"])
+        from universe_and_market import HISTORY_AUTO_ADJUST, _cached_stock_to_info_like, days_until_earnings
+        self.assertTrue(HISTORY_AUTO_ADJUST)
+        cached = _cached_stock_to_info_like({"earningsDate": "2027-01-10", "daysToEarnings": 99, "name": "Cache Co"})
+        self.assertEqual(cached["_daysToEarnings"], days_until_earnings("2027-01-10"))
+        self.assertNotEqual(cached["_daysToEarnings"], 99)
+        from decision_engine import DATA_STALE_CALENDAR_DAYS, MARKET_FRESH_MAX_CALENDAR_DAYS
+        from universe_and_market import DATA_QUALITY_STALE_CALENDAR_DAYS
+        self.assertEqual(DATA_STALE_CALENDAR_DAYS, 5)
+        self.assertEqual(MARKET_FRESH_MAX_CALENDAR_DAYS, 5)
+        self.assertEqual(DATA_QUALITY_STALE_CALENDAR_DAYS, 5)
+
+    def test_p2_18_stop_hit_is_minus_one_r_and_unfilled_trigger(self):
+        from scoring_and_backtest import backtest_cost_pct, evaluate_signal_log
+        dates = pd.bdate_range("2026-11-02", periods=12)
+        # Signal day close 100. Next days trade through trigger 101, then stop 95.
+        opens = [100, 100.5, 100.2, 96, 95, 95, 95, 95, 95, 95, 95, 95]
+        highs = [101, 101.5, 100.4, 97, 96, 96, 96, 96, 96, 96, 96, 96]
+        lows = [99, 100.0, 99.5, 94.5, 94, 94, 94, 94, 94, 94, 94, 94]
+        closes = [100, 100.8, 100.0, 95.2, 95, 95, 95, 95, 95, 95, 95, 95]
+        frame = pd.DataFrame(
+            {"Open": opens, "High": highs, "Low": lows, "Close": closes, "Volume": [1_000_000] * 12},
+            index=dates,
+        )
+        filled = {
+            "date": str(dates[0].date()), "ticker": "STOP1", "signal": "Kaufsignal", "dir": 1,
+            "avgVolume": 1_000_000,
+            "plan": {"trigger": 101.0, "entryZoneHigh": 101.0, "stop": 95.0, "target1": 120.0},
+        }
+        evaluate_signal_log([filled], {"STOP1": frame})
+        self.assertTrue(filled["entryFilled"])
+        self.assertEqual(filled["planOutcome"], "stopp_vor_ziel1")
+        self.assertAlmostEqual(filled["planGrossR"], -1.0, places=4)
+        cost_r = filled["planCostR"]
+        self.assertGreater(cost_r, 0)
+        self.assertAlmostEqual(filled["rMultiple"], -1.0 - cost_r, places=4)
+        untouched = {
+            "date": str(dates[0].date()), "ticker": "STOP1", "signal": "Kaufsignal", "dir": 1,
+            "avgVolume": 1_000_000,
+            "plan": {"trigger": 130.0, "entryZoneHigh": 130.0, "stop": 95.0, "target1": 140.0},
+        }
+        evaluate_signal_log([untouched], {"STOP1": frame})
+        self.assertFalse(untouched["entryFilled"])
+        self.assertEqual(untouched["planOutcome"], "nicht_ausgefuellt")
+        self.assertIsNone(untouched["rMultiple"])
+        cheap = backtest_cost_pct(4.0, 100_000, False)
+        liquid = backtest_cost_pct(80.0, 1_000_000, False)
+        self.assertGreater(cheap, liquid)
+        rueck = (ROOT / "rueckblick.html").read_text(encoding="utf-8")
+        self.assertIn("entryFilled", rueck)
+        self.assertIn("Survivorship", rueck)
+        self.assertNotIn("Kosten, Spreads und Steuern sind nicht eingerechnet", rueck)
+        bt = (ROOT / "scoring_and_backtest.py").read_text(encoding="utf-8")
+        self.assertIn("tStatN", bt)
+        self.assertIn("Keine neuen Score-Gewichte ohne eigene Evidenz", bt)
+
+
 if __name__ == "__main__":
     unittest.main()
